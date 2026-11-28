@@ -6,10 +6,13 @@
 //! * `T5LayerNorm` is a plain RMS norm (no mean, no bias);
 //! * no rotary embeddings and **no `1/sqrt(d)` scaling** of the attention scores: position enters as
 //!   a learned bias per (head, relative-position bucket), added to the scores. The table lives in
-//!   layer 0 of each stack and is shared by all its layers; the encoder buckets both directions, the
-//!   decoder only the past. Cross-attention has no position bias;
-//! * feed-forward either `relu(wi x) -> wo` (original T5) or `gelu(wi_0 x) * (wi_1 x) -> wo`
-//!   (v1.1, FLAN, mT5);
+//!   layer 0 of each stack and is shared by all its layers (UMT5 instead has a table in **every**
+//!   layer: `blk.N.attn_rel_b.weight` for each N is used when present); the encoder buckets both
+//!   directions, the decoder only the past. Cross-attention has no position bias;
+//! * feed-forward either `act(wi x) -> wo` (original T5, relu) or `act(wi_0 x) * (wi_1 x) -> wo`
+//!   (v1.1, FLAN, mT5, UMT5: gelu; some fine-tunes: silu). The activation comes from the
+//!   `feed_forward_activation` metadata string when present, else gelu (tanh form) if gated and
+//!   relu if not;
 //! * the output head is tied to the token embedding (rescaled by `d_model^-0.5`) in the original T5,
 //!   separate (no rescale) in v1.1 and later.
 //!
@@ -51,6 +54,49 @@ pub fn handles(arch: &str) -> bool {
     matches!(arch, "t5" | "t5encoder")
 }
 
+/// The feed-forward activation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Act {
+    Relu,
+    /// the tanh form (`gelu_new`), what gated T5 variants use
+    Gelu,
+    /// the exact (erf) form, Hugging Face's plain `gelu`
+    GeluErf,
+    Silu,
+}
+impl Act {
+    /// Hugging Face / GGUF names; a `gated-` prefix is ignored (gating is found from the tensors).
+    pub fn parse(s: &str) -> Option<Act> {
+        match s.strip_prefix("gated-").map_or(s, |a| {
+            // Hugging Face's `gated-gelu` means the tanh form
+            if a == "gelu" { "gelu_new" } else { a }
+        }) {
+            "relu" => Some(Act::Relu),
+            "gelu_new" | "gelu_pytorch_tanh" | "gelu_fast" | "gelu_tanh" => Some(Act::Gelu),
+            "gelu" => Some(Act::GeluErf),
+            "silu" | "swish" => Some(Act::Silu),
+            _ => None,
+        }
+    }
+    fn apply(self, x: f32) -> f32 {
+        match self {
+            Act::Relu => x.max(0.0),
+            Act::Gelu => gelu(x),
+            Act::GeluErf => 0.5 * x * (1.0 + erf(x * std::f32::consts::FRAC_1_SQRT_2)),
+            Act::Silu => x / (1.0 + (-x).exp()),
+        }
+    }
+}
+
+/// Error function, Abramowitz & Stegun 7.1.26 (absolute error below 1.5e-7).
+fn erf(x: f32) -> f32 {
+    let t = 1.0 / (1.0 + 0.327_591_1 * x.abs());
+    let p = ((((1.061_405_4 * t - 1.453_152_1) * t + 1.421_413_8) * t - 0.284_496_72) * t
+        + 0.254_829_6)
+        * t;
+    (1.0 - p * (-x * x).exp()).copysign(x)
+}
+
 /// Largest distance with its own bucket; farther ones share the last bucket.
 const MAX_DISTANCE: usize = 128;
 
@@ -71,8 +117,13 @@ pub struct T5Config {
     pub context: usize,
     pub decoder_start: usize,
     pub encoder_only: bool,
-    /// gated feed-forward (`gelu(gate) * up`); found from the tensors by [`T5Model::load`]
+    /// gated feed-forward (`act(gate) * up`); found from the tensors by [`T5Model::load`]
     pub gated: bool,
+    /// feed-forward activation from the `feed_forward_activation` metadata; `None` until
+    /// [`T5Model::load`] resolves it (gelu if gated, relu if not)
+    pub act: Option<Act>,
+    /// every layer has its own position-bias table (UMT5); found from the tensors by `load`
+    pub per_layer_bias: bool,
 }
 
 impl T5Config {
@@ -128,6 +179,12 @@ impl T5Config {
                 "{buckets} relative position buckets do not fit"
             )));
         }
+        let act = match g.meta.get(&format!("{arch}.feed_forward_activation")) {
+            None => None,
+            Some(v) => Some(v.as_str().and_then(Act::parse).ok_or_else(|| {
+                T5Error::Config(format!("{arch}.feed_forward_activation is not known"))
+            })?),
+        };
         Ok(T5Config {
             encoder_layers,
             decoder_layers,
@@ -145,6 +202,8 @@ impl T5Config {
             decoder_start: g.get_u64("decoder_start_token_id").unwrap_or(0) as usize,
             encoder_only,
             gated: false,
+            act,
+            per_layer_bias: false,
         })
     }
     fn inner(&self) -> usize {
@@ -216,11 +275,11 @@ pub struct T5Model {
     head: Option<Weight>,
     vocab: usize,
     enc: Vec<EncLayer>,
-    /// `buckets × heads`
-    enc_bias: Vec<f32>,
+    /// one `buckets × heads` table (shared by all layers) or one per layer
+    enc_bias: Vec<Vec<f32>>,
     enc_norm: Vec<f32>,
     dec: Vec<DecLayer>,
-    dec_bias: Vec<f32>,
+    dec_bias: Vec<Vec<f32>>,
     dec_norm: Vec<f32>,
     accel: Option<Accel>,
 }
@@ -375,6 +434,10 @@ impl T5Model {
         let (h, ff, inner) = (cfg.hidden, cfg.ff, cfg.inner());
         let (embed, vocab) = mat(s, "token_embd.weight", None, h, o)?;
         cfg.gated = s.has("enc.blk.0.ffn_gate.weight");
+        let act = cfg
+            .act
+            .unwrap_or(if cfg.gated { Act::Gelu } else { Act::Relu });
+        cfg.act = Some(act);
         let attn = |p: &str, q: &str, i: usize| -> Result<Attn, T5Error> {
             let n = |t: &str| format!("{p}.blk.{i}.{t}");
             let out = if s.has(&n(&format!("{q}_o.weight"))) {
@@ -418,7 +481,19 @@ impl T5Model {
                 ffn: ffn("enc", i)?,
             });
         }
-        let enc_bias = vec1(s, "enc.blk.0.attn_rel_b.weight", cfg.buckets * cfg.heads)?;
+        let bias_of = |p: &str, layers: usize| -> Result<Vec<Vec<f32>>, T5Error> {
+            let n = |i: usize| format!("{p}.blk.{i}.attn_rel_b.weight");
+            let count = if layers > 1 && s.has(&n(1)) {
+                layers
+            } else {
+                1
+            };
+            (0..count)
+                .map(|i| vec1(s, &n(i), cfg.buckets * cfg.heads))
+                .collect()
+        };
+        let enc_bias = bias_of("enc", cfg.encoder_layers)?;
+        cfg.per_layer_bias = enc_bias.len() > 1;
         let enc_norm = norm_of("enc")?;
         let (mut dec, mut dec_bias, mut dec_norm, mut head) = (vec![], vec![], vec![], None);
         if !cfg.encoder_only {
@@ -429,7 +504,8 @@ impl T5Model {
                     ffn: ffn("dec", i)?,
                 });
             }
-            dec_bias = vec1(s, "dec.blk.0.attn_rel_b.weight", cfg.buckets * cfg.heads)?;
+            dec_bias = bias_of("dec", cfg.decoder_layers)?;
+            cfg.per_layer_bias |= dec_bias.len() > 1;
             dec_norm = norm_of("dec")?;
             if s.has("output.weight") {
                 head = Some(mat(s, "output.weight", Some(vocab), h, o)?.0);
@@ -522,6 +598,7 @@ impl T5Model {
 
     fn ffn(&self, f: &Ffn, x: &[f32]) -> Result<Vec<f32>, ModelError> {
         let (h, ff) = (self.cfg.hidden, self.cfg.ff);
+        let act = self.cfg.act.unwrap_or(Act::Relu);
         let a = rms(x, &f.norm, self.cfg.eps);
         let mut u = vec![0.0; ff];
         self.mv(&f.up, h, &a, &mut u)?;
@@ -529,10 +606,10 @@ impl T5Model {
             let mut gv = vec![0.0; ff];
             self.mv(g, h, &a, &mut gv)?;
             for i in 0..ff {
-                u[i] *= gelu(gv[i]);
+                u[i] *= act.apply(gv[i]);
             }
         } else {
-            u.iter_mut().for_each(|v| *v = v.max(0.0));
+            u.iter_mut().for_each(|v| *v = act.apply(*v));
         }
         let mut d = vec![0.0; h];
         self.mv(&f.down, ff, &u, &mut d)?;
@@ -548,6 +625,11 @@ impl T5Model {
         self.mv(&a.wk, h, x, k)?;
         self.mv(&a.wv, h, x, v)?;
         Ok(r)
+    }
+
+    /// The position-bias table of layer `i` of a stack (layer 0's when the stack shares one).
+    fn table(tabs: &[Vec<f32>], i: usize) -> &[f32] {
+        &tabs[if tabs.len() > 1 { i } else { 0 }]
     }
 
     fn check_tokens(&self, tokens: &[usize]) -> Result<(), ModelError> {
@@ -578,7 +660,8 @@ impl T5Model {
         let tab: Vec<usize> = (0..2 * n - 1)
             .map(|d| relative_bucket(d as i64 - (n as i64 - 1), true, c.buckets, c.max_distance))
             .collect();
-        for l in &self.enc {
+        for (li, l) in self.enc.iter().enumerate() {
+            let tbl = Self::table(&self.enc_bias, li);
             let (mut k, mut v, mut q) = (
                 vec![0.0; n * inner],
                 vec![0.0; n * inner],
@@ -593,7 +676,7 @@ impl T5Model {
             }
             for i in 0..n {
                 let mut att = vec![0.0; inner];
-                let bias = |head: usize, j: usize| self.enc_bias[tab[j + n - 1 - i] * nh + head];
+                let bias = |head: usize, j: usize| tbl[tab[j + n - 1 - i] * nh + head];
                 attend(
                     &q[i * inner..(i + 1) * inner],
                     &k,
@@ -678,7 +761,8 @@ impl T5Model {
             cache.k.extend_from_slice(&k);
             cache.v.extend_from_slice(&v);
             let mut att = vec![0.0; inner];
-            let bias = |head: usize, t: usize| self.dec_bias[tab[t] * nh + head];
+            let tbl = Self::table(&self.dec_bias, li);
+            let bias = |head: usize, t: usize| tbl[tab[t] * nh + head];
             attend(&q, &cache.k, &cache.v, pos + 1, (nh, hd), &bias, &mut att);
             let mut p = vec![0.0; h];
             self.mv(&l.attn.wo, inner, &att, &mut p)?;
@@ -789,9 +873,10 @@ impl T5Model {
             }
             for i in 0..n {
                 let mut att = vec![0.0; inner];
+                let tbl = Self::table(&self.dec_bias, li);
                 let bias = |head: usize, t: usize| {
                     let b = relative_bucket(t as i64 - i as i64, false, c.buckets, c.max_distance);
-                    self.dec_bias[b * nh + head]
+                    tbl[b * nh + head]
                 };
                 // causal: only keys 0..=i
                 attend(
@@ -879,6 +964,10 @@ mod tests {
         tied: bool,
         encoder_only: bool,
         seed: u64,
+        /// `feed_forward_activation` metadata
+        act: Option<&'static str>,
+        /// a position-bias table in every layer (UMT5)
+        per_layer: bool,
     }
     impl Opt {
         fn new() -> Opt {
@@ -887,6 +976,8 @@ mod tests {
                 tied: false,
                 encoder_only: false,
                 seed: 0x1234_5678_9abc_def1,
+                act: None,
+                per_layer: false,
             }
         }
     }
@@ -932,7 +1023,7 @@ mod tests {
                         r.mat(H * INNER, 0.6),
                     );
                 }
-                if i == 0 {
+                if i == 0 || o.per_layer {
                     f(&n("attn_rel_b.weight"), &[BK, NH], r.mat(BK * NH, 3.0));
                 }
                 f(&n("ffn_norm.weight"), &[H], norm(&mut r, H));
@@ -965,6 +1056,10 @@ mod tests {
             ),
             (format!("{a}.decoder_start_token_id"), M::U32(0)),
         ];
+        let mut meta = meta;
+        if let Some(x) = o.act {
+            meta.push((format!("{a}.feed_forward_activation"), M::str(x)));
+        }
         let descs: Vec<TensorDesc> = t
             .iter()
             .map(|(n, s, _)| TensorDesc::new(n.clone(), s, DType::F32))
@@ -1212,6 +1307,106 @@ mod tests {
         let rep = e.attach_backend(Odd::new(usize::MAX, 1.0, None));
         assert!(rep.active, "{rep:?}");
         close(&e.forward_batch(&mut e.new_state(), &ENC).unwrap(), &ecpu);
+    }
+
+    #[test]
+    fn per_layer_position_biases_are_used_when_present() {
+        let shared = open(Opt::new());
+        assert!(!shared.config().per_layer_bias);
+        assert_eq!((shared.enc_bias.len(), shared.dec_bias.len()), (1, 1));
+        let m = open(Opt {
+            per_layer: true,
+            ..Opt::new()
+        });
+        assert!(m.config().per_layer_bias);
+        assert_eq!((m.enc_bias.len(), m.dec_bias.len()), (LE, LD));
+        assert!(m.enc_bias[0] != m.enc_bias[1] && m.dec_bias[1] != m.dec_bias[2]);
+        // different tables per layer do not behave like layer 0's table everywhere
+        let per = gen_(&m, &ENC, &DEC);
+        let mut s = open(Opt {
+            per_layer: true,
+            ..Opt::new()
+        });
+        s.enc_bias.truncate(1);
+        s.dec_bias.truncate(1);
+        let first = gen_(&s, &ENC, &DEC);
+        assert!(per.iter().zip(&first).any(|(a, b)| (a - b).abs() > 1e-4));
+        assert!(m.encode(&ENC).unwrap() != s.encode(&ENC).unwrap());
+        // cached decoding still equals the from-scratch decoder
+        let mut st = m.new_state();
+        m.forward_batch(&mut st, &ENC).unwrap();
+        for k in 0..DEC.len() {
+            let got = m.forward_batch(&mut st, &DEC[k..k + 1]).unwrap();
+            close(&got, &m.decode_scratch(&ENC, &DEC[..=k]));
+        }
+        // a table whose copies are all alike is the shared case
+        let mut t = open(Opt {
+            per_layer: true,
+            ..Opt::new()
+        });
+        t.enc_bias = vec![t.enc_bias[0].clone(); LE];
+        t.dec_bias = vec![t.dec_bias[0].clone(); LD];
+        close(&gen_(&t, &ENC, &DEC), &first);
+        // the encoder-only model reads them too
+        let e = open(Opt {
+            encoder_only: true,
+            per_layer: true,
+            ..Opt::new()
+        });
+        assert_eq!(e.enc_bias.len(), LE);
+        assert_eq!(e.forward_batch(&mut e.new_state(), &ENC).unwrap().len(), H);
+    }
+
+    #[test]
+    fn the_activation_comes_from_metadata_or_the_tensors() {
+        assert_eq!(open(Opt::new()).config().act, Some(Act::Gelu));
+        let relu = open(Opt {
+            gated: false,
+            ..Opt::new()
+        });
+        assert_eq!(relu.config().act, Some(Act::Relu));
+        let run = |gated, act| {
+            let m = open(Opt {
+                gated,
+                act,
+                ..Opt::new()
+            });
+            (m.config().act, gen_(&m, &ENC, &DEC))
+        };
+        let (a, gelu) = run(true, Some("gelu_new"));
+        assert_eq!(a, Some(Act::Gelu));
+        assert_eq!(gelu, run(true, None).1);
+        let (a, silu) = run(true, Some("silu"));
+        assert_eq!(a, Some(Act::Silu));
+        let (a, erf) = run(true, Some("gelu"));
+        assert_eq!(a, Some(Act::GeluErf));
+        let differ = |x: &[f32], y: &[f32]| x.iter().zip(y).any(|(a, b)| (a - b).abs() > 1e-4);
+        assert!(differ(&gelu, &silu) && differ(&gelu, &erf) && differ(&silu, &erf));
+        assert!(silu.iter().all(|v| v.is_finite()));
+        // an ungated model with a non-relu activation (T5 v1.0 with gelu)
+        let (a, g0) = run(false, Some("gelu_new"));
+        assert_eq!(a, Some(Act::Gelu));
+        assert!(differ(&g0, &run(false, None).1));
+        // unknown names are refused
+        let d = std::env::temp_dir().join(format!("t5-act-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("m.gguf");
+        write(
+            &p,
+            Opt {
+                act: Some("tanh2"),
+                ..Opt::new()
+            },
+        );
+        let f = GgufFile::open(&p).unwrap();
+        assert!(T5Config::from_gguf(&f.gguf).is_err());
+        std::fs::remove_dir_all(&d).ok();
+        assert_eq!(Act::parse("gated-silu"), Some(Act::Silu));
+        assert_eq!(Act::parse("gated-gelu"), Some(Act::Gelu));
+        assert_eq!(Act::parse("gelu"), Some(Act::GeluErf));
+        assert!((Act::GeluErf.apply(1.0) - 0.841_345).abs() < 1e-5);
+        assert!((Act::GeluErf.apply(-2.0) + 0.045_5).abs() < 1e-3);
+        assert!((Act::Silu.apply(1.0) - 0.731_058_6).abs() < 1e-6);
     }
 
     #[test]

@@ -1153,6 +1153,14 @@ fn load_safetensors(st: SafeTensors, config: Option<String>) -> Result<AnyModel,
         return Ok(AnyModel::Ssm(SsmModel::load(cfg, &st, SsmNaming::Native)?));
     };
     let (mt, _) = model_type_of(&json)?;
+    if crate::hfmap2::handles_hf2(&mt) {
+        let opts = LoadOptions {
+            prefer_quantized: true,
+            mmap: true,
+            ..LoadOptions::default()
+        };
+        return crate::hfmap2::load_hf2(st, &json, opts);
+    }
     if crate::hfmap::handles_hf(&mt) {
         let opts = LoadOptions {
             prefer_quantized: true,

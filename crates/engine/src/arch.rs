@@ -355,7 +355,7 @@ pub fn classify(name: &str) -> Support {
         "mt5" | "whisper" | "bert" | "roberta" => {
             Support::Planned("encoder / encoder-decoder models")
         }
-        "gemma4" | "gemma4_text" => Support::Native("Gemma 4 (own model, GGUF)"),
+        "gemma4" | "gemma4_text" => Support::Native("Gemma 4 (own model, GGUF or safetensors)"),
         _ => Support::Planned("unknown architecture"),
     }
 }
@@ -682,7 +682,7 @@ pub fn from_hf_config(json: &str) -> Result<Spec, SpecError> {
             ) =>
         {
             Support::Partial(
-                "this family runs from a GGUF file or from a safetensors folder in BF16/F16/F32 (own model; FP8 or MXFP4 checkpoints need converting)",
+                "this family runs from a GGUF file or from a safetensors folder in BF16/F16/F32, block-scaled FP8 or MXFP4 (own model)",
             )
         }
         Support::Standard if experts > 1 => Support::Moe,

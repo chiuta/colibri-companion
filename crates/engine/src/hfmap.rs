@@ -203,6 +203,8 @@ impl RangeSource for HfAsGguf {
 struct B {
     shapes: HashMap<String, Vec<u64>>,
     map: HashMap<String, Entry>,
+    /// HF tensors the safetensors reader serves as engine MXFP4 (gpt-oss `*_blocks` + `*_scales`)
+    mx: std::collections::HashSet<String>,
 }
 
 #[derive(Clone, Copy)]
@@ -218,6 +220,12 @@ impl B {
         B {
             shapes: st.infos().into_iter().map(|i| (i.name, i.dims)).collect(),
             map: HashMap::new(),
+            mx: st
+                .infos()
+                .into_iter()
+                .filter(|i| i.dtype == DType::MXFP4)
+                .map(|i| i.name)
+                .collect(),
         }
     }
     fn has(&self, hf: &str) -> bool {
@@ -312,6 +320,55 @@ impl B {
                 }
                 Ok(out)
             }),
+        );
+    }
+    /// Gate (`part` 0) or up (`part` 1) matrices `[experts, ff, h]` out of a fused MXFP4 tensor whose
+    /// rows are already `[experts, 2*ff, h]` with gate and up rows interleaved (gpt-oss `gate_up_proj`
+    /// stored as `_blocks` / `_scales`). Whole rows are copied, still quantised.
+    fn fused_gate_up_mx(&mut self, g: &str, hf: &str, dims: (usize, usize, usize), part: usize) {
+        let (e, h, ff) = dims;
+        let rb = h / 32 * 17;
+        let (h1, h2) = (hf.to_string(), hf.to_string());
+        let pick = move |bytes: &[u8]| -> Vec<u8> {
+            (0..ff)
+                .flat_map(|f| {
+                    let r = 2 * f + part;
+                    bytes[r * rb..(r + 1) * rb].iter().copied()
+                })
+                .collect()
+        };
+        let unit = ff * h;
+        let make: Make = Box::new(move |st, u| {
+            let v = st.read_range(&h1, u * 2 * unit, 2 * unit).map_err(lerr)?;
+            let mut out = Vec::with_capacity(unit);
+            for f in 0..ff {
+                let r = 2 * f + part;
+                out.extend_from_slice(&v[r * h..(r + 1) * h]);
+            }
+            Ok(out)
+        });
+        let raw: MakeRaw = Box::new(move |st, u, mmap| {
+            let r = st
+                .read_range_raw(&h2, u * 2 * unit, 2 * ff, h, mmap)
+                .map_err(lerr)?;
+            Ok(r.filter(|r| r.dtype == DType::MXFP4).map(|r| RawTensor {
+                dtype: DType::MXFP4,
+                rows: ff,
+                cols: h,
+                bytes: crate::model::Bytes::owned(pick(r.bytes.as_slice())),
+            }))
+        });
+        self.map.insert(
+            g.into(),
+            Entry {
+                shape: vec![e as u64, ff as u64, h as u64],
+                src: Src::Units {
+                    count: e,
+                    unit,
+                    make,
+                    raw: Some(raw),
+                },
+            },
         );
     }
     /// Gate or up biases `[experts, ff]` out of a fused `[experts, 2*ff]` tensor.
@@ -571,7 +628,7 @@ fn kind_of(top: &J) -> Option<Kind> {
     for mt in mts {
         let k = match mt {
             "gpt_oss" => Kind::GptOss,
-            "t5" | "mt5" => Kind::T5,
+            "t5" | "mt5" | "umt5" => Kind::T5,
             "minimax_m2" | "minimax-m2" => Kind::MiniMax,
             "deepseek_v2" | "deepseek_v3" | "kimi_k2" => Kind::DeepSeek,
             "llama4" | "llama4_text" => Kind::Llama4,
@@ -759,14 +816,41 @@ fn gptoss(b: &mut B, c: &Cfg) -> R<Meta> {
             &format!("{l}mlp.router.bias"),
         );
         let ex = format!("{l}mlp.experts.");
-        if b.has(&format!("{ex}gate_up_proj_blocks")) {
-            return Err(FamilyError::Unsupported(
-                "gpt-oss experts stored as MXFP4 blocks (U8 tensors); the safetensors reader \
-                 handles only F32 / F16 / BF16 files such as the BF16 conversions"
-                    .into(),
-            ));
-        }
         let gu = format!("{ex}gate_up_proj");
+        if b.mx.contains(&gu) {
+            // MXFP4 checkpoint: rows are [experts, 2 * ff, hidden] (out-major), no transposing needed
+            let dn = format!("{ex}down_proj");
+            let ok = matches!(b.shape(&gu), Some(s) if s[..] == [experts as u64, 2 * ff as u64, hidden as u64])
+                && b.mx.contains(&dn)
+                && matches!(b.shape(&dn), Some(s) if s[..] == [experts as u64, hidden as u64, ff as u64])
+                && hidden % 32 == 0;
+            if !ok {
+                return cfg_err(format!(
+                    "{gu} / {dn} are not MXFP4 [experts, 2 * intermediate_size, hidden] / [experts, hidden, intermediate_size] with hidden a multiple of 32"
+                ));
+            }
+            for (part, n) in ["gate", "up"].into_iter().enumerate() {
+                b.fused_gate_up_mx(
+                    &format!("{g}ffn_{n}_exps.weight"),
+                    &gu,
+                    (experts, hidden, ff),
+                    part,
+                );
+                b.fused_bias(
+                    &format!("{g}ffn_{n}_exps.bias"),
+                    &format!("{gu}_bias"),
+                    (experts, ff),
+                    part,
+                    Layout::Interleaved,
+                );
+            }
+            b.alias(&format!("{g}ffn_down_exps.weight"), &dn);
+            b.alias(
+                &format!("{g}ffn_down_exps.bias"),
+                &format!("{ex}down_proj_bias"),
+            );
+            continue;
+        }
         match b.shape(&gu) {
             Some(s) if s.len() == 3 && s[0] as usize == experts && s[2] as usize == 2 * ff => {
                 let h = s[1] as usize;
@@ -809,15 +893,13 @@ fn gptoss(b: &mut B, c: &Cfg) -> R<Meta> {
 // ------------------------------------------------------------------------------------- T5
 
 fn t5(b: &mut B, c: &Cfg) -> R<Meta> {
-    if c.s("model_type") == Some("umt5") {
-        return Err(FamilyError::Unsupported(
-            "umt5 has per-layer position biases".into(),
-        ));
-    }
+    // `dense_act_fn` is the exact activation; else `feed_forward_proj` (`relu`, `gelu`,
+    // `gated-gelu` = tanh gelu, `gated-silu`, ...). Gating itself follows the tensors (wi_0/wi_1).
     let proj = c.s("feed_forward_proj").unwrap_or("relu");
-    if !matches!(proj, "relu" | "gated-gelu") {
+    let act = c.s("dense_act_fn").unwrap_or(proj);
+    if crate::t5::Act::parse(act).is_none() {
         return Err(FamilyError::Unsupported(format!(
-            "T5 feed_forward_proj `{proj}` (only relu and gated-gelu)"
+            "T5 activation `{act}` (relu, gelu, gelu_new, silu)"
         )));
     }
     let enc_layers = c.need("num_layers")? as usize;
@@ -845,6 +927,7 @@ fn t5(b: &mut B, c: &Cfg) -> R<Meta> {
     );
     m.of("attention.layer_norm_epsilon", c.f("layer_norm_epsilon"));
     m.u("context_length", c.u("n_positions").unwrap_or(512));
+    m.s("feed_forward_activation", act);
     m.u(
         "decoder_start_token_id",
         c.u("decoder_start_token_id").unwrap_or(0),
@@ -908,10 +991,13 @@ fn t5(b: &mut B, c: &Cfg) -> R<Meta> {
                 &format!("{f}DenseReluDense.wo.weight"),
             );
         }
-        b.alias(
-            &format!("{gs}.blk.0.attn_rel_b.weight"),
-            &format!("{side}.block.0.layer.0.SelfAttention.relative_attention_bias.weight"),
-        );
+        // one table in block 0 (T5, mT5) or one in every block (UMT5)
+        for i in 0..n {
+            b.alias(
+                &format!("{gs}.blk.{i}.attn_rel_b.weight"),
+                &format!("{side}.block.{i}.layer.0.SelfAttention.relative_attention_bias.weight"),
+            );
+        }
         b.alias(
             &format!("{gs}.output_norm.weight"),
             &format!("{side}.final_layer_norm.weight"),
@@ -1843,14 +1929,207 @@ mod tests {
         );
     }
 
+    /// HF `*_blocks` / `*_scales` bytes for engine MXFP4 blocks (the inverse of the loader's re-packing).
+    fn mx_to_hf(engine: &[u8]) -> (Vec<u8>, Vec<u8>) {
+        let (mut blocks, mut scales) = (vec![], vec![]);
+        for b in engine.chunks_exact(17) {
+            scales.push(b[0]);
+            let v: Vec<u8> = (0..32)
+                .map(|i| {
+                    if i < 16 {
+                        b[1 + i] & 15
+                    } else {
+                        b[1 + i - 16] >> 4
+                    }
+                })
+                .collect();
+            blocks.extend((0..16).map(|j| v[2 * j] | (v[2 * j + 1] << 4)));
+        }
+        (blocks, scales)
+    }
+
+    #[test]
+    fn gpt_oss_mxfp4_folder_equals_the_mxfp4_gguf() {
+        let (l, nh, nkv, hd, e, ff) = (2, 4, 2, 8, 4, 32);
+        let json = format!(
+            r#"{{"model_type":"gpt_oss","num_hidden_layers":{l},"hidden_size":{H},"num_attention_heads":{nh},
+            "num_key_value_heads":{nkv},"head_dim":{hd},"num_local_experts":{e},"num_experts_per_tok":2,
+            "intermediate_size":{ff},"sliding_window":3,"rope_theta":150000.0,"max_position_embeddings":64,
+            "rms_norm_eps":1e-5,"vocab_size":{V},"layer_types":["sliding_attention","full_attention"],
+            "quantization_config":{{"quant_method":"mxfp4"}}}}"#
+        );
+        let mut fx = Fx::new(false);
+        fx.both(
+            "model.embed_tokens.weight",
+            "token_embd.weight",
+            &[V, H],
+            0.6,
+        );
+        fx.norm("model.norm.weight", "output_norm.weight", H);
+        fx.both("lm_head.weight", "output.weight", &[V, H], 0.6);
+        // (name, safetensors dtype, shape, bytes) for the folder, (name, shape, bytes) for the GGUF twin
+        let mut hf_u8: Vec<(String, Vec<usize>, Vec<u8>)> = vec![];
+        let mut gg_mx: Vec<(String, Vec<usize>, Vec<u8>)> = vec![];
+        for i in 0..l {
+            let (p, g) = (format!("model.layers.{i}."), format!("blk.{i}."));
+            dense_attn(&mut fx, &p, &g, nh, nkv, hd, true);
+            fx.norm(
+                &format!("{p}post_attention_layernorm.weight"),
+                &format!("{g}post_attention_norm.weight"),
+                H,
+            );
+            fx.both(
+                &format!("{p}self_attn.sinks"),
+                &format!("{g}attn_sinks.weight"),
+                &[nh],
+                1.0,
+            );
+            fx.both(
+                &format!("{p}mlp.router.weight"),
+                &format!("{g}ffn_gate_inp.weight"),
+                &[e, H],
+                1.0,
+            );
+            fx.both(
+                &format!("{p}mlp.router.bias"),
+                &format!("{g}ffn_gate_inp.bias"),
+                &[e],
+                0.2,
+            );
+            let ex = format!("{p}mlp.experts.");
+            // rows [experts, 2 * ff, hidden] with gate in even and up in odd rows; down [experts, hidden, ff]
+            let gu = crate::quant::enc_mxfp4(&fx.rnd(e * 2 * ff * H, 0.6));
+            let dn = crate::quant::enc_mxfp4(&fx.rnd(e * H * ff, 0.6));
+            let rb = H / 32 * 17;
+            for (part, n) in ["gate", "up"].into_iter().enumerate() {
+                let mut bytes = vec![];
+                for x in 0..e {
+                    for f in 0..ff {
+                        let r = x * 2 * ff + 2 * f + part;
+                        bytes.extend_from_slice(&gu[r * rb..(r + 1) * rb]);
+                    }
+                }
+                gg_mx.push((format!("{g}ffn_{n}_exps.weight"), vec![e, ff, H], bytes));
+            }
+            gg_mx.push((
+                format!("{g}ffn_down_exps.weight"),
+                vec![e, H, ff],
+                dn.clone(),
+            ));
+            let (b, s) = mx_to_hf(&gu);
+            hf_u8.push((
+                format!("{ex}gate_up_proj_blocks"),
+                vec![e, 2 * ff, H / 32, 16],
+                b,
+            ));
+            hf_u8.push((
+                format!("{ex}gate_up_proj_scales"),
+                vec![e, 2 * ff, H / 32],
+                s,
+            ));
+            let (b, s) = mx_to_hf(&dn);
+            hf_u8.push((format!("{ex}down_proj_blocks"), vec![e, H, ff / 32, 16], b));
+            hf_u8.push((format!("{ex}down_proj_scales"), vec![e, H, ff / 32], s));
+            let gub = fx.rnd(e * 2 * ff, 0.2);
+            let dnb = fx.rnd(e * H, 0.2);
+            let (mut gb, mut ub) = (vec![], vec![]);
+            for x in 0..e {
+                for f in 0..ff {
+                    gb.push(gub[x * 2 * ff + 2 * f]);
+                    ub.push(gub[x * 2 * ff + 2 * f + 1]);
+                }
+            }
+            fx.hf(&format!("{ex}gate_up_proj_bias"), &[e, 2 * ff], gub);
+            fx.hf(&format!("{ex}down_proj_bias"), &[e, H], dnb.clone());
+            fx.gg(&format!("{g}ffn_gate_exps.bias"), &[e, ff], gb);
+            fx.gg(&format!("{g}ffn_up_exps.bias"), &[e, ff], ub);
+            fx.gg(&format!("{g}ffn_down_exps.bias"), &[e, H], dnb);
+        }
+        let dir = tmpdir();
+        std::fs::write(dir.join("config.json"), &json).unwrap();
+        write_st(
+            &dir.join("model.safetensors"),
+            &fx.hf.iter().collect::<Vec<_>>(),
+            false,
+        );
+        // the U8 tensors go into a second shard of the same folder
+        let mut head = serde_json::Map::new();
+        let mut data = vec![];
+        for (n, s, d) in &hf_u8 {
+            head.insert(
+                n.clone(),
+                serde_json::json!({"dtype": "U8", "shape": s, "data_offsets": [data.len(), data.len() + d.len()]}),
+            );
+            data.extend_from_slice(d);
+        }
+        let h = serde_json::to_vec(&head).unwrap();
+        let mut out = (h.len() as u64).to_le_bytes().to_vec();
+        out.extend(h);
+        out.extend(data);
+        std::fs::write(dir.join("model-experts.safetensors"), out).unwrap();
+
+        let fam = open_hf_family(SafeTensors::open(&dir).unwrap(), &json).unwrap();
+        assert_eq!(fam.arch, "gpt-oss");
+        let mut meta: Vec<(String, MetaValue)> = fam
+            .gguf
+            .meta
+            .iter()
+            .map(|(k, v)| (k.clone(), MetaValue::from_read(v)))
+            .collect();
+        meta.sort_by(|a, b| a.0.cmp(&b.0));
+        let mut descs: Vec<TensorDesc> = fx
+            .gg
+            .iter()
+            .map(|(n, s, _)| {
+                TensorDesc::new(
+                    n.clone(),
+                    &s.iter().map(|x| *x as u64).collect::<Vec<_>>(),
+                    DType::F32,
+                )
+            })
+            .collect();
+        descs.extend(gg_mx.iter().map(|(n, s, _)| {
+            TensorDesc::new(
+                n.clone(),
+                &s.iter().map(|x| *x as u64).collect::<Vec<_>>(),
+                DType::MXFP4,
+            )
+        }));
+        let gp = dir.join("twin.gguf");
+        GgufWriter::write_all(std::fs::File::create(&gp).unwrap(), &meta, descs, |i, _| {
+            Ok(match fx.gg.get(i) {
+                Some(t) => t.2.iter().flat_map(|v| v.to_le_bytes()).collect(),
+                None => gg_mx[i - fx.gg.len()].2.clone(),
+            })
+        })
+        .unwrap();
+        let a = family::load_any(&gp).unwrap();
+        let run = |m: &AnyModel| m.forward_batch(&mut m.new_state(), &TOKS).unwrap();
+        let want = run(&a);
+        for (quant, mmap) in [(true, false), (true, true), (false, false)] {
+            let o = LoadOptions {
+                prefer_quantized: quant,
+                mmap,
+                ..LoadOptions::default()
+            };
+            let b = load_hf_family(SafeTensors::open(&dir).unwrap(), &json, o).unwrap();
+            assert_same(&want, &run(&b));
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     #[test]
     fn t5_gated_tied_and_encoder_only() {
         let (nl, nh, hd, ff, bk) = (2, 4, 8, 48, 8);
-        for tied in [true, false] {
+        for (tied, mt, proj) in [
+            (true, "t5", "gated-gelu"),
+            (false, "t5", "gated-gelu"),
+            (false, "umt5", "gated-silu"),
+        ] {
             let json = format!(
-                r#"{{"model_type":"t5","d_model":{H},"d_kv":{hd},"d_ff":{ff},"num_layers":{nl},"num_decoder_layers":{nl},
+                r#"{{"model_type":"{mt}","d_model":{H},"d_kv":{hd},"d_ff":{ff},"num_layers":{nl},"num_decoder_layers":{nl},
                 "num_heads":{nh},"relative_attention_num_buckets":{bk},"layer_norm_epsilon":1e-6,
-                "feed_forward_proj":"gated-gelu","tie_word_embeddings":{tied},"decoder_start_token_id":0,"vocab_size":{V}}}"#
+                "feed_forward_proj":"{proj}","tie_word_embeddings":{tied},"decoder_start_token_id":0,"vocab_size":{V}}}"#
             );
             let mut fx = Fx::new(false);
             let inner = nh * hd;
@@ -1919,12 +2198,17 @@ mod tests {
                         0.6,
                     );
                 }
-                fx.both(
-                    &format!("{side}.block.0.layer.0.SelfAttention.relative_attention_bias.weight"),
-                    &format!("{gs}.blk.0.attn_rel_b.weight"),
-                    &[bk, nh],
-                    3.0,
-                );
+                // UMT5 has a table in every block, T5 only in block 0
+                for i in 0..if mt == "umt5" { nl } else { 1 } {
+                    fx.both(
+                        &format!(
+                            "{side}.block.{i}.layer.0.SelfAttention.relative_attention_bias.weight"
+                        ),
+                        &format!("{gs}.blk.{i}.attn_rel_b.weight"),
+                        &[bk, nh],
+                        3.0,
+                    );
+                }
                 fx.norm(
                     &format!("{side}.final_layer_norm.weight"),
                     &format!("{gs}.output_norm.weight"),
@@ -1938,6 +2222,14 @@ mod tests {
             assert_eq!(
                 (cfg.encoder_layers, cfg.heads, cfg.head_dim, cfg.buckets),
                 (nl, nh, hd, bk)
+            );
+            assert_eq!(
+                cfg.act,
+                Some(if proj.ends_with("silu") {
+                    crate::t5::Act::Silu
+                } else {
+                    crate::t5::Act::Gelu
+                })
             );
         }
         // encoder only: no decoder tensors at all
@@ -2568,7 +2860,7 @@ mod tests {
     #[test]
     fn unknown_families_and_broken_folders_are_errors_not_panics() {
         assert!(handles_hf("gpt_oss") && handles_hf("deepseek_v3") && handles_hf("kimi_k2"));
-        assert!(!handles_hf("llama") && !handles_hf("umt5"));
+        assert!(!handles_hf("llama") && handles_hf("umt5"));
         let dir = tmpdir();
         let d: T = ("x".into(), vec![2], vec![1.0, 2.0]);
         write_st(&dir.join("model.safetensors"), &[&d], false);

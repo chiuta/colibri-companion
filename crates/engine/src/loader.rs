@@ -3,6 +3,7 @@
 //! before anything is allocated, so a hostile or truncated file is an error, not a crash.
 use crate::arch::Spec;
 use crate::gguf::{Gguf, TensorInfo};
+use crate::lowprec::{self, Fp8, Grid, StDtype};
 use crate::model::{Bytes, Experts, Layer, Model, ModelError, QWeight, Weight, Weights};
 use crate::moe::{
     ExpertProvider, ExpertWeights, MoeBlock, MoeError, RangeSource, ReadMode, Router, RouterConfig,
@@ -11,7 +12,7 @@ use crate::moe::{
 use crate::plan::{Verdict, plan};
 use crate::quant::{DType, dequantize};
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -151,8 +152,26 @@ fn raw_window(
 
 // ---------------------------------------------------------------- safetensors
 
+/// What a stored tensor is, beyond its element type.
+#[derive(Clone)]
+enum Kind {
+    /// F32 / F16 / BF16, served as stored.
+    Plain,
+    /// Integer bytes (U8, I8, I32, I64): never a weight by themselves.
+    Int(u8),
+    /// 8-bit float codes times an optional companion scale tensor (`<name>_scale_inv` / `<name>_scale`).
+    Fp8 {
+        fmt: Fp8,
+        scale: Option<String>,
+        grid: Grid,
+    },
+    /// A gpt-oss MXFP4 tensor assembled from `<name>_blocks` (this entry's file / offset) and the
+    /// `<name>_scales` bytes at `sstart` of file `sfile`; its shape is the logical `[.., rows, cols]`.
+    Mx { sfile: usize, sstart: u64 },
+}
 struct StEntry {
     file: usize,
+    kind: Kind,
     dtype: DType,
     shape: Vec<u64>,
     elems: u64,
@@ -167,6 +186,99 @@ struct StFile {
 pub struct SafeTensors {
     files: Vec<StFile>,
     map: HashMap<String, StEntry>,
+    /// tensors that only exist as parts of others (FP8 scales, MXFP4 blocks and scales)
+    hidden: HashSet<String>,
+}
+
+/// `quantization_config.weight_block_size` of the `config.json` next to the weights, if any.
+fn config_block_size(path: &Path) -> Option<(usize, usize)> {
+    let dir = if path.is_dir() { path } else { path.parent()? };
+    let j: Value = serde_json::from_slice(&std::fs::read(dir.join("config.json")).ok()?).ok()?;
+    lowprec::block_size_from_config(&j)
+}
+
+/// Pair up FP8 weights with their scales and MXFP4 blocks with theirs, checking that shapes agree.
+fn link_lowprec(
+    map: &mut HashMap<String, StEntry>,
+    block: Option<(usize, usize)>,
+) -> Result<HashSet<String>, LoadError> {
+    let mut hidden = HashSet::new();
+    let mut names: Vec<String> = map.keys().cloned().collect();
+    names.sort_unstable();
+    for n in &names {
+        let Some(base) = n.strip_suffix("_blocks") else {
+            continue;
+        };
+        if !matches!(map[n].kind, Kind::Int(1)) {
+            continue;
+        }
+        let sn = format!("{base}_scales");
+        let Some(se) = map.get(&sn).filter(|s| matches!(s.kind, Kind::Int(1))) else {
+            return fmt_err(format!("{n} has no U8 companion {sn}"));
+        };
+        let b = &map[n];
+        let d = &b.shape;
+        if d.len() < 3 || d[d.len() - 1] != 16 || se.shape[..] != d[..d.len() - 1] {
+            return fmt_err(format!(
+                "{n} {d:?} and {sn} {:?} do not match (blocks are [.., rows, groups, 16], scales [.., rows, groups])",
+                se.shape
+            ));
+        }
+        let mut shape = d[..d.len() - 1].to_vec();
+        shape[d.len() - 2] *= 32;
+        let virt = StEntry {
+            file: b.file,
+            kind: Kind::Mx {
+                sfile: se.file,
+                sstart: se.start,
+            },
+            dtype: DType::MXFP4,
+            elems: b.elems * 2,
+            shape,
+            start: b.start,
+            len: b.len,
+        };
+        hidden.insert(n.clone());
+        hidden.insert(sn);
+        // a real tensor of the same name wins; the parts then just stay unused
+        map.entry(base.to_string()).or_insert(virt);
+    }
+    for n in &names {
+        let Kind::Fp8 { fmt, .. } = map[n].kind else {
+            continue;
+        };
+        let shape = map[n].shape.clone();
+        let comp = [format!("{n}_scale_inv"), format!("{n}_scale")]
+            .into_iter()
+            .find(|c| map.contains_key(c));
+        let (grid, scale) = match comp {
+            Some(c) => {
+                let se = &map[&c];
+                if !matches!(se.kind, Kind::Plain) {
+                    return fmt_err(format!("{c}: scales must be F32, F16 or BF16"));
+                }
+                let g = Grid::plan(&shape, &se.shape, block)
+                    .map_err(|e| LoadError::Format(format!("{n}: {e} ({c})")))?;
+                hidden.insert(c.clone());
+                (g, Some(c))
+            }
+            None => (
+                Grid::plan(&shape, &[1], None)
+                    .map_err(|e| LoadError::Format(format!("{n}: {e}")))?,
+                None,
+            ),
+        };
+        if let Some(e) = map.get_mut(n) {
+            e.kind = Kind::Fp8 { fmt, scale, grid };
+        }
+    }
+    Ok(hidden)
+}
+
+/// Rows `first..first+n` of a converted FP8 tensor.
+enum Conv {
+    F32(Vec<f32>),
+    Raw(DType, Vec<u8>),
 }
 
 impl SafeTensors {
@@ -230,14 +342,8 @@ impl SafeTensors {
                 if name == "__metadata__" {
                     continue;
                 }
-                let dt = match v.get("dtype").and_then(Value::as_str) {
-                    Some("F32") => DType::F32,
-                    Some("F16") => DType::F16,
-                    Some("BF16") => DType::BF16,
-                    other => {
-                        return fmt_err(format!("tensor {name}: dtype {other:?} is not supported"));
-                    }
-                };
+                let dt = StDtype::parse(v.get("dtype").and_then(Value::as_str))
+                    .map_err(|e| LoadError::Format(format!("tensor {name}: {e}")))?;
                 let shape = v
                     .get("shape")
                     .and_then(Value::as_array)
@@ -262,11 +368,24 @@ impl SafeTensors {
                     return fmt_err(format!("{name}: data past end of file"));
                 }
                 let shape = shape.iter().filter_map(Value::as_u64).collect();
+                let (kind, dtype) = match dt {
+                    StDtype::Float(d) => (Kind::Plain, d),
+                    StDtype::Int(w) => (Kind::Int(w), DType::Other(0)),
+                    StDtype::Fp8(fmt) => (
+                        Kind::Fp8 {
+                            fmt,
+                            scale: None,
+                            grid: Grid::UNIT,
+                        },
+                        DType::Other(0),
+                    ),
+                };
                 map.insert(
                     name.clone(),
                     StEntry {
                         file: fi,
-                        dtype: dt,
+                        kind,
+                        dtype,
                         shape,
                         elems,
                         start: base + off.0,
@@ -276,7 +395,9 @@ impl SafeTensors {
             }
             infos.push(len);
         }
+        let hidden = link_lowprec(&mut map, config_block_size(path))?;
         Ok(SafeTensors {
+            hidden,
             files: files
                 .into_iter()
                 .zip(infos)
@@ -293,45 +414,209 @@ impl SafeTensors {
         self.map.keys().map(String::as_str)
     }
 }
+fn load_err(e: LoadError) -> MoeError {
+    MoeError::Load(e.to_string())
+}
+
+impl SafeTensors {
+    fn entry(&self, name: &str) -> Result<&StEntry, LoadError> {
+        self.map
+            .get(name)
+            .ok_or_else(|| LoadError::Missing(name.into()))
+    }
+    /// Elements `start..start+n` of a plain (F32 / F16 / BF16) entry as f32.
+    fn plain_elems(&self, e: &StEntry, start: u64, n: u64) -> Result<Vec<f32>, LoadError> {
+        let size = e.dtype.bytes_for(1).unwrap_or(0);
+        let f = &self.files[e.file];
+        let b = read_at(&f.path, e.start + start * size, n * size, f.len)?;
+        let mut out = vec![];
+        dequantize(e.dtype, &b, n as usize, &mut out)
+            .map_err(|e| LoadError::Format(e.to_string()))?;
+        Ok(out)
+    }
+    /// Rows `first..first+n` of an FP8 tensor, scaled; as f32 or (`raw`) re-packed to Q8_0 / BF16.
+    fn fp8_rows(
+        &self,
+        name: &str,
+        e: &StEntry,
+        first: usize,
+        n: usize,
+        raw: bool,
+    ) -> Result<Conv, LoadError> {
+        let Kind::Fp8 { fmt, scale, grid } = &e.kind else {
+            return fmt_err(format!("{name} is not an FP8 tensor"));
+        };
+        let total = e.elems as usize / grid.cols;
+        if first.checked_add(n).is_none_or(|x| x > total) {
+            return fmt_err(format!(
+                "{name}: rows {first}+{n} are past the end ({total} rows)"
+            ));
+        }
+        let f = &self.files[e.file];
+        let codes = read_at(
+            &f.path,
+            e.start + (first * grid.cols) as u64,
+            (n * grid.cols) as u64,
+            f.len,
+        )?;
+        let se = match scale {
+            Some(s) => Some(self.entry(s)?),
+            None => None,
+        };
+        let mut sf = |i: usize| -> Result<Vec<f32>, String> {
+            let se = se.ok_or("no scale tensor")?;
+            self.plain_elems(se, (i * grid.sc) as u64, grid.sc as u64)
+                .map_err(|e| e.to_string())
+        };
+        let dt = lowprec::fp8_repack_dtype(grid.cols);
+        let mut f32s = vec![];
+        let mut bytes = vec![];
+        if raw {
+            bytes.reserve(dt.bytes_for((n * grid.cols) as u64).unwrap_or(0) as usize);
+        } else {
+            f32s.reserve(n * grid.cols);
+        }
+        let mut sink = |row: &[f32]| {
+            if !raw {
+                f32s.extend_from_slice(row);
+            } else if dt == DType::Q8_0 {
+                lowprec::push_q8_0(row, &mut bytes);
+            } else {
+                lowprec::push_bf16(row, &mut bytes);
+            }
+        };
+        let scales: Option<&mut dyn FnMut(usize) -> Result<Vec<f32>, String>> =
+            if se.is_some() { Some(&mut sf) } else { None };
+        lowprec::fp8_rows(*fmt, grid, first, &codes, scales, &mut sink)
+            .map_err(|m| LoadError::Format(format!("{name}: {m}")))?;
+        Ok(if raw {
+            Conv::Raw(dt, bytes)
+        } else {
+            Conv::F32(f32s)
+        })
+    }
+    /// Engine MXFP4 blocks for logical elements `start..start+len` (multiples of 32) of an MXFP4 entry.
+    fn mx_bytes(
+        &self,
+        name: &str,
+        e: &StEntry,
+        start: usize,
+        len: usize,
+    ) -> Result<Vec<u8>, LoadError> {
+        let Kind::Mx { sfile, sstart } = e.kind else {
+            return fmt_err(format!("{name} is not an MXFP4 tensor"));
+        };
+        if !start.is_multiple_of(32)
+            || !len.is_multiple_of(32)
+            || start.checked_add(len).is_none_or(|x| x as u64 > e.elems)
+        {
+            return fmt_err(format!(
+                "{name}: an MXFP4 range must be whole groups of 32 inside the tensor"
+            ));
+        }
+        let (g0, g) = (start / 32, len / 32);
+        let (bf, sf) = (&self.files[e.file], &self.files[sfile]);
+        let blocks = read_at(&bf.path, e.start + 16 * g0 as u64, 16 * g as u64, bf.len)?;
+        let scales = read_at(&sf.path, sstart + g0 as u64, g as u64, sf.len)?;
+        lowprec::mxfp4_repack(&blocks, &scales)
+            .map_err(|m| LoadError::Format(format!("{name}: {m}")))
+    }
+    fn not_numeric<T>(name: &str) -> Result<T, LoadError> {
+        fmt_err(format!(
+            "{name} holds integer data, not weights (only `*_blocks` + `*_scales` pairs are read as MXFP4)"
+        ))
+    }
+    /// A 2-D tensor in its re-packed stored form, whatever the file holds (`None`: serve as f32).
+    fn rows_raw(
+        &self,
+        name: &str,
+        e: &StEntry,
+        first: usize,
+        rows: usize,
+        cols: usize,
+    ) -> Result<Option<RawTensor>, LoadError> {
+        match &e.kind {
+            Kind::Fp8 { grid, .. } if grid.cols == cols => {
+                Ok(match self.fp8_rows(name, e, first, rows, true)? {
+                    Conv::Raw(dtype, b) => Some(RawTensor {
+                        dtype,
+                        rows,
+                        cols,
+                        bytes: Bytes::owned(b),
+                    }),
+                    Conv::F32(_) => None,
+                })
+            }
+            Kind::Mx { .. } if cols.is_multiple_of(32) => Ok(Some(RawTensor {
+                dtype: DType::MXFP4,
+                rows,
+                cols,
+                bytes: Bytes::owned(self.mx_bytes(name, e, first * cols, rows * cols)?),
+            })),
+            _ => Ok(None),
+        }
+    }
+}
+
 impl TensorSource for SafeTensors {
     fn has(&self, name: &str) -> bool {
         self.map.contains_key(name)
     }
     fn read(&self, name: &str) -> Result<Vec<f32>, LoadError> {
-        let e = self
-            .map
-            .get(name)
-            .ok_or_else(|| LoadError::Missing(name.into()))?;
-        let f = &self.files[e.file];
-        let b = read_at(&f.path, e.start, e.len, f.len)?;
-        let mut out = vec![];
-        dequantize(e.dtype, &b, e.elems as usize, &mut out)
-            .map_err(|e| LoadError::Format(e.to_string()))?;
-        Ok(out)
+        let e = self.entry(name)?;
+        match &e.kind {
+            Kind::Plain => self.plain_elems(e, 0, e.elems),
+            Kind::Int(_) => Self::not_numeric(name),
+            Kind::Fp8 { grid, .. } => {
+                match self.fp8_rows(name, e, 0, e.elems as usize / grid.cols, false)? {
+                    Conv::F32(v) => Ok(v),
+                    Conv::Raw(..) => fmt_err("internal: unexpected packed FP8 result"),
+                }
+            }
+            Kind::Mx { .. } => {
+                let b = self.mx_bytes(name, e, 0, e.elems as usize)?;
+                let mut out = vec![];
+                dequantize(DType::MXFP4, &b, e.elems as usize, &mut out)
+                    .map_err(|e| LoadError::Format(e.to_string()))?;
+                Ok(out)
+            }
+        }
     }
     fn infos(&self) -> Vec<TensorInfo> {
         self.map
             .iter()
+            .filter(|(n, e)| !self.hidden.contains(*n) && !matches!(e.kind, Kind::Int(_)))
             .map(|(n, e)| TensorInfo {
                 name: n.clone(),
                 dims: e.shape.clone(),
-                dtype: e.dtype,
+                dtype: match &e.kind {
+                    Kind::Fp8 { grid, .. } => lowprec::fp8_repack_dtype(grid.cols),
+                    _ => e.dtype,
+                },
                 offset: e.start,
             })
             .collect()
     }
     /// F16 / BF16 matrices are kept as stored (half the memory); F32 gains nothing and stays dense.
+    /// FP8 matrices come back re-packed to Q8_0 (BF16 when the rows are not a multiple of 32), MXFP4
+    /// ones in the engine's MXFP4 blocks.
     fn read_raw(&self, name: &str, mmap: bool) -> Result<Option<RawTensor>, LoadError> {
         let Some(e) = self.map.get(name) else {
             return Ok(None);
         };
-        if e.shape.len() != 2 || e.dtype == DType::F32 {
+        if e.shape.len() != 2 {
             return Ok(None);
         }
         let (Ok(rows), Ok(cols)) = (usize::try_from(e.shape[0]), usize::try_from(e.shape[1]))
         else {
             return Ok(None);
         };
+        if !matches!(e.kind, Kind::Plain) {
+            return self.rows_raw(name, e, 0, rows, cols);
+        }
+        if e.dtype == DType::F32 {
+            return Ok(None);
+        }
         let f = &self.files[e.file];
         let bytes = raw_window(&f.path, &f.map, mmap, e.start, e.len, f.len)?;
         Ok(Some(RawTensor {
@@ -341,10 +626,6 @@ impl TensorSource for SafeTensors {
             bytes,
         }))
     }
-}
-
-fn load_err(e: LoadError) -> MoeError {
-    MoeError::Load(e.to_string())
 }
 
 impl SafeTensors {
@@ -371,6 +652,32 @@ impl SafeTensors {
 impl RangeSource for SafeTensors {
     fn read_range(&self, name: &str, start: usize, len: usize) -> Result<Vec<f32>, MoeError> {
         let (e, off, n) = self.range(name, start, len)?;
+        match &e.kind {
+            Kind::Plain => {}
+            Kind::Int(_) => return Self::not_numeric(name).map_err(load_err),
+            Kind::Fp8 { grid, .. } => {
+                if !start.is_multiple_of(grid.cols) || !len.is_multiple_of(grid.cols) {
+                    return Err(MoeError::Shape(format!(
+                        "{name}: an FP8 range must cover whole rows of {}",
+                        grid.cols
+                    )));
+                }
+                return match self
+                    .fp8_rows(name, e, start / grid.cols, len / grid.cols, false)
+                    .map_err(load_err)?
+                {
+                    Conv::F32(v) => Ok(v),
+                    Conv::Raw(..) => Err(MoeError::Load("unexpected packed FP8 result".into())),
+                };
+            }
+            Kind::Mx { .. } => {
+                let b = self.mx_bytes(name, e, start, len).map_err(load_err)?;
+                let mut out = vec![];
+                dequantize(DType::MXFP4, &b, len, &mut out)
+                    .map_err(|e| MoeError::Load(e.to_string()))?;
+                return Ok(out);
+            }
+        }
         let f = &self.files[e.file];
         let b = read_at(&f.path, off, n, f.len).map_err(load_err)?;
         let mut out = vec![];
@@ -391,6 +698,26 @@ impl RangeSource for SafeTensors {
             rows.checked_mul(cols)
                 .ok_or_else(|| MoeError::Shape("overflow".into()))?,
         )?;
+        match &e.kind {
+            Kind::Plain => {}
+            Kind::Int(_) => return Ok(None),
+            Kind::Fp8 { grid, .. } => {
+                if cols != grid.cols || !start.is_multiple_of(cols) {
+                    return Ok(None);
+                }
+                return self
+                    .rows_raw(name, e, start / cols, rows, cols)
+                    .map_err(load_err);
+            }
+            Kind::Mx { .. } => {
+                if !cols.is_multiple_of(32) || !start.is_multiple_of(cols) {
+                    return Ok(None);
+                }
+                return self
+                    .rows_raw(name, e, start / cols, rows, cols)
+                    .map_err(load_err);
+            }
+        }
         if e.dtype == DType::F32 {
             return Ok(None);
         }
