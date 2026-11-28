@@ -290,6 +290,7 @@ fn link_gptq(
         .map(|(n, e)| {
             let elem = match e.kind {
                 Kind::Plain => gptq::Elem::Float,
+                Kind::Int(1) => gptq::Elem::Byte,
                 Kind::Int(4) => gptq::Elem::I32,
                 Kind::Int(8) => gptq::Elem::I64,
                 _ => gptq::Elem::Other,
@@ -595,10 +596,17 @@ impl SafeTensors {
         let parts = gptq::Parts {
             qweight: read_at(&f.path, e.start, e.len, f.len)?,
             qzeros: plan.zeros.as_deref().map(bytes).transpose()?,
-            scales: {
+            scales: if plan.scales.is_empty() {
+                vec![]
+            } else {
                 let s = self.entry(&plan.scales)?;
                 self.plain_elems(s, 0, s.elems)?
             },
+            extra: plan
+                .extra
+                .iter()
+                .map(|n| bytes(n))
+                .collect::<Result<_, _>>()?,
             g_idx: plan
                 .g_idx
                 .as_deref()

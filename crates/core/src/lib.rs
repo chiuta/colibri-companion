@@ -13,6 +13,7 @@ pub mod chat;
 pub mod coli;
 pub mod connect;
 pub mod corbul;
+pub mod corbul_catalog;
 pub mod diskbench;
 pub mod duel;
 pub mod embed;

@@ -20,7 +20,9 @@
 //!   head, optional per-head q/k norm *before* the rotation, q/k/v biases, `first_k_dense_replace`
 //!   dense lead layers, sigmoid routing with an `e_score_correction_bias` that only steers the
 //!   choice, optional group-limited selection, `routed_scaling_factor`, and one always-on shared
-//!   expert. The trailing next-token-prediction block is not run.
+//!   expert. The trailing next-token-prediction (MTP / "nextn") blocks are not run; their small
+//!   tensors are read and exposed through [`MiscModel::nextn`], unused. GLM-4.5V checkpoints (text
+//!   tower under `model.language_model.`) load too ([`Names::HfVl`]).
 //!
 //! The routing function is [`crate::deepseek::route`]; experts are read with
 //! [`crate::gptoss::slice_weight`] (stacked or fused tensors) or one tensor per expert (Hugging Face
@@ -29,22 +31,30 @@
 //! fall-back; the model owns its state and cache.
 //!
 //! GGUF q/k row order: llama.cpp's converters permute the q/k rows of Arctic and GraniteMoE for
-//! interleaved ("normal") rotary pairs; [`MiscConfig::from_gguf`] therefore sets `interleaved` for
-//! those two and rotates adjacent pairs, while OLMoE and GLM-4.5 (NeoX order) and every Hugging Face
-//! folder rotate the two halves of the rotated span.
+//! interleaved ("normal", `LLAMA_ROPE_TYPE_NORM`) rotary pairs, while OLMoE and GLM-4.5 stay in the
+//! NeoX order (`LLAMA_ROPE_TYPE_NEOX`) and every Hugging Face folder rotates the two halves of the
+//! rotated span. [`MiscConfig::from_gguf`] decides `interleaved` in this order: the environment
+//! variable `CORBUL_ROPE_INTERLEAVED=0|1`; then the optional boolean `{arch}.rope.interleaved`
+//! (not a llama.cpp key: an extension for files written by this project's tools or by converters
+//! that leave the rows unpermuted); then llama.cpp's per-architecture convention
+//! ([`rope_interleaved_default`]).
+//!
+//! Rope scaling (`linear`, `dynamic`, `yarn`, `llama3`, `longrope`, `rope_freqs.weight`) comes from
+//! [`crate::ropescale`]. Arctic's `moe_layer_frequency > 1` (experts on every k-th layer, a plain
+//! dense MLP elsewhere) is honoured; in a GGUF a layer without a router tensor is dense.
 //!
 //! Written from the published architectures. Checked on small synthetic models (GGUF and
 //! safetensors written from the same weights give the same logits); **not** compared with a real
 //! OLMoE, Arctic, Granite or GLM file, and not run on a GPU.
 use crate::accel::{Accel, AttachReport, Item, LruCache, Resident, key_of, mv_res, weight_bytes};
-use crate::arch::RopeScaling;
 use crate::backend::Backend;
 use crate::deepseek::{Gate, Gating, route};
 use crate::gguf::{Gguf, Value};
 use crate::gptoss::slice_weight;
 use crate::hunyuan::{rms, rope_pairs};
 use crate::loader::{LoadOptions, SafeTensors, TensorSource, WeightFile, load_weight};
-use crate::model::{ModelError, Weight, rope_apply, rope_inv_freq};
+use crate::model::{ModelError, Weight, rope_apply};
+use crate::ropescale::{RopeSpec, RopeTable};
 use serde_json::Value as J;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -83,8 +93,12 @@ impl Flavor {
         match arch {
             "olmoe" => Some(Flavor::Olmoe),
             "arctic" => Some(Flavor::Arctic),
-            "granitemoe" | "granitemoeshared" => Some(Flavor::GraniteMoe),
-            "glm4moe" | "glm4_moe" => Some(Flavor::Glm4Moe),
+            "granitemoe" | "granitemoeshared" | "granite_moe" | "granite_moe_shared" => {
+                Some(Flavor::GraniteMoe)
+            }
+            "glm4moe" | "glm4_moe" | "glm4_moe_text" | "glm4v_moe" | "glm4v_moe_text" => {
+                Some(Flavor::Glm4Moe)
+            }
             _ => None,
         }
     }
@@ -122,6 +136,30 @@ pub enum QkNorm {
 pub enum Names {
     Gguf,
     Hf,
+    /// Hugging Face with the text tower under `model.language_model.` (GLM-4.5V)
+    HfVl,
+}
+impl Names {
+    pub fn is_hf(self) -> bool {
+        self != Names::Gguf
+    }
+}
+
+/// llama.cpp's rotary convention per architecture: are the q/k rows of its GGUF permuted for
+/// adjacent-pair ("normal") rotation? True for Arctic and GraniteMoE, false for OLMoE and GLM-4.5.
+pub fn rope_interleaved_default(flavor: Flavor) -> bool {
+    matches!(flavor, Flavor::Arctic | Flavor::GraniteMoe)
+}
+
+/// Parse `CORBUL_ROPE_INTERLEAVED`: `Some(true)` for `1`, `Some(false)` for `0`, `None` for unset,
+/// empty or `auto`.
+pub fn parse_interleaved_override(v: Option<&str>) -> Result<Option<bool>, MiscError> {
+    match v.map(|s| s.trim().to_ascii_lowercase()).as_deref() {
+        None | Some("" | "auto") => Ok(None),
+        Some("1" | "true" | "yes" | "on" | "pairs" | "norm") => Ok(Some(true)),
+        Some("0" | "false" | "no" | "off" | "halves" | "neox") => Ok(Some(false)),
+        Some(o) => cfg_err(format!("CORBUL_ROPE_INTERLEAVED={o}: expected 0 or 1")),
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -135,6 +173,8 @@ pub struct MiscConfig {
     pub head_dim: usize,
     /// leading values of a head that are rotated (partial rotary); even, `<= head_dim`
     pub rot: usize,
+    /// rope scaling (plain RoPE when there is none)
+    pub rope: RopeSpec,
     pub context: usize,
     pub eps: f32,
     pub theta: f64,
@@ -150,6 +190,11 @@ pub struct MiscConfig {
     pub gate: Gate,
     /// the first `dense_lead` layers have a dense MLP instead of experts (GLM-4.5)
     pub dense_lead: usize,
+    /// Arctic: experts on every `moe_every`-th layer (`(i + 1) % moe_every == 0`), a plain dense MLP
+    /// on the others; 1 = every layer
+    pub moe_every: usize,
+    /// GLM-4.5: trailing next-token-prediction blocks the file carries (not part of `layers`)
+    pub nextn: usize,
     /// Granite: multiplier on the embeddings; 1 = none
     pub embed_scale: f32,
     /// Granite: attention score multiplier replacing `1/sqrt(head_dim)`; 0 = the usual one
@@ -184,6 +229,10 @@ impl MiscConfig {
         if c.gate.used == 0 || c.gate.used > c.experts {
             return cfg_err("the number of experts used is zero or exceeds the experts");
         }
+        if c.moe_every == 0 {
+            return cfg_err("moe_layer_frequency must be at least 1");
+        }
+        c.rope.fits(c.rot / 2).map_err(MiscError::Config)?;
         if c.dense_lead > c.layers {
             return cfg_err("more dense lead layers than layers");
         }
@@ -209,6 +258,15 @@ impl MiscConfig {
 
     /// Configuration of an `olmoe`, `arctic`, `granitemoe`, `granitemoeshared` or `glm4moe` GGUF.
     pub fn from_gguf(g: &Gguf) -> Result<MiscConfig, MiscError> {
+        let env = std::env::var("CORBUL_ROPE_INTERLEAVED").ok();
+        MiscConfig::from_gguf_with(g, env.as_deref())
+    }
+
+    /// [`MiscConfig::from_gguf`] with the value of `CORBUL_ROPE_INTERLEAVED` given explicitly.
+    pub fn from_gguf_with(
+        g: &Gguf,
+        interleaved_env: Option<&str>,
+    ) -> Result<MiscConfig, MiscError> {
         let arch = g
             .architecture()
             .ok_or_else(|| MiscError::Config("general.architecture is missing".into()))?;
@@ -220,10 +278,11 @@ impl MiscConfig {
                 .ok_or_else(|| MiscError::Config(format!("{arch}.{k} is missing")))
         };
         let mut layers = need("block_count")? as usize;
+        let mut nextn = 0;
         if flavor == Flavor::Glm4Moe {
             // the next-token-prediction blocks at the end are not part of the decoder
-            let skip = g.get_u64("nextn_predict_layers").unwrap_or(0) as usize;
-            layers = layers.saturating_sub(skip);
+            nextn = (g.get_u64("nextn_predict_layers").unwrap_or(0) as usize).min(layers);
+            layers -= nextn;
         }
         let hidden = need("embedding_length")? as usize;
         let heads = need("attention.head_count")? as usize;
@@ -241,14 +300,15 @@ impl MiscConfig {
             .get_u64("rope.dimension_count")
             .filter(|v| *v > 0)
             .map_or(head_dim, |v| v as usize);
-        if let Some(t) = g
-            .meta
-            .get(&format!("{arch}.rope.scaling.type"))
-            .and_then(Value::as_str)
-            && !matches!(t, "none" | "")
-        {
-            return cfg_err(format!("rope scaling `{t}` is not supported here"));
-        }
+        let context = g.get_u64("context_length").unwrap_or(4096) as usize;
+        let rope = RopeSpec::from_gguf(g, arch, context).map_err(MiscError::Config)?;
+        let interleaved = match parse_interleaved_override(interleaved_env)? {
+            Some(v) => v,
+            None => match g.meta.get(&format!("{arch}.rope.interleaved")) {
+                Some(Value::Bool(b)) => *b,
+                _ => rope_interleaved_default(flavor),
+            },
+        };
         let flag = |k: &str| match g.meta.get(&format!("{arch}.{k}")) {
             Some(Value::Bool(b)) => Some(*b),
             _ => None,
@@ -290,12 +350,13 @@ impl MiscConfig {
             kv_heads,
             head_dim,
             rot,
-            context: g.get_u64("context_length").unwrap_or(4096) as usize,
+            rope,
+            context,
             eps: g
                 .get_f64("attention.layer_norm_rms_epsilon")
                 .unwrap_or(1e-5) as f32,
             theta: g.get_f64("rope.freq_base").unwrap_or(10_000.0),
-            interleaved: matches!(flavor, Flavor::Arctic | Flavor::GraniteMoe),
+            interleaved,
             qk_norm,
             clamp: if flavor == Flavor::Olmoe {
                 pos("attention.clamp_kqv", 0.0)
@@ -320,6 +381,9 @@ impl MiscConfig {
             } else {
                 0
             },
+            // llama.cpp's Arctic has experts in every layer; a layer without a router is dense
+            moe_every: 1,
+            nextn,
             embed_scale: if granite {
                 pos("embedding_scale", 1.0)
             } else {
@@ -376,15 +440,8 @@ impl MiscConfig {
             Flavor::Glm4Moe => ("n_routed_experts", "moe_intermediate_size"),
         };
         let rope_obj = c.get("rope_parameters").filter(|v| v.is_object());
-        for o in [c.get("rope_scaling"), rope_obj].into_iter().flatten() {
-            let t = o
-                .get("rope_type")
-                .or_else(|| o.get("type"))
-                .and_then(J::as_str);
-            if let Some(t) = t.filter(|t| !matches!(*t, "default" | "none")) {
-                return cfg_err(format!("rope scaling `{t}` is not supported here"));
-            }
-        }
+        let context = u("max_position_embeddings").unwrap_or(4096) as usize;
+        let rope = RopeSpec::from_hf(c, &top, context).map_err(MiscError::Config)?;
         let theta = f("rope_theta")
             .or_else(|| {
                 rope_obj
@@ -404,14 +461,19 @@ impl MiscConfig {
         };
         MiscConfig {
             flavor,
-            names: Names::Hf,
+            names: if mt.starts_with("glm4v") {
+                Names::HfVl
+            } else {
+                Names::Hf
+            },
             layers: need("num_hidden_layers")? as usize,
             hidden,
             heads,
             kv_heads: u("num_key_value_heads").map_or(heads, |v| v as usize),
             head_dim,
             rot,
-            context: u("max_position_embeddings").unwrap_or(4096) as usize,
+            rope,
+            context,
             eps: f("rms_norm_eps").unwrap_or(1e-5) as f32,
             theta,
             interleaved: false,
@@ -462,6 +524,20 @@ impl MiscConfig {
             } else {
                 0
             },
+            moe_every: if flavor == Flavor::Arctic {
+                c.get("moe_layer_frequency")
+                    .and_then(J::as_u64)
+                    .unwrap_or(1) as usize
+            } else {
+                1
+            },
+            nextn: if glm {
+                c.get("num_nextn_predict_layers")
+                    .and_then(J::as_u64)
+                    .unwrap_or(0) as usize
+            } else {
+                0
+            },
             embed_scale: if granite {
                 one("embedding_multiplier")
             } else {
@@ -480,19 +556,23 @@ impl MiscConfig {
             },
             logit_scale: if granite { one("logits_scaling") } else { 1.0 },
         }
-        .check_hf(c)
+        .check()
     }
 
-    /// Settings of a Hugging Face config that this module does not carry.
-    fn check_hf(self, c: &J) -> Result<MiscConfig, MiscError> {
-        if self.flavor == Flavor::Arctic
-            && c.get("moe_layer_frequency")
-                .and_then(J::as_u64)
-                .is_some_and(|f| f > 1)
-        {
-            return cfg_err("Arctic with moe_layer_frequency > 1 is not supported here");
+    /// Does layer `i` hold routed experts (by configuration; a GGUF Arctic layer without a router
+    /// tensor is also dense, see [`MiscModel::load`])?
+    pub fn layer_has_experts(&self, i: usize) -> bool {
+        i >= self.dense_lead && (i + 1).is_multiple_of(self.moe_every.max(1))
+    }
+
+    /// The directory of the Hugging Face tensors of layers, e.g. `model.layers.` or
+    /// `model.language_model.layers.`.
+    fn hf_root(&self) -> &'static str {
+        if self.names == Names::HfVl {
+            "model.language_model."
+        } else {
+            "model."
         }
-        self.check()
     }
 }
 
@@ -517,8 +597,12 @@ enum Role {
     FfnNormAlt,
     /// Arctic: the norm in front of the experts
     MoeNorm,
+    /// the norm in front of a plain dense MLP (Arctic layers without experts)
+    DenseNorm,
     Router,
     Corr,
+    /// sigmoid gate of the shared expert, when the checkpoint has one
+    SharedGate,
 }
 
 fn gguf_role(r: Role) -> &'static str {
@@ -537,16 +621,23 @@ fn gguf_role(r: Role) -> &'static str {
         Role::FfnNorm => "ffn_norm.weight",
         Role::FfnNormAlt => "post_attention_norm.weight",
         Role::MoeNorm => "ffn_norm_exps.weight",
+        Role::DenseNorm => "ffn_norm.weight",
         Role::Router => "ffn_gate_inp.weight",
         Role::Corr => "exp_probs_b.bias",
+        Role::SharedGate => "ffn_gate_inp_shexp.weight",
     }
+}
+
+/// `model.layers.{i}` (or `model.language_model.layers.{i}`) of a Hugging Face folder.
+fn hf_layer(c: &MiscConfig, i: usize) -> String {
+    format!("{}layers.{i}", c.hf_root())
 }
 
 fn tname(c: &MiscConfig, i: usize, r: Role) -> String {
     if c.names == Names::Gguf {
         return format!("blk.{i}.{}", gguf_role(r));
     }
-    let p = format!("model.layers.{i}");
+    let p = hf_layer(c, i);
     let s = match r {
         Role::AttnNorm => "input_layernorm.weight",
         Role::Q => "self_attn.q_proj.weight",
@@ -563,7 +654,8 @@ fn tname(c: &MiscConfig, i: usize, r: Role) -> String {
             Flavor::Arctic => "residual_layernorm.weight",
             _ => "post_attention_layernorm.weight",
         },
-        Role::MoeNorm => "post_attention_layernorm.weight",
+        Role::MoeNorm | Role::DenseNorm => "post_attention_layernorm.weight",
+        Role::SharedGate => "mlp.shared_expert_gate.weight",
         Role::Router => match c.flavor {
             Flavor::Arctic => "block_sparse_moe.gate.weight",
             Flavor::GraniteMoe => "block_sparse_moe.router.layer.weight",
@@ -587,22 +679,33 @@ fn dense_src(c: &MiscConfig, i: usize) -> Option<MlpSrc> {
     let t = |a: &str, b: &str, d: &str| {
         MlpSrc::Three([a, b, d].map(|s| format!("{}{s}", dense_prefix(c, i))))
     };
-    match (c.flavor, c.names) {
-        (Flavor::Glm4Moe | Flavor::Arctic, Names::Gguf) => {
+    match (c.flavor, c.names.is_hf()) {
+        (Flavor::Glm4Moe | Flavor::Arctic, false) => {
             Some(t("ffn_gate.weight", "ffn_up.weight", "ffn_down.weight"))
         }
-        (Flavor::Glm4Moe, Names::Hf) => {
+        (Flavor::Glm4Moe, true) => {
             Some(t("gate_proj.weight", "up_proj.weight", "down_proj.weight"))
         }
-        (Flavor::Arctic, Names::Hf) => Some(t("w1.weight", "w3.weight", "w2.weight")),
+        (Flavor::Arctic, true) => Some(t("w1.weight", "w3.weight", "w2.weight")),
         _ => None,
     }
 }
 fn dense_prefix(c: &MiscConfig, i: usize) -> String {
-    match (c.flavor, c.names) {
-        (_, Names::Gguf) => format!("blk.{i}."),
-        (Flavor::Arctic, Names::Hf) => format!("model.layers.{i}.residual_mlp."),
-        _ => format!("model.layers.{i}.mlp."),
+    match (c.flavor, c.names.is_hf()) {
+        (_, false) => format!("blk.{i}."),
+        (Flavor::Arctic, true) => format!("{}.residual_mlp.", hf_layer(c, i)),
+        _ => format!("{}.mlp.", hf_layer(c, i)),
+    }
+}
+/// Arctic: the MLP of a layer without experts (`mlp.w1` ..., not the parallel `residual_mlp`).
+fn arctic_dense_only_src(c: &MiscConfig, i: usize) -> MlpSrc {
+    if c.names.is_hf() {
+        let p = format!("{}.mlp.", hf_layer(c, i));
+        MlpSrc::Three(["w1.weight", "w3.weight", "w2.weight"].map(|s| format!("{p}{s}")))
+    } else {
+        MlpSrc::Three(
+            ["ffn_gate.weight", "ffn_up.weight", "ffn_down.weight"].map(|s| format!("blk.{i}.{s}")),
+        )
     }
 }
 
@@ -610,22 +713,22 @@ fn dense_prefix(c: &MiscConfig, i: usize) -> String {
 fn shared_src(c: &MiscConfig, i: usize) -> Option<MlpSrc> {
     let t =
         |p: String, a: &str, b: &str, d: &str| MlpSrc::Three([a, b, d].map(|s| format!("{p}{s}")));
-    match (c.flavor, c.names) {
-        (Flavor::Glm4Moe | Flavor::GraniteMoe, Names::Gguf) => Some(t(
+    match (c.flavor, c.names.is_hf()) {
+        (Flavor::Glm4Moe | Flavor::GraniteMoe, false) => Some(t(
             format!("blk.{i}."),
             "ffn_gate_shexp.weight",
             "ffn_up_shexp.weight",
             "ffn_down_shexp.weight",
         )),
-        (Flavor::Glm4Moe, Names::Hf) => Some(t(
-            format!("model.layers.{i}.mlp.shared_experts."),
+        (Flavor::Glm4Moe, true) => Some(t(
+            format!("{}.mlp.shared_experts.", hf_layer(c, i)),
             "gate_proj.weight",
             "up_proj.weight",
             "down_proj.weight",
         )),
-        (Flavor::GraniteMoe, Names::Hf) => Some(MlpSrc::Fused {
-            gate_up: format!("model.layers.{i}.shared_mlp.input_linear.weight"),
-            down: format!("model.layers.{i}.shared_mlp.output_linear.weight"),
+        (Flavor::GraniteMoe, true) => Some(MlpSrc::Fused {
+            gate_up: format!("{}.shared_mlp.input_linear.weight", hf_layer(c, i)),
+            down: format!("{}.shared_mlp.output_linear.weight", hf_layer(c, i)),
         }),
         _ => None,
     }
@@ -648,22 +751,23 @@ enum Layout {
     },
 }
 fn layout(c: &MiscConfig, i: usize) -> Layout {
+    let l = hf_layer(c, i);
     match (c.names, c.flavor) {
         (Names::Gguf, _) => Layout::Stacked {
             gate: format!("blk.{i}.ffn_gate_exps.weight"),
             up: format!("blk.{i}.ffn_up_exps.weight"),
             down: format!("blk.{i}.ffn_down_exps.weight"),
         },
-        (Names::Hf, Flavor::GraniteMoe) => Layout::Fused {
-            gate_up: format!("model.layers.{i}.block_sparse_moe.input_linear.weight"),
-            down: format!("model.layers.{i}.block_sparse_moe.output_linear.weight"),
+        (_, Flavor::GraniteMoe) => Layout::Fused {
+            gate_up: format!("{l}.block_sparse_moe.input_linear.weight"),
+            down: format!("{l}.block_sparse_moe.output_linear.weight"),
         },
-        (Names::Hf, Flavor::Arctic) => Layout::PerExpert {
-            prefix: format!("model.layers.{i}.block_sparse_moe.experts"),
+        (_, Flavor::Arctic) => Layout::PerExpert {
+            prefix: format!("{l}.block_sparse_moe.experts"),
             names: ["w1", "w3", "w2"],
         },
-        (Names::Hf, _) => Layout::PerExpert {
-            prefix: format!("model.layers.{i}.mlp.experts"),
+        (_, _) => Layout::PerExpert {
+            prefix: format!("{l}.mlp.experts"),
             names: ["gate_proj", "up_proj", "down_proj"],
         },
     }
@@ -744,6 +848,9 @@ struct Moe {
     corr: Option<Vec<f32>>,
     bank: Bank,
     shared: Option<Mlp>,
+    /// sigmoid gate on the shared expert (`h` values), for the checkpoints that have one; GLM-4.5,
+    /// Granite and OLMoE have none, the shared expert is then always on at weight 1
+    shared_gate: Option<Vec<f32>>,
     /// experts kept between tokens while a device holds them (capacity 0 = read per token)
     cache: LruCache<Expert>,
 }
@@ -799,8 +906,26 @@ pub struct MiscModel {
     final_norm: Vec<f32>,
     layers: Vec<Layer>,
     vocab: usize,
-    rope: (Vec<f64>, f64),
+    rope: RopeTable,
+    nextn: Vec<NextN>,
     accel: Option<Accel>,
+}
+
+/// The tensors of one trailing next-token-prediction (MTP) block of GLM-4.5, read and kept but
+/// never run (speculative drafting from them is not implemented). The block's own decoder layer is
+/// not loaded.
+pub struct NextN {
+    /// index of the block in the file (`>=` the decoder's layer count)
+    pub layer: usize,
+    /// `[hidden, 2 * hidden]`: mixes the embedding and the hidden state
+    pub eh_proj: Weight,
+    pub enorm: Vec<f32>,
+    pub hnorm: Vec<f32>,
+    pub shared_head_norm: Option<Vec<f32>>,
+    /// `[vocab, hidden]`
+    pub shared_head: Option<Weight>,
+    /// `[vocab, hidden]`
+    pub embed: Option<Weight>,
 }
 
 #[derive(Default, Clone)]
@@ -971,6 +1096,11 @@ fn load_moe(
             Some(m) if shared_present(s, &m) => Some(load_mlp(src, &m, elems, h, o)?),
             _ => None,
         },
+        shared_gate: if c.flavor == Flavor::Glm4Moe {
+            opt1(s, &tname(c, i, Role::SharedGate), h)?
+        } else {
+            None
+        },
         cache: LruCache::default(),
     })
 }
@@ -979,6 +1109,58 @@ fn shared_present(s: &dyn TensorSource, m: &MlpSrc) -> bool {
         MlpSrc::Three(n) => s.has(&n[0]),
         MlpSrc::Fused { gate_up, .. } => s.has(gate_up),
     }
+}
+
+/// The next-token-prediction blocks the file carries, best effort: they are never run, so a block
+/// that is missing or malformed is skipped instead of failing the load.
+fn load_nextn(c: &MiscConfig, s: &dyn TensorSource, vocab: usize, o: LoadOptions) -> Vec<NextN> {
+    let h = c.hidden;
+    let mut out = vec![];
+    for j in 0..c.nextn {
+        let layer = c.layers + j;
+        let n = |gguf: &str, hf: &str| {
+            if c.names == Names::Gguf {
+                format!("blk.{layer}.nextn.{gguf}")
+            } else {
+                format!("{}.{hf}", hf_layer(c, layer))
+            }
+        };
+        let get = |name: String, rows: usize| -> Option<Weight> {
+            s.has(&name)
+                .then(|| mat(s, &name, Some(rows), h, o).ok())
+                .flatten()
+                .map(|w| w.0)
+        };
+        let vec = |name: String| -> Option<Vec<f32>> { vec1(s, &name, h).ok() };
+        let eh = n("eh_proj.weight", "eh_proj.weight");
+        let Some(eh_proj) = s
+            .has(&eh)
+            .then(|| mat(s, &eh, Some(h), 2 * h, o).ok())
+            .flatten()
+            .map(|w| w.0)
+        else {
+            continue;
+        };
+        let (Some(enorm), Some(hnorm)) = (
+            vec(n("enorm.weight", "enorm.weight")),
+            vec(n("hnorm.weight", "hnorm.weight")),
+        ) else {
+            continue;
+        };
+        out.push(NextN {
+            layer,
+            eh_proj,
+            enorm,
+            hnorm,
+            shared_head_norm: vec(n("shared_head_norm.weight", "shared_head.norm.weight")),
+            shared_head: get(
+                n("shared_head_head.weight", "shared_head.head.weight"),
+                vocab,
+            ),
+            embed: get(n("embed_tokens.weight", "embed_tokens.weight"), vocab),
+        });
+    }
+    out
 }
 
 /// The first of `names` the source has (the first one when none is there, for the error message).
@@ -997,14 +1179,29 @@ impl MiscModel {
         let s: &dyn TensorSource = src.as_ref();
         let h = cfg.hidden;
         let (qd, kd) = (cfg.heads * cfg.head_dim, cfg.kv_heads * cfg.head_dim);
+        let mut cfg = cfg;
+        // GLM-4.5V: the text tower sits under `model.language_model.` even when the config was not
+        // recognised as a vision-language one
+        if cfg.names == Names::Hf
+            && !s.has("model.embed_tokens.weight")
+            && s.has("model.language_model.embed_tokens.weight")
+        {
+            cfg.names = Names::HfVl;
+        }
+        let root = cfg.hf_root();
         let (en, nn, hn) = match cfg.names {
-            Names::Gguf => ("token_embd.weight", "output_norm.weight", "output.weight"),
-            Names::Hf => (
-                "model.embed_tokens.weight",
-                "model.norm.weight",
-                "lm_head.weight",
+            Names::Gguf => (
+                "token_embd.weight".to_string(),
+                "output_norm.weight".to_string(),
+                "output.weight".to_string(),
+            ),
+            _ => (
+                format!("{root}embed_tokens.weight"),
+                format!("{root}norm.weight"),
+                "lm_head.weight".to_string(),
             ),
         };
+        let (en, nn, hn) = (en.as_str(), nn.as_str(), hn.as_str());
         let (embed, vocab) = mat(s, en, None, h, o)?;
         let head = if s.has(hn) {
             Some(mat(s, hn, Some(vocab), h, o)?.0)
@@ -1027,7 +1224,21 @@ impl MiscModel {
             let n = |r: Role| tname(&cfg, i, r);
             let ffn_norm_name = first_has(s, &[n(Role::FfnNorm), n(Role::FfnNormAlt)]);
             let dense_names = dense_src(&cfg, i);
-            let (ffn, ffn_norm) = if i < cfg.dense_lead {
+            // Arctic with `moe_layer_frequency > 1` (or a GGUF layer without a router): plain MLP
+            let plain_arctic = cfg.flavor == Flavor::Arctic
+                && i >= cfg.dense_lead
+                && if cfg.names.is_hf() {
+                    !cfg.layer_has_experts(i)
+                } else {
+                    !s.has(&n(Role::Router))
+                };
+            let (ffn, ffn_norm) = if plain_arctic {
+                let m = arctic_dense_only_src(&cfg, i);
+                (
+                    Ffn::Dense(load_mlp(src, &m, &elems, h, o)?),
+                    vec1(s, &n(Role::DenseNorm), h)?,
+                )
+            } else if i < cfg.dense_lead {
                 let m = dense_names.as_ref().ok_or_else(|| {
                     MiscError::Config(format!("{} has no dense layers", cfg.flavor.name()))
                 })?;
@@ -1093,7 +1304,13 @@ impl MiscModel {
                 ffn,
             });
         }
-        let rope = rope_inv_freq(cfg.theta, cfg.rot, RopeScaling::None);
+        let mut spec = cfg.rope.clone();
+        if cfg.names == Names::Gguf {
+            spec.attach_tensors(s, cfg.rot / 2)
+                .map_err(MiscError::Config)?;
+        }
+        let rope = RopeTable::new(spec, cfg.theta, cfg.rot).map_err(MiscError::Config)?;
+        let nextn = load_nextn(&cfg, s, vocab, o);
         Ok(MiscModel {
             cfg,
             embed,
@@ -1102,6 +1319,7 @@ impl MiscModel {
             layers,
             vocab,
             rope,
+            nextn,
             accel: None,
         })
     }
@@ -1126,6 +1344,10 @@ impl MiscModel {
     /// Which layers hold routed experts (the rest are dense).
     pub fn moe_layers(&self) -> Vec<bool> {
         self.layers.iter().map(|l| l.ffn.moe().is_some()).collect()
+    }
+    /// The next-token-prediction blocks of a GLM-4.5 file, loaded but unused.
+    pub fn nextn(&self) -> &[NextN] {
+        &self.nextn
     }
     pub fn new_state(&self) -> MiscState {
         MiscState {
@@ -1265,20 +1487,29 @@ impl MiscModel {
         }
         if let Some(sh) = &m.shared {
             let d = self.mlp(sh, x)?;
-            out.iter_mut().zip(&d).for_each(|(o, d)| *o += d);
+            let g = m.shared_gate.as_ref().map_or(1.0, |w| {
+                let z: f32 = w.iter().zip(x).map(|(a, b)| a * b).sum();
+                1.0 / (1.0 + (-z).exp())
+            });
+            out.iter_mut().zip(&d).for_each(|(o, d)| *o += g * d);
         }
         Ok(out)
     }
 
     /// Rotate the first `rot` values of each of `heads` heads of `t`.
+    #[cfg(test)]
     fn rotate(&self, t: &mut [f32], heads: usize, pos: usize) {
+        let table = self.rope.at(pos + 1);
+        self.rotate_with(t, heads, pos, &table);
+    }
+    fn rotate_with(&self, t: &mut [f32], heads: usize, pos: usize, table: &(Vec<f64>, f64)) {
         let (hd, rot) = (self.cfg.head_dim, self.cfg.rot);
         for hh in 0..heads {
             let s = &mut t[hh * hd..hh * hd + rot];
             if self.cfg.interleaved {
-                rope_pairs(s, pos, &self.rope);
+                rope_pairs(s, pos, table);
             } else {
-                rope_apply(s, pos, &self.rope);
+                rope_apply(s, pos, table);
             }
         }
     }
@@ -1308,6 +1539,7 @@ impl MiscModel {
             1.0 / (hd as f32).sqrt()
         };
         let rs = c.residual_scale;
+        let table = self.rope.at(pos + 1);
         for (li, l) in self.layers.iter().enumerate() {
             let a = rms(&x, &l.attn_norm, eps);
             let (mut q, mut k, mut v) =
@@ -1330,8 +1562,8 @@ impl MiscModel {
                     t.iter_mut().for_each(|a| *a = a.clamp(-c.clamp, c.clamp));
                 }
             }
-            self.rotate(&mut q, nh, pos);
-            self.rotate(&mut k, nkv, pos);
+            self.rotate_with(&mut q, nh, pos, &table);
+            self.rotate_with(&mut k, nkv, pos, &table);
             let cache = &mut st.caches[li];
             cache.k.extend_from_slice(&k);
             cache.v.extend_from_slice(&v);
@@ -1442,6 +1674,8 @@ mod tests {
     use crate::gguf_write::{GgufWriter, MetaValue as M, TensorDesc};
     use crate::loader::GgufFile;
     use crate::quant::DType;
+    use crate::ropescale::RopeSpec;
+    use serde_json::json;
     use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -1507,6 +1741,57 @@ mod tests {
         /// Granite: embedding, attention, residual, logits
         mult: [f32; 4],
         clip: f32,
+        /// rope scaling
+        sc: Option<Sc>,
+        /// Arctic: `moe_layer_frequency`
+        every: usize,
+        /// GLM-4.5: trailing next-token-prediction blocks
+        nextn: usize,
+        /// GLM-4.5: a sigmoid gate on the shared expert
+        shared_gate: bool,
+        /// GLM-4.5V: the folder keeps the text tower under `model.language_model.`
+        vl: bool,
+        /// GLM-4.5V: and says so in its config (`glm4v_moe` with a `text_config`)
+        vl_cfg: bool,
+        /// the GGUF rows are not permuted although the family usually is
+        unpermuted: bool,
+        /// the GGUF key `{arch}.rope.interleaved`
+        ilv_meta: Option<bool>,
+        /// GGUF architecture name when it is not the canonical one
+        arch_name: Option<&'static str>,
+    }
+
+    /// A rope scaling as the config of a checkpoint would state it.
+    #[derive(Clone, Debug)]
+    enum Sc {
+        Linear(f64),
+        /// factor, original window
+        Dynamic(f64, usize),
+        /// factor, original window, final attention factor
+        Yarn(f64, usize, Option<f64>),
+        /// factor, low, high, original window (baked into `rope_freqs.weight` in the GGUF)
+        Llama3(f64, f64, f64, usize),
+        /// original window, final attention factor
+        LongRope(usize, Option<f64>),
+    }
+    impl Sc {
+        fn all() -> Vec<Sc> {
+            vec![
+                Sc::Linear(4.0),
+                Sc::Dynamic(4.0, 4),
+                Sc::Yarn(8.0, 8, None),
+                Sc::Yarn(4.0, 8, Some(1.6)),
+                Sc::Llama3(8.0, 1.0, 4.0, 8),
+                Sc::LongRope(8, None),
+                Sc::LongRope(8, Some(1.4)),
+            ]
+        }
+        fn short(pairs: usize) -> Vec<f64> {
+            (0..pairs).map(|i| 1.0 + 0.25 * i as f64).collect()
+        }
+        fn long(pairs: usize) -> Vec<f64> {
+            (0..pairs).map(|i| 2.0 + 1.5 * i as f64).collect()
+        }
     }
     impl Kit {
         fn new(flavor: Flavor) -> Kit {
@@ -1527,9 +1812,21 @@ mod tests {
                 rot: if flavor == Flavor::Glm4Moe { 4 } else { HD },
                 mult: [1.0, 0.0, 1.0, 1.0],
                 clip: 0.0,
+                sc: None,
+                every: 1,
+                nextn: 0,
+                shared_gate: false,
+                vl: false,
+                vl_cfg: false,
+                unpermuted: false,
+                ilv_meta: None,
+                arch_name: None,
             }
         }
         fn arch(&self) -> &'static str {
+            if let Some(a) = self.arch_name {
+                return a;
+            }
             match self.flavor {
                 Flavor::Olmoe => "olmoe",
                 Flavor::Arctic => "arctic",
@@ -1538,13 +1835,17 @@ mod tests {
             }
         }
         fn permuted(&self) -> bool {
-            matches!(self.flavor, Flavor::Arctic | Flavor::GraniteMoe)
+            matches!(self.flavor, Flavor::Arctic | Flavor::GraniteMoe) && !self.unpermuted
         }
         fn has_dense(&self, i: usize) -> bool {
             match self.flavor {
                 Flavor::Glm4Moe => i < self.lead,
+                Flavor::Arctic => !(i + 1).is_multiple_of(self.every),
                 _ => false,
             }
+        }
+        fn pairs(&self) -> usize {
+            self.rot / 2
         }
     }
 
@@ -1604,7 +1905,7 @@ mod tests {
                 f(&n("ffn_up.weight"), &[DFF, H], false);
                 f(&n("ffn_down.weight"), &[H, DFF], false);
             }
-            if k.flavor == Flavor::Arctic {
+            if k.flavor == Flavor::Arctic && !k.has_dense(i) {
                 f(&n("ffn_norm_exps.weight"), &[H], true);
             }
             if !k.has_dense(i) {
@@ -1616,6 +1917,9 @@ mod tests {
                 f(&n("ffn_gate_exps.weight"), &[E, FF, H], false);
                 f(&n("ffn_up_exps.weight"), &[E, FF, H], false);
                 f(&n("ffn_down_exps.weight"), &[E, H, FF], false);
+                if k.shared_gate {
+                    f(&n("ffn_gate_inp_shexp.weight"), &[H], false);
+                }
                 if k.shared {
                     f(&n("ffn_gate_shexp.weight"), &[SFF, H], false);
                     f(&n("ffn_up_shexp.weight"), &[SFF, H], false);
@@ -1623,6 +1927,48 @@ mod tests {
                 }
             }
             extra.extend(tail);
+        }
+        // the blocks after the decoder: MTP tensors and a junk layer that must not be read
+        for j in 0..k.nextn {
+            let n = |p: &str| format!("blk.{}.{p}", L + j);
+            f(&n("attn_norm.weight"), &[H], true);
+            f(&n("nextn.eh_proj.weight"), &[H, 2 * H], false);
+            f(&n("nextn.enorm.weight"), &[H], true);
+            f(&n("nextn.hnorm.weight"), &[H], true);
+            f(&n("nextn.shared_head_norm.weight"), &[H], true);
+            f(&n("nextn.shared_head_head.weight"), &[V, H], false);
+            f(&n("nextn.embed_tokens.weight"), &[V, H], false);
+        }
+        // scaling tensors
+        let pairs = k.pairs();
+        match &k.sc {
+            Some(Sc::Llama3(fa, lo, hi, om)) => {
+                let mut sp = RopeSpec::none();
+                sp.kind = crate::ropescale::Kind::Llama3;
+                (
+                    sp.factor,
+                    sp.low_freq_factor,
+                    sp.high_freq_factor,
+                    sp.orig_max,
+                ) = (*fa, *lo, *hi, *om as f64);
+                let scaled = sp.table(10_000.0, k.rot, 1).0;
+                let plain = RopeSpec::none().table(10_000.0, k.rot, 1).0;
+                let fr = (0..pairs).map(|i| (plain[i] / scaled[i]) as f32).collect();
+                t.push(("rope_freqs.weight".into(), vec![pairs], fr));
+            }
+            Some(Sc::LongRope(..)) => {
+                for (nm, l) in [
+                    ("rope_factors_long.weight", Sc::long(pairs)),
+                    ("rope_factors_short.weight", Sc::short(pairs)),
+                ] {
+                    t.push((
+                        nm.into(),
+                        vec![pairs],
+                        l.iter().map(|v| *v as f32).collect(),
+                    ));
+                }
+            }
+            _ => {}
         }
         t.extend(extra);
         t
@@ -1687,7 +2033,7 @@ mod tests {
         let a = k.arch();
         let mut meta: Vec<(String, M)> = vec![
             ("general.architecture".into(), M::str(a)),
-            (format!("{a}.block_count"), M::U32(L as u32)),
+            (format!("{a}.block_count"), M::U32((L + k.nextn) as u32)),
             (format!("{a}.context_length"), M::U32(64)),
             (format!("{a}.embedding_length"), M::U32(H as u32)),
             (format!("{a}.attention.head_count"), M::U32(NH as u32)),
@@ -1723,13 +2069,45 @@ mod tests {
                 push("expert_shared_count", M::U32(k.shared as u32));
                 push("expert_feed_forward_length", M::U32(FF as u32));
                 // a trailing block that is not part of the decoder
-                push("nextn_predict_layers", M::U32(0));
+                push("nextn_predict_layers", M::U32(k.nextn as u32));
                 if let Some((n, u)) = k.groups {
                     push("expert_group_count", M::U32(n));
                     push("expert_group_used_count", M::U32(u));
                 }
             }
             Flavor::Arctic => {}
+        }
+        if let Some(b) = k.ilv_meta {
+            push("rope.interleaved", M::Bool(b));
+        }
+        match &k.sc {
+            None | Some(Sc::Llama3(..)) => {}
+            Some(Sc::Linear(f)) => {
+                push("rope.scaling.type", M::str("linear"));
+                push("rope.scaling.factor", M::F32(*f as f32));
+            }
+            Some(Sc::Dynamic(f, o)) => {
+                push("rope.scaling.type", M::str("dynamic"));
+                push("rope.scaling.factor", M::F32(*f as f32));
+                push("rope.scaling.original_context_length", M::U32(*o as u32));
+            }
+            Some(Sc::Yarn(f, o, at)) => {
+                push("rope.scaling.type", M::str("yarn"));
+                push("rope.scaling.factor", M::F32(*f as f32));
+                push("rope.scaling.original_context_length", M::U32(*o as u32));
+                if let Some(at) = at {
+                    // llama.cpp multiplies the attention factor with 0.1 ln(factor) + 1
+                    let v = at / crate::ropescale::yarn_mscale(*f);
+                    push("rope.scaling.attn_factor", M::F32(v as f32));
+                }
+            }
+            Some(Sc::LongRope(o, at)) => {
+                push("rope.scaling.type", M::str("longrope"));
+                push("rope.scaling.original_context_length", M::U32(*o as u32));
+                if let Some(at) = at {
+                    push("rope.scaling.attn_factor", M::F32(*at as f32));
+                }
+            }
         }
         let descs: Vec<TensorDesc> = rows
             .iter()
@@ -1746,11 +2124,15 @@ mod tests {
     }
 
     fn open_gguf(k: &Kit) -> MiscModel {
+        open_gguf_env(k, None)
+    }
+    /// `env` stands for the value of `CORBUL_ROPE_INTERLEAVED` (the environment itself is never touched)
+    fn open_gguf_env(k: &Kit, env: Option<&str>) -> MiscModel {
         let d = tmp("g");
         let p = d.join("m.gguf");
         write_gguf(&p, k, &[]);
         let f = GgufFile::open(&p).unwrap();
-        let c = MiscConfig::from_gguf(&f.gguf).unwrap();
+        let c = MiscConfig::from_gguf_with(&f.gguf, env).unwrap();
         let src: Arc<dyn WeightFile> = Arc::new(f);
         let o = LoadOptions {
             prefer_quantized: true,
@@ -1833,12 +2215,18 @@ mod tests {
                     "mlp.experts",
                 ),
             };
+            let plain = k.flavor == Flavor::Arctic && k.has_dense(i);
+            let (ffn_norm, dense_prefix) = if plain {
+                (("post_attention_layernorm", ffn_norm.1), "mlp")
+            } else {
+                (ffn_norm, dense_prefix)
+            };
             put(
                 format!("{p}.{}.weight", ffn_norm.0),
                 &[H],
                 g(&b(&format!("{}.weight", ffn_norm.1))),
             );
-            if k.flavor == Flavor::Arctic {
+            if k.flavor == Flavor::Arctic && !plain {
                 put(
                     format!("{p}.post_attention_layernorm.weight"),
                     &[H],
@@ -1931,6 +2319,13 @@ mod tests {
                         de[e * r..(e + 1) * r].to_vec(),
                     );
                 }
+                if let Some(gt) = get(&t, &b("ffn_gate_inp_shexp.weight")) {
+                    put(
+                        format!("{p}.mlp.shared_expert_gate.weight"),
+                        &[1, H],
+                        gt.clone(),
+                    );
+                }
                 if let Some(sg) = get(&t, &b("ffn_gate_shexp.weight")) {
                     let sp = format!("{p}.mlp.shared_experts");
                     put(format!("{sp}.gate_proj.weight"), &[SFF, H], sg.clone());
@@ -1944,6 +2339,39 @@ mod tests {
                         &[H, SFF],
                         g(&b("ffn_down_shexp.weight")),
                     );
+                }
+            }
+        }
+        for j in 0..k.nextn {
+            let p = format!("model.layers.{}", L + j);
+            let b = |s: &str| format!("blk.{}.nextn.{s}", L + j);
+            put(
+                format!("{p}.eh_proj.weight"),
+                &[H, 2 * H],
+                g(&b("eh_proj.weight")),
+            );
+            put(format!("{p}.enorm.weight"), &[H], g(&b("enorm.weight")));
+            put(format!("{p}.hnorm.weight"), &[H], g(&b("hnorm.weight")));
+            put(
+                format!("{p}.shared_head.norm.weight"),
+                &[H],
+                g(&b("shared_head_norm.weight")),
+            );
+            put(
+                format!("{p}.shared_head.head.weight"),
+                &[V, H],
+                g(&b("shared_head_head.weight")),
+            );
+            put(
+                format!("{p}.embed_tokens.weight"),
+                &[V, H],
+                g(&b("embed_tokens.weight")),
+            );
+        }
+        if k.vl {
+            for o in out.iter_mut() {
+                if o.0.starts_with("model.") {
+                    o.0 = o.0.replacen("model.", "model.language_model.", 1);
                 }
             }
         }
@@ -1989,6 +2417,37 @@ mod tests {
         let mut set = |key: &str, v: serde_json::Value| {
             o.insert(key.into(), v);
         };
+        let pairs = k.pairs();
+        match &k.sc {
+            None => {}
+            Some(Sc::Linear(f)) => set("rope_scaling", json!({"rope_type":"linear","factor":f})),
+            Some(Sc::Dynamic(f, o)) => set(
+                "rope_scaling",
+                json!({"rope_type":"dynamic","factor":f,"original_max_position_embeddings":o}),
+            ),
+            Some(Sc::Yarn(f, o, at)) => {
+                let mut r = json!({"rope_type":"yarn","factor":f,
+                    "original_max_position_embeddings":o});
+                if let Some(at) = at {
+                    r["attention_factor"] = (*at).into();
+                }
+                set("rope_scaling", r)
+            }
+            Some(Sc::Llama3(f, lo, hi, o)) => set(
+                "rope_scaling",
+                json!({"rope_type":"llama3","factor":f,"low_freq_factor":lo,
+                    "high_freq_factor":hi,"original_max_position_embeddings":o}),
+            ),
+            Some(Sc::LongRope(o, at)) => {
+                set("original_max_position_embeddings", (*o).into());
+                let mut r = json!({"rope_type":"longrope","short_factor":Sc::short(pairs),
+                    "long_factor":Sc::long(pairs)});
+                if let Some(at) = at {
+                    r["attention_factor"] = (*at).into();
+                }
+                set("rope_scaling", r)
+            }
+        }
         match k.flavor {
             Flavor::Olmoe => {
                 set("num_experts", E.into());
@@ -1997,7 +2456,10 @@ mod tests {
                     set("clip_qkv", k.clip.into());
                 }
             }
-            Flavor::Arctic => set("num_local_experts", E.into()),
+            Flavor::Arctic => {
+                set("num_local_experts", E.into());
+                set("moe_layer_frequency", k.every.into());
+            }
             Flavor::GraniteMoe => {
                 set("num_local_experts", E.into());
                 set("embedding_multiplier", k.mult[0].into());
@@ -2022,21 +2484,33 @@ mod tests {
                 set("partial_rotary_factor", (k.rot as f64 / HD as f64).into());
                 set("routed_scaling_factor", k.scale.into());
                 set("norm_topk_prob", true.into());
+                set("num_nextn_predict_layers", k.nextn.into());
                 if let Some((n, u)) = k.groups {
                     set("n_group", n.into());
                     set("topk_group", u.into());
                 }
             }
         }
+        if k.vl_cfg {
+            let mut text = c;
+            text["model_type"] = "glm4v_moe_text".into();
+            return json!({"model_type":"glm4v_moe","text_config":text}).to_string();
+        }
         c.to_string()
     }
 
     fn open_hf(k: &Kit) -> MiscModel {
+        open_hf_cfg(k, |_| {})
+    }
+    /// A Hugging Face folder whose `config.json` is edited by `edit` first.
+    fn open_hf_cfg(k: &Kit, edit: impl Fn(&mut serde_json::Value)) -> MiscModel {
         let d = tmp("h");
         write_hf(&d, k);
         let st = SafeTensors::open(&d).unwrap();
-        let cfg = std::fs::read_to_string(d.join("config.json")).unwrap();
-        MiscModel::load_hf(st, &cfg, LoadOptions::default()).unwrap()
+        let mut cfg: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(d.join("config.json")).unwrap()).unwrap();
+        edit(&mut cfg);
+        MiscModel::load_hf(st, &cfg.to_string(), LoadOptions::default()).unwrap()
     }
 
     fn run(m: &MiscModel, toks: &[usize]) -> Vec<f32> {
@@ -2459,6 +2933,11 @@ mod tests {
             assert!(load(&k, &["attn_v.weight"]).is_err());
             assert!(load(&k, &["output_norm.weight"]).is_err());
             assert!(load(&k, &["ffn_down_exps.weight"]).is_err());
+            if f == Flavor::Arctic {
+                // a layer of Arctic without a router is a plain dense layer (moe_layer_frequency > 1)
+                assert!(load(&k, &["ffn_gate_inp.weight"]).is_ok());
+                continue;
+            }
             let e = load(&k, &["ffn_gate_inp.weight"]).unwrap_err().to_string();
             assert!(e.contains("ffn_gate_inp"), "{e}");
         }
@@ -2491,7 +2970,7 @@ mod tests {
         }
         let mut g = GgufFile::open(&p).unwrap().gguf;
         g.meta
-            .insert("olmoe.rope.scaling.type".into(), Value::Str("yarn".into()));
+            .insert("olmoe.rope.scaling.type".into(), Value::Str("weird".into()));
         assert!(MiscConfig::from_gguf(&g).is_err());
         let mut g = GgufFile::open(&p).unwrap().gguf;
         g.meta
@@ -2508,8 +2987,8 @@ mod tests {
             r#"{"model_type":"llama"}"#,
             r#"{"model_type":"olmoe"}"#,
             r#"{"model_type":"olmoe","hidden_size":32,"num_hidden_layers":2,"num_attention_heads":4,"num_experts":4,"num_experts_per_tok":9}"#,
-            r#"{"model_type":"olmoe","hidden_size":32,"num_hidden_layers":2,"num_attention_heads":4,"num_experts":4,"num_experts_per_tok":2,"rope_scaling":{"rope_type":"yarn"}}"#,
-            r#"{"model_type":"arctic","hidden_size":32,"num_hidden_layers":2,"num_attention_heads":4,"num_local_experts":4,"num_experts_per_tok":2,"moe_layer_frequency":2}"#,
+            r#"{"model_type":"olmoe","hidden_size":32,"num_hidden_layers":2,"num_attention_heads":4,"num_experts":4,"num_experts_per_tok":2,"rope_scaling":{"rope_type":"weird"}}"#,
+            r#"{"model_type":"arctic","hidden_size":32,"num_hidden_layers":2,"num_attention_heads":4,"num_local_experts":4,"num_experts_per_tok":2,"moe_layer_frequency":0}"#,
         ] {
             assert!(MiscConfig::from_hf_config(bad).is_err(), "{bad}");
         }
@@ -2587,5 +3066,568 @@ mod tests {
         // fused and per-expert Hugging Face experts take the same road
         accel_suite(|| open_hf(&Kit::new(Flavor::GraniteMoe)));
         accel_suite(|| open_hf(&Kit::new(Flavor::Glm4Moe)));
+    }
+
+    // ------------------------------------------------------------------- rope scaling
+
+    #[test]
+    fn every_scaling_runs_batch_equals_steps_and_changes_the_model() {
+        for sc in Sc::all() {
+            for f in FLAVORS {
+                let k = Kit {
+                    sc: Some(sc.clone()),
+                    ..Kit::new(f)
+                };
+                let m = open_gguf(&k);
+                // (the divisors of a baked llama3 arrive with the tensors, at load)
+                assert!(!m.rope.spec().is_plain(), "{sc:?}");
+                basics(&m);
+                basics(&open_hf(&k));
+                assert!(differs(&k, &Kit::new(f)), "{f:?} {sc:?} changes nothing");
+            }
+        }
+    }
+
+    #[test]
+    fn gguf_and_safetensors_agree_with_every_scaling() {
+        // llama3 is baked into rope_freqs.weight in the GGUF and a rope_scaling object in the
+        // folder; longrope has its lists as tensors in one and in the config in the other
+        for sc in Sc::all() {
+            for f in FLAVORS {
+                let k = Kit {
+                    sc: Some(sc.clone()),
+                    ..Kit::new(f)
+                };
+                let (g, h) = (open_gguf(&k), open_hf(&k));
+                let (a, b) = (run(&g, &TOKS), run(&h, &TOKS));
+                assert!(maxdiff(&a, &b) < 2e-4, "{f:?} {sc:?} {}", maxdiff(&a, &b));
+                // the two tables describe the same rotation (the GGUF one in f32 precision)
+                let rot = k.rot;
+                for seq in [1, 5, 9] {
+                    let (x, y) = (g.rope.at(seq), h.rope.at(seq));
+                    assert!((x.1 - y.1).abs() < 1e-5, "{sc:?} {} {}", x.1, y.1);
+                    for (p, q) in x.0.iter().zip(&y.0) {
+                        assert!((p - q).abs() <= 1e-6 * q.abs(), "{sc:?} {rot}: {p} {q}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_rotation_follows_the_closed_forms() {
+        let th = 10_000.0f64;
+        let rot = HD;
+        let pairs = rot / 2;
+        let plain = |i: usize| th.powf(-(2.0 * i as f64) / rot as f64);
+        let probe = |k: &Kit, pos: usize| {
+            let m = open_gguf(k);
+            let mut t = vec![0.0f32; HD];
+            for i in 0..pairs {
+                (t[i], t[i + pairs]) = (1.0, 0.5);
+            }
+            m.rotate(&mut t, 1, pos);
+            t
+        };
+        let expect = |inv: &[f64], mscale: f64, pos: usize| {
+            let mut t = vec![0.0f32; HD];
+            for (i, f) in inv.iter().enumerate() {
+                let (s, c) = (pos as f64 * f).sin_cos();
+                t[i] = (mscale * (c - 0.5 * s)) as f32;
+                t[i + pairs] = (mscale * (s + 0.5 * c)) as f32;
+            }
+            t
+        };
+        let olm = |sc| Kit {
+            sc: Some(sc),
+            ..Kit::new(Flavor::Olmoe)
+        };
+        for pos in [0usize, 3, 7] {
+            // linear
+            let inv: Vec<f64> = (0..pairs).map(|i| plain(i) / 4.0).collect();
+            close(&probe(&olm(Sc::Linear(4.0)), pos), &expect(&inv, 1.0, pos));
+            // yarn: the attention factor scales the whole rotated pair
+            let y = probe(&olm(Sc::Yarn(8.0, 8, None)), pos);
+            let ms = 1.0 + 0.1 * 8f64.ln();
+            let want = |inv: &[f64]| expect(inv, ms, pos);
+            let (lo, hi) = (
+                (8.0f64 * (8.0 / (32.0 * 2.0 * std::f64::consts::PI)).ln() / (2.0 * th.ln()))
+                    .floor()
+                    .max(0.0),
+                (8.0f64 * (8.0 / (2.0 * std::f64::consts::PI)).ln() / (2.0 * th.ln()))
+                    .ceil()
+                    .min(7.0),
+            );
+            let inv: Vec<f64> = (0..pairs)
+                .map(|i| {
+                    let r = ((i as f64 - lo) / (hi - lo)).clamp(0.0, 1.0);
+                    plain(i) / 8.0 * r + plain(i) * (1.0 - r)
+                })
+                .collect();
+            close(&y, &want(&inv));
+            // dynamic: nothing changes inside the original window of 4, then the base grows
+            let d = probe(&olm(Sc::Dynamic(4.0, 4)), pos);
+            let n = (pos + 1) as f64;
+            let base = if n > 4.0 {
+                th * (4.0 * n / 4.0 - 3.0).powf(rot as f64 / (rot as f64 - 2.0))
+            } else {
+                th
+            };
+            let inv: Vec<f64> = (0..pairs)
+                .map(|i| base.powf(-(2.0 * i as f64) / rot as f64))
+                .collect();
+            close(&d, &expect(&inv, 1.0, pos));
+        }
+        // longrope: 1 / (list_i * theta^(2i/d)) with the long list (window 64 > original 8)
+        let l = probe(&olm(Sc::LongRope(8, None)), 5);
+        let inv: Vec<f64> = (0..pairs)
+            .map(|i| 1.0 / (Sc::long(pairs)[i] * th.powf(2.0 * i as f64 / rot as f64)))
+            .collect();
+        close(&l, &expect(&inv, 2f64.sqrt(), 5));
+        // partial rotary (GLM): scaling acts on the rotated span only
+        let g = Kit {
+            sc: Some(Sc::Linear(4.0)),
+            ..Kit::new(Flavor::Glm4Moe)
+        };
+        let m = open_gguf(&g);
+        assert_eq!(m.config().rot, 4);
+        assert_eq!(m.rope.at(1).0.len(), 2);
+        let a = m.rope.at(1).0.clone();
+        let b = open_gguf(&Kit::new(Flavor::Glm4Moe)).rope.at(1).0.clone();
+        assert!((a[1] * 4.0 - b[1]).abs() < 1e-15);
+        // the dynamic table is asked for per token, the others are fixed
+        let dm = open_gguf(&olm(Sc::Dynamic(4.0, 4)));
+        assert_ne!(dm.rope.at(3).0, dm.rope.at(30).0);
+        let lm = open_gguf(&olm(Sc::Linear(4.0)));
+        assert_eq!(lm.rope.at(3).0, lm.rope.at(30).0);
+    }
+
+    #[test]
+    fn scaling_is_consistent_between_prefill_and_decode_and_with_the_cpu() {
+        // prefill in two pieces equals one piece equals token by token, for every scaling
+        for sc in Sc::all() {
+            let m = open_gguf(&Kit {
+                sc: Some(sc.clone()),
+                ..Kit::new(Flavor::Olmoe)
+            });
+            let a = run(&m, &TOKS);
+            let mut st = m.new_state();
+            m.forward_batch(&mut st, &TOKS[..3]).unwrap();
+            assert_eq!(m.forward_batch(&mut st, &TOKS[3..]).unwrap(), a, "{sc:?}");
+        }
+        for (f, sc) in [
+            (Flavor::Olmoe, Sc::Yarn(8.0, 8, None)),
+            (Flavor::GraniteMoe, Sc::Dynamic(4.0, 4)),
+            (Flavor::Glm4Moe, Sc::Llama3(8.0, 1.0, 4.0, 8)),
+            (Flavor::Arctic, Sc::LongRope(8, None)),
+        ] {
+            accel_suite(|| {
+                open_gguf(&Kit {
+                    sc: Some(sc.clone()),
+                    ..Kit::new(f)
+                })
+            });
+        }
+        accel_suite(|| {
+            open_hf(&Kit {
+                sc: Some(Sc::Yarn(8.0, 8, Some(1.3))),
+                ..Kit::new(Flavor::GraniteMoe)
+            })
+        });
+    }
+
+    #[test]
+    fn bad_scaling_is_a_clean_error() {
+        // longrope declared in a GGUF whose lists are missing
+        let k = Kit {
+            sc: Some(Sc::LongRope(8, None)),
+            ..Kit::new(Flavor::Olmoe)
+        };
+        let d = tmp("lr");
+        let p = d.join("m.gguf");
+        write_gguf(&p, &k, &["rope_factors_long.weight"]);
+        let f = GgufFile::open(&p).unwrap();
+        let c = MiscConfig::from_gguf(&f.gguf).unwrap();
+        let src: Arc<dyn WeightFile> = Arc::new(f);
+        let e = MiscModel::load(c, &src, LoadOptions::default())
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(e.contains("rope_factors"), "{e}");
+        // a rope_freqs.weight of the wrong length
+        let d = tmp("rf");
+        let p = d.join("m.gguf");
+        write_gguf(
+            &p,
+            &Kit {
+                sc: Some(Sc::Llama3(8.0, 1.0, 4.0, 8)),
+                ..Kit::new(Flavor::Olmoe)
+            },
+            &[],
+        );
+        let mut f = GgufFile::open(&p).unwrap();
+        f.gguf
+            .meta
+            .insert("olmoe.rope.dimension_count".into(), Value::U64(4));
+        let c = MiscConfig::from_gguf(&f.gguf).unwrap();
+        let src: Arc<dyn WeightFile> = Arc::new(f);
+        assert!(MiscModel::load(c, &src, LoadOptions::default()).is_err());
+        // Hugging Face: lists of the wrong length for the rotated width
+        let bad = r#"{"model_type":"olmoe","hidden_size":32,"num_hidden_layers":2,
+            "num_attention_heads":4,"num_experts":4,"num_experts_per_tok":2,
+            "rope_scaling":{"rope_type":"longrope","short_factor":[1.0],"long_factor":[1.0],
+            "original_max_position_embeddings":16}}"#;
+        assert!(MiscConfig::from_hf_config(bad).is_err());
+        // parsed settings reach the configuration
+        let good = bad.replace("[1.0]", "[1.0,1.0,1.0,1.0]");
+        let c = MiscConfig::from_hf_config(
+            &good.replace("\"num_experts\"", "\"head_dim\":8,\"num_experts\""),
+        )
+        .unwrap();
+        assert_eq!(c.rope.kind, crate::ropescale::Kind::LongRope);
+    }
+
+    // -------------------------------------------------------------- rotary row order
+
+    #[test]
+    fn interleaving_is_detected_from_the_architecture_and_can_be_overridden() {
+        for (f, want) in [
+            (Flavor::Olmoe, false),
+            (Flavor::Arctic, true),
+            (Flavor::GraniteMoe, true),
+            (Flavor::Glm4Moe, false),
+        ] {
+            assert_eq!(rope_interleaved_default(f), want);
+            let k = Kit::new(f);
+            assert_eq!(open_gguf(&k).config().interleaved, want, "{f:?}");
+            // the environment value wins over everything
+            assert!(open_gguf_env(&k, Some("1")).config().interleaved);
+            assert!(!open_gguf_env(&k, Some("0")).config().interleaved);
+            assert_eq!(open_gguf_env(&k, Some("auto")).config().interleaved, want);
+            assert_eq!(open_gguf_env(&k, Some("")).config().interleaved, want);
+            // the metadata key beats the architecture's convention, the environment beats the key
+            let k = Kit {
+                ilv_meta: Some(!want),
+                ..k
+            };
+            assert_eq!(open_gguf(&k).config().interleaved, !want);
+            assert_eq!(
+                open_gguf_env(&k, Some(if want { "1" } else { "0" }))
+                    .config()
+                    .interleaved,
+                want
+            );
+        }
+        assert_eq!(parse_interleaved_override(None).unwrap(), None);
+        assert_eq!(
+            parse_interleaved_override(Some(" TRUE ")).unwrap(),
+            Some(true)
+        );
+        assert_eq!(
+            parse_interleaved_override(Some("neox")).unwrap(),
+            Some(false)
+        );
+        assert!(parse_interleaved_override(Some("2")).is_err());
+        let d = tmp("ev");
+        let p = d.join("m.gguf");
+        write_gguf(&p, &Kit::new(Flavor::Arctic), &[]);
+        let f = GgufFile::open(&p).unwrap();
+        assert!(MiscConfig::from_gguf_with(&f.gguf, Some("maybe")).is_err());
+    }
+
+    #[test]
+    fn a_gguf_with_unpermuted_rows_runs_right_with_the_override() {
+        // a converter that left the rows alone: auto-detection assumes llama.cpp's permutation and is
+        // wrong, `CORBUL_ROPE_INTERLEAVED=0` (or the metadata key) repairs it
+        for f in [Flavor::Arctic, Flavor::GraniteMoe] {
+            let k = Kit {
+                unpermuted: true,
+                ..Kit::new(f)
+            };
+            let hf = run(&open_hf(&k), &TOKS);
+            let auto = run(&open_gguf(&k), &TOKS);
+            assert!(
+                maxdiff(&auto, &hf) > 1e-4,
+                "{f:?} auto-detection cannot know"
+            );
+            let fixed = run(&open_gguf_env(&k, Some("0")), &TOKS);
+            assert!(maxdiff(&fixed, &hf) < 1e-4, "{f:?}");
+            let keyed = run(
+                &open_gguf(&Kit {
+                    ilv_meta: Some(false),
+                    ..k.clone()
+                }),
+                &TOKS,
+            );
+            assert!(maxdiff(&keyed, &hf) < 1e-4);
+        }
+        // and the other way round: forcing pairs on an OLMoE file written with permuted rows
+        // (the rows are only permuted for the families that rotate pairs, so build one by hand)
+        let k = Kit::new(Flavor::Olmoe);
+        assert!(differs_env(&k, "1"));
+    }
+    fn differs_env(k: &Kit, env: &str) -> bool {
+        maxdiff(
+            &run(&open_gguf(k), &TOKS),
+            &run(&open_gguf_env(k, Some(env)), &TOKS),
+        ) > 1e-4
+    }
+
+    // -------------------------------------------------------- Arctic, GLM, aliases, Granite
+
+    #[test]
+    fn arctic_with_moe_layer_frequency_uses_dense_mlps_between_the_expert_layers() {
+        for dense in [true, false] {
+            let k = Kit {
+                every: 2,
+                dense,
+                ..Kit::new(Flavor::Arctic)
+            };
+            let (g, h) = (open_gguf(&k), open_hf(&k));
+            assert_eq!(g.moe_layers(), vec![false, true, false, true]);
+            assert_eq!(h.moe_layers(), g.moe_layers());
+            assert!(matches!(g.layers[0].ffn, Ffn::Dense(_)));
+            assert!(matches!(h.layers[2].ffn, Ffn::Dense(_)));
+            assert_eq!(h.config().moe_every, 2);
+            assert!(h.config().layer_has_experts(1));
+            assert!(!h.config().layer_has_experts(2));
+            let (a, b) = (run(&g, &TOKS), run(&h, &TOKS));
+            assert!(maxdiff(&a, &b) < 1e-4, "{}", maxdiff(&a, &b));
+            basics(&g);
+            basics(&h);
+            assert!(differs(
+                &k,
+                &Kit {
+                    every: 1,
+                    ..k.clone()
+                }
+            ));
+        }
+        // frequency 3: the experts sit on layer 2 only
+        let k = Kit {
+            every: 3,
+            ..Kit::new(Flavor::Arctic)
+        };
+        assert_eq!(open_hf(&k).moe_layers(), vec![false, false, true, false]);
+        assert_eq!(open_gguf(&k).moe_layers(), vec![false, false, true, false]);
+        // the experts of dense layers are never read: the device holds only the MoE layers
+        accel_suite(|| {
+            open_gguf(&Kit {
+                every: 2,
+                ..Kit::new(Flavor::Arctic)
+            })
+        });
+    }
+
+    #[test]
+    fn glm_next_token_blocks_are_parsed_exposed_and_never_run() {
+        let plain = Kit::new(Flavor::Glm4Moe);
+        let k = Kit {
+            nextn: 1,
+            ..plain.clone()
+        };
+        let (g, h) = (open_gguf(&k), open_hf(&k));
+        for m in [&g, &h] {
+            assert_eq!((m.config().layers, m.config().nextn), (L, 1));
+            assert_eq!(m.nextn().len(), 1);
+            let n = &m.nextn()[0];
+            assert_eq!(n.layer, L);
+            assert_eq!(n.eh_proj.len(), H * 2 * H);
+            assert_eq!((n.enorm.len(), n.hnorm.len()), (H, H));
+            assert_eq!(n.shared_head_norm.as_ref().unwrap().len(), H);
+            assert_eq!(n.shared_head.as_ref().unwrap().len(), V * H);
+            assert_eq!(n.embed.as_ref().unwrap().len(), V * H);
+            basics(m);
+        }
+        // the logits are those of the model without the blocks
+        close(&run(&g, &TOKS), &run(&open_gguf(&plain), &TOKS));
+        close(&run(&h, &TOKS), &run(&open_hf(&plain), &TOKS));
+        assert!(open_gguf(&plain).nextn().is_empty());
+        // a block with a missing or wrong tensor is skipped, the model still loads
+        let d = tmp("nn");
+        let p = d.join("m.gguf");
+        write_gguf(&p, &k, &["nextn.eh_proj.weight"]);
+        let f = GgufFile::open(&p).unwrap();
+        let c = MiscConfig::from_gguf(&f.gguf).unwrap();
+        let src: Arc<dyn WeightFile> = Arc::new(f);
+        let m = MiscModel::load(c, &src, LoadOptions::default()).unwrap();
+        assert!(m.nextn().is_empty());
+        close(&run(&m, &TOKS), &run(&open_gguf(&plain), &TOKS));
+        // a bigger count than the file holds does not break anything
+        let d = tmp("n2");
+        let p = d.join("m.gguf");
+        write_gguf(&p, &plain, &[]);
+        let mut f = GgufFile::open(&p).unwrap();
+        f.gguf
+            .meta
+            .insert("glm4moe.nextn_predict_layers".into(), Value::U64(1));
+        f.gguf
+            .meta
+            .insert("glm4moe.block_count".into(), Value::U64(L as u64 + 1));
+        let c = MiscConfig::from_gguf(&f.gguf).unwrap();
+        let src: Arc<dyn WeightFile> = Arc::new(f);
+        let m = MiscModel::load(c, &src, LoadOptions::default()).unwrap();
+        assert!(m.nextn().is_empty() && m.config().layers == L);
+    }
+
+    #[test]
+    fn glm_shared_expert_gate_is_used_when_the_checkpoint_has_one() {
+        // GLM-4.5 itself has none (the shared expert is always on at weight 1); a checkpoint of
+        // the family that carries `shared_expert_gate` gets the sigmoid gate
+        let plain = Kit::new(Flavor::Glm4Moe);
+        let gated = Kit {
+            shared_gate: true,
+            ..plain.clone()
+        };
+        let (g, h) = (open_gguf(&gated), open_hf(&gated));
+        let moe = g.layers[1].ffn.moe().unwrap();
+        assert!(moe.shared.is_some() && moe.shared_gate.is_some());
+        assert!(
+            open_gguf(&plain).layers[1]
+                .ffn
+                .moe()
+                .unwrap()
+                .shared_gate
+                .is_none()
+        );
+        assert!(differs(&plain, &gated));
+        assert!(maxdiff(&run(&g, &TOKS), &run(&h, &TOKS)) < 1e-4);
+        // the gate multiplies the shared expert: a hugely negative gate silences it
+        let xs: Vec<f32> = (0..H).map(|i| (i as f32 * 0.37).sin()).collect();
+        let m = g.layers[1].ffn.moe().unwrap();
+        let z: f32 = m
+            .shared_gate
+            .as_ref()
+            .unwrap()
+            .iter()
+            .zip(&xs)
+            .map(|(a, b)| a * b)
+            .sum();
+        let sig = 1.0 / (1.0 + (-z).exp());
+        let routed_and_shared = g.moe(m, &xs).unwrap();
+        let shared = g.mlp(m.shared.as_ref().unwrap(), &xs).unwrap();
+        let off = Moe {
+            router: m.router.clone(),
+            corr: m.corr.clone(),
+            bank: Bank {
+                src: m.bank.src.clone(),
+                layout: layout(g.config(), 1),
+                hidden: H,
+                ff: m.bank.ff,
+                opts: m.bank.opts,
+            },
+            shared: None,
+            shared_gate: None,
+            cache: LruCache::default(),
+        };
+        let routed = g.moe(&off, &xs).unwrap();
+        for i in 0..H {
+            assert!((routed_and_shared[i] - routed[i] - sig * shared[i]).abs() < 1e-4);
+        }
+    }
+
+    #[test]
+    fn glm_4_5v_text_tower_naming_and_architecture_aliases() {
+        let base = Kit::new(Flavor::Glm4Moe);
+        let want = run(&open_gguf(&base), &TOKS);
+        // the config says glm4v_moe and nests the text config
+        let vl = Kit {
+            vl: true,
+            vl_cfg: true,
+            ..base.clone()
+        };
+        let m = open_hf(&vl);
+        assert_eq!(m.config().names, Names::HfVl);
+        close(&run(&m, &TOKS), &want);
+        basics(&m);
+        // the config looks like plain glm4_moe but the tensors are under model.language_model.
+        let m = open_hf(&Kit {
+            vl: true,
+            ..base.clone()
+        });
+        assert_eq!(m.config().names, Names::HfVl);
+        close(&run(&m, &TOKS), &want);
+        // MTP tensors follow the same prefix
+        let m = open_hf(&Kit {
+            vl: true,
+            vl_cfg: true,
+            nextn: 1,
+            ..base.clone()
+        });
+        assert_eq!(m.nextn().len(), 1);
+        accel_suite(|| {
+            open_hf(&Kit {
+                vl: true,
+                vl_cfg: true,
+                ..base.clone()
+            })
+        });
+        // aliases
+        for a in [
+            "olmoe",
+            "arctic",
+            "granitemoe",
+            "granitemoeshared",
+            "granite_moe",
+            "glm4moe",
+            "glm4_moe",
+            "glm4v_moe",
+        ] {
+            assert!(handles(a) && handles_hf(a), "{a}");
+        }
+        for a in ["qwen3moe", "llama", "glm4", "granite"] {
+            assert!(!handles(a), "{a}");
+        }
+        // a GGUF under the `granitemoeshared` name (what llama.cpp writes for the shared variant)
+        let k = Kit {
+            shared: true,
+            arch_name: Some("granitemoeshared"),
+            ..Kit::new(Flavor::GraniteMoe)
+        };
+        let m = open_gguf(&k);
+        assert_eq!(m.config().flavor, Flavor::GraniteMoe);
+        assert_eq!(m.layers[0].ffn.mlps().len(), 1);
+        assert!(m.config().interleaved);
+        let canon = Kit {
+            arch_name: None,
+            ..k
+        };
+        close(&run(&m, &TOKS), &run(&open_gguf(&canon), &TOKS));
+    }
+
+    #[test]
+    fn granite_attention_multiplier_defaults_differ_between_gguf_and_hugging_face() {
+        // llama.cpp: no `attention.scale` key -> the usual 1/sqrt(head_dim);
+        // Hugging Face: no `attention_multiplier` key -> 1.0 (the config class default), which is
+        // *not* 1/sqrt(head_dim). Converters always write the key, so real files agree; a
+        // hand-made config that leaves it out does not.
+        let k = Kit::new(Flavor::GraniteMoe);
+        let gguf_default = open_gguf(&k);
+        assert_eq!(gguf_default.config().attn_scale, 0.0);
+        let hf_default = open_hf_cfg(&k, |c| {
+            c.as_object_mut().unwrap().remove("attention_multiplier");
+        });
+        assert_eq!(hf_default.config().attn_scale, 1.0);
+        let (a, b) = (run(&gguf_default, &TOKS), run(&hf_default, &TOKS));
+        assert!(
+            maxdiff(&a, &b) > 1e-4,
+            "the two defaults are different models"
+        );
+        // each default equals the other side with its value written out
+        let explicit = Kit {
+            mult: [1.0, 1.0, 1.0, 1.0],
+            ..k.clone()
+        };
+        close(&run(&open_gguf(&explicit), &TOKS), &b);
+        let hf_inv = open_hf_cfg(&k, |c| {
+            c["attention_multiplier"] = (1.0 / (HD as f64).sqrt()).into();
+        });
+        close(&run(&hf_inv, &TOKS), &a);
+        // the shared-expert variant behaves the same
+        let sh = Kit {
+            shared: true,
+            ..k.clone()
+        };
+        assert_eq!(open_gguf(&sh).config().attn_scale, 0.0);
     }
 }

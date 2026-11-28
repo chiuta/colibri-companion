@@ -15000,6 +15000,160 @@ static TABLE: &[(&str, [&str; 6])] = &[
             "Fejlécek olvasása…",
         ],
     ),
+    (
+        "Recommended for the corbul engine",
+        [
+            "Recommandés pour le moteur corbul",
+            "Consigliati per il motore corbul",
+            "Recomendados para el motor corbul",
+            "Recomendados para o motor corbul",
+            "Empfohlen für die corbul-Engine",
+            "Ajánlott a corbul motorhoz",
+        ],
+    ),
+    (
+        "One model family that corbul runs, with a real file read from its page. Matched to this computer's memory; you download from the source.",
+        [
+            "Une famille de modèles que corbul exécute, avec un vrai fichier lu sur sa page. Adapté à la mémoire de cet ordinateur ; le téléchargement se fait à la source.",
+            "Una famiglia di modelli che corbul esegue, con un file reale letto dalla sua pagina. Adattata alla memoria di questo computer; il download si fa dalla fonte.",
+            "Una familia de modelos que corbul ejecuta, con un archivo real leído de su página. Adaptada a la memoria de este equipo; la descarga se hace desde la fuente.",
+            "Uma família de modelos que o corbul executa, com um ficheiro real lido da sua página. Adaptada à memória deste computador; a transferência faz-se na fonte.",
+            "Eine Modellfamilie, die corbul ausführt, mit einer echten Datei, die von ihrer Seite gelesen wurde. Passend zum Speicher dieses Computers; der Download erfolgt bei der Quelle.",
+            "Egy modellcsalád, amelyet a corbul futtat, a lapjáról kiolvasott valódi fájllal. A számítógép memóriájához igazítva; a letöltés a forrásnál történik.",
+        ],
+    ),
+    (
+        "Only what fits comfortably",
+        [
+            "Seulement ce qui tient confortablement",
+            "Solo ciò che sta comodamente",
+            "Solo lo que cabe cómodamente",
+            "Apenas o que cabe confortavelmente",
+            "Nur was bequem passt",
+            "Csak ami kényelmesen elfér",
+        ],
+    ),
+    (
+        "Fits comfortably",
+        [
+            "Tient confortablement",
+            "Sta comodamente",
+            "Cabe cómodamente",
+            "Cabe confortavelmente",
+            "Passt bequem",
+            "Kényelmesen elfér",
+        ],
+    ),
+    (
+        "Fits tightly",
+        [
+            "Tient juste",
+            "Ci sta a malapena",
+            "Cabe justo",
+            "Cabe à justa",
+            "Passt knapp",
+            "Éppen elfér",
+        ],
+    ),
+    (
+        "Memory needed (minimum):",
+        [
+            "Mémoire nécessaire (minimum) :",
+            "Memoria necessaria (minimo):",
+            "Memoria necesaria (mínimo):",
+            "Memória necessária (mínimo):",
+            "Benötigter Speicher (Minimum):",
+            "Szükséges memória (minimum):",
+        ],
+    ),
+    (
+        "Third-party repository (not by the model's author).",
+        [
+            "Dépôt tiers (pas de l'auteur du modèle).",
+            "Repository di terzi (non dell'autore del modello).",
+            "Repositorio de terceros (no del autor del modelo).",
+            "Repositório de terceiros (não do autor do modelo).",
+            "Drittanbieter-Repository (nicht vom Autor des Modells).",
+            "Külső tároló (nem a modell szerzőjéé).",
+        ],
+    ),
+    (
+        "The file type was inferred from the size; it is not printed on the page.",
+        [
+            "Le type de fichier a été déduit de la taille ; il n'est pas indiqué sur la page.",
+            "Il tipo di file è stato dedotto dalla dimensione; non è indicato nella pagina.",
+            "El tipo de archivo se dedujo del tamaño; no aparece en la página.",
+            "O tipo de ficheiro foi deduzido do tamanho; não está indicado na página.",
+            "Der Dateityp wurde aus der Größe abgeleitet; er steht nicht auf der Seite.",
+            "A fájltípust a méretből következtettük; az oldalon nincs feltüntetve.",
+        ],
+    ),
+    (
+        "Copy repository name",
+        [
+            "Copier le nom du dépôt",
+            "Copia il nome del repository",
+            "Copiar el nombre del repositorio",
+            "Copiar o nome do repositório",
+            "Repository-Namen kopieren",
+            "Tároló nevének másolása",
+        ],
+    ),
+    (
+        "Name copied.",
+        [
+            "Nom copié.",
+            "Nome copiato.",
+            "Nombre copiado.",
+            "Nome copiado.",
+            "Name kopiert.",
+            "A név másolva.",
+        ],
+    ),
+    (
+        "No family in the catalogue fits this memory tier.",
+        [
+            "Aucune famille du catalogue ne convient à ce palier de mémoire.",
+            "Nessuna famiglia del catalogo si adatta a questa fascia di memoria.",
+            "Ninguna familia del catálogo cabe en este nivel de memoria.",
+            "Nenhuma família do catálogo cabe neste nível de memória.",
+            "Keine Familie im Katalog passt zu dieser Speicherstufe.",
+            "A katalógus egyik családja sem fér el ezen a memóriaszinten.",
+        ],
+    ),
+    (
+        "Families corbul runs, without a verified file yet",
+        [
+            "Familles exécutées par corbul, sans fichier vérifié pour l'instant",
+            "Famiglie eseguite da corbul, ancora senza un file verificato",
+            "Familias que corbul ejecuta, aún sin un archivo verificado",
+            "Famílias que o corbul executa, ainda sem um ficheiro verificado",
+            "Von corbul ausgeführte Familien, noch ohne geprüfte Datei",
+            "A corbul által futtatott családok, még ellenőrzött fájl nélkül",
+        ],
+    ),
+    (
+        "Figures were read from the Hugging Face pages on",
+        [
+            "Les chiffres ont été lus sur les pages Hugging Face le",
+            "Le cifre sono state lette dalle pagine Hugging Face il",
+            "Las cifras se leyeron en las páginas de Hugging Face el",
+            "Os números foram lidos nas páginas do Hugging Face em",
+            "Die Zahlen wurden auf den Hugging-Face-Seiten gelesen am",
+            "Az adatokat a Hugging Face oldalairól olvastuk le ekkor:",
+        ],
+    ),
+    (
+        "Nothing here was downloaded or run in corbul; sizes are the ones printed, rounded by the page.",
+        [
+            "Rien ici n'a été téléchargé ni exécuté dans corbul ; les tailles sont celles affichées, arrondies par la page.",
+            "Nulla qui è stato scaricato o eseguito in corbul; le dimensioni sono quelle indicate, arrotondate dalla pagina.",
+            "Nada de aquí se descargó ni se ejecutó en corbul; los tamaños son los impresos, redondeados por la página.",
+            "Nada aqui foi transferido nem executado no corbul; os tamanhos são os indicados, arredondados pela página.",
+            "Nichts davon wurde heruntergeladen oder in corbul ausgeführt; die Größen sind die angezeigten, von der Seite gerundet.",
+            "Semmit sem töltöttünk le és futtattunk a corbulban; a méretek a feltüntetettek, az oldal kerekítésével.",
+        ],
+    ),
 ];
 
 fn index(lang: Lang) -> Option<usize> {
@@ -15937,6 +16091,7 @@ mod tests {
             include_str!("sheets_ui.rs"),
             include_str!("speed_tools_ui.rs"),
             include_str!("light_ui.rs"),
+            include_str!("corbul_ui.rs"),
             include_str!("verify_ui.rs"),
             include_str!("research_ui.rs"),
             include_str!("bib_ui.rs"),

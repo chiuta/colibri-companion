@@ -372,6 +372,7 @@ pub struct CompanionApp {
     pub install_spawning: bool,
     /// "Light models" list: only those documented for tool calling.
     pub light_agents_only: bool,
+    pub corbul_comfortable_only: bool,
     pub install_log: String,
     install_log_read: Option<Instant>,
     pub install_exit: Option<i32>,
@@ -523,6 +524,7 @@ impl CompanionApp {
             installing_since: None,
             install_spawning: false,
             light_agents_only: false,
+            corbul_comfortable_only: false,
             install_log: String::new(),
             install_log_read: None,
             install_exit: None,

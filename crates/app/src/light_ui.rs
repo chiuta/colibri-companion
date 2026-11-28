@@ -10,7 +10,7 @@ use egui::{RichText, Ui};
 
 /// The largest catalogue tier that this much memory reaches. The 0.6 GB slack is because a
 /// "16 GB" computer reports about 15.9 GB.
-fn tier_of(ram_gb: f64) -> u32 {
+pub(crate) fn tier_of(ram_gb: f64) -> u32 {
     lm::TIERS
         .iter()
         .copied()

@@ -1,34 +1,59 @@
-//! Integer-quantised linears of Hugging Face safetensors files: GPTQ (`qweight` / `qzeros` /
-//! `scales` / `g_idx`), AWQ (GEMM layout) and compressed-tensors `pack-quantized`
-//! (`weight_packed` / `weight_scale` / `weight_shape` / `weight_zero_point`).
+//! Integer-quantised linears of Hugging Face safetensors files:
+//!
+//! * GPTQ (`qweight` / `qzeros` / `scales` / `g_idx`) at 2, 3 (the AutoGPTQ 32-values-in-3-words
+//!   layout), 4 and 8 bits;
+//! * AWQ in the GEMM layout (`qweight` `[in, out/8]`, interleaved nibbles) and the GEMV layout
+//!   (`qweight` `[out, in/8]` in plain order, scales and zero points padded per row);
+//! * Marlin repacks (IST-DASLab `B` / `s`, and `qweight` / `scales` of `gptq_marlin` / `awq_marlin`
+//!   checkpoints, 4 and 8 bit, with act-order sort indices and AWQ zero points): the 16x64 tile
+//!   permutation, the nibble interleave and the scale / zero-point permutations are inverted;
+//! * compressed-tensors `pack-quantized` (`weight_packed` / `weight_scale` / `weight_shape` /
+//!   `weight_zero_point` / `weight_g_idx`; any width from 2 to 8 bits, per-tensor, per-channel and
+//!   per-group scales) and `int-quantized` (`weight` I8 + `weight_scale` [+ `weight_zero_point`]);
+//! * bitsandbytes: 4-bit NF4 / FP4 (`weight` U8 + `absmax`, `quant_map`, the double-quantisation
+//!   `nested_absmax` / `nested_quant_map` and the JSON `quant_state.bitsandbytes__*` tensor) and
+//!   LLM.int8() (`weight` I8 + `SCB`).
 //!
 //! Everything here is arithmetic on byte slices. [`crate::loader::SafeTensors`] finds the tensor
 //! groups ([`find`]), serves each linear as a virtual `<name>.weight` of shape `[out, in]` and
 //! calls [`Plan::encode_rows`] per matrix (or row range), so memory stays bounded by one matrix.
 //!
-//! The values are re-packed into an engine type the kernels already run: 2/4-bit weights become
+//! The values are re-packed into an engine type the kernels already run: 2/3/4-bit weights become
 //! Q4_1 blocks (`d * q + m` with `d` the group scale and `m = -zero * d`, replicated over the
-//! 32-wide blocks of a group), 8-bit symmetric ones Q8_0, and everything that does not fit (rows or
-//! groups that are not a multiple of 32, `desc_act` column permutations, asymmetric 8-bit) BF16.
-//! Scales are rounded to f16 and `-zero * d` too, so Q4_1 is bit-exact whenever those products fit
-//! an f16 mantissa (always for symmetric weights) and otherwise off by at most 2^-11 relative.
+//! 32-wide blocks of a group), 8-bit ones whose zero point is the middle of the range Q8_0, and
+//! everything that does not fit (rows or groups that are not a multiple of 32, `desc_act` column
+//! permutations, 5 to 7 bits, NF4 / FP4 tables) BF16. Asymmetric 8-bit weights (`q - zero` needs 9
+//! bits) become F16, which holds every `q - zero` exactly. Scales are rounded to f16 and
+//! `-zero * d` too, so Q4_1 is bit-exact whenever those products fit an f16 mantissa (always for
+//! symmetric weights) and otherwise off by at most 2^-11 relative.
 use crate::lowprec::{f32_to_f16, push_bf16};
 use crate::quant::{DType, f16_to_f32};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::OnceLock;
 
 type Res<T> = Result<T, String>;
 
 /// Which family of checkpoints a tensor group belongs to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Layout {
     /// `qweight` `[in/pack, out]` packed along the input, `qzeros` `[groups, out/pack]`, `scales` `[groups, out]`.
+    #[default]
     Gptq,
     /// `qweight` `[in, out/8]` with the interleaved nibble order, `qzeros` `[groups, out/8]`, `scales` `[groups, out]`.
     Awq,
-    /// compressed-tensors: `weight_packed` `[out, in/pack]` (values offset by `2^(bits-1)`), `weight_scale` `[out, groups]`.
+    /// `weight_packed` `[out, in/pack]` (compressed-tensors, values offset by `2^(bits-1)`) with
+    /// `weight_scale` `[out, groups]`; also AWQ GEMV (`qweight` `[out, in/8]`, scales and zeros padded per row).
     Packed,
+    /// Marlin: `qweight` / `B` `[in/16, out*16/pack]` in 16x64 tiles, permuted `scales` `[groups, out]`.
+    Marlin,
+    /// bitsandbytes NF4 / FP4: `weight` U8 `[numel/2, 1]` plus `absmax` and the code table.
+    Bnb4,
+    /// bitsandbytes LLM.int8(): `weight` I8 `[out, in]`, `SCB` `[out]` (value `q * SCB / 127`).
+    Bnb8,
+    /// compressed-tensors `int-quantized`: `weight` I8 `[out, in]`, `weight_scale`, optional I8 `weight_zero_point`.
+    Int8,
 }
 
 /// `AWQ_POS[c]`: the nibble of a 32-bit word that holds output column `c % 8` (AutoAWQ packs the
@@ -36,7 +61,7 @@ pub enum Layout {
 const AWQ_POS: [usize; 8] = [0, 4, 1, 5, 2, 6, 3, 7];
 
 /// What was found for one quantised linear.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Plan {
     pub layout: Layout,
     pub bits: u32,
@@ -50,25 +75,131 @@ pub struct Plan {
     pub perm: bool,
     /// added to the stored GPTQ zero points (1 for the v1 format, 0 for `gptq_v2`)
     pub zshift: i32,
-    /// compressed-tensors zero points are packed along the groups instead of the output rows
+    /// zero points are packed along the groups instead of the output rows (compressed-tensors, AWQ gemv)
     pub zp_cols: bool,
-    /// the checkpoint says the zero point is the middle of the range (8-bit then fits Q8_0)
+    /// every zero point is the middle of the range (8-bit then fits Q8_0)
     pub sym: bool,
     pub zeros: Option<String>,
+    /// the scale tensor; empty when the layout has none (bitsandbytes 4-bit)
     pub scales: String,
     pub g_idx: Option<String>,
+    /// further whole tensors the layout reads, in order: the Marlin act-order sort indices; for
+    /// bitsandbytes 4-bit `absmax`, `quant_map` and, when double-quantised, `nested_absmax` and `nested_quant_map`
+    pub extra: Vec<String>,
+    /// values of one row of scales / words of one row of zero points (AWQ gemv pads both)
+    pub sstride: usize,
+    pub zstride: usize,
+    /// one scale for the whole matrix
+    pub scalar: bool,
+    /// bitsandbytes 4-bit: values per absmax
+    pub block: usize,
+    /// bitsandbytes double quantisation: absmax values per second-level absmax (0: not nested), and its offset
+    pub nested_block: usize,
+    pub nested_offset: f32,
 }
 
 /// The raw tensors of one linear, read whole.
+#[derive(Default)]
 pub struct Parts {
     pub qweight: Vec<u8>,
     pub qzeros: Option<Vec<u8>>,
     pub scales: Vec<f32>,
     pub g_idx: Option<Vec<i32>>,
+    /// the bytes of [`Plan::extra`]
+    pub extra: Vec<Vec<u8>>,
 }
 
 fn word(b: &[u8], i: usize) -> u32 {
     u32::from_le_bytes([b[4 * i], b[4 * i + 1], b[4 * i + 2], b[4 * i + 3]])
+}
+fn f32_at(b: &[u8], i: usize) -> f32 {
+    f32::from_le_bytes([b[4 * i], b[4 * i + 1], b[4 * i + 2], b[4 * i + 3]])
+}
+
+/// Value `j` (0..32) of the 3-bit AutoGPTQ group: 32 values in 3 words. Word 0 holds values 0..10 in
+/// bits 0..30 and the low 2 bits of value 10 on top; word 1 the third bit of value 10, values 11..21
+/// in bits 1..31 and the low bit of value 21; word 2 the upper 2 bits of value 21 and values 22..32.
+fn get3(w: [u32; 3], j: usize) -> u32 {
+    match j {
+        0..=9 => (w[0] >> (3 * j)) & 7,
+        10 => ((w[0] >> 30) & 3) | ((w[1] & 1) << 2),
+        11..=20 => (w[1] >> (3 * (j - 11) + 1)) & 7,
+        21 => ((w[1] >> 31) & 1) | ((w[2] & 3) << 1),
+        _ => (w[2] >> (3 * (j - 22) + 2)) & 7,
+    }
+}
+
+// ------------------------------------------------------------------------------------ Marlin
+
+/// The inverse permutations of the Marlin repack (all of them are fixed tables).
+struct Tables {
+    /// `[4-bit, 8-bit]`: where the value at tile position `p` of a 1024-long chunk ended up
+    weights: [Vec<usize>; 2],
+    /// where the scale at position `p` of a 64-long (grouped) / 32-long (per-channel) chunk ended up
+    scales: [Vec<usize>; 2],
+    /// `[4-bit, 8-bit]`: inverse of the zero-point interleave
+    interleave: [Vec<usize>; 2],
+}
+
+/// `perm` of the Marlin repack: `packed[j] = tile[perm[j]]` within every chunk of 1024 values of a
+/// row of 16x16 tiles; the values are then interleaved for the dequantisation code.
+fn marlin_weight_perm(bits: u32) -> Vec<usize> {
+    let mut base = vec![];
+    for i in 0..32 {
+        let col = i / 4;
+        let mut p1 = vec![];
+        for block in 0..2 {
+            for row in [
+                2 * (i % 4),
+                2 * (i % 4) + 1,
+                2 * (i % 4 + 4),
+                2 * (i % 4 + 4) + 1,
+            ] {
+                p1.push(16 * row + col + 8 * block);
+            }
+        }
+        for j in 0..4 {
+            base.extend(p1.iter().map(|p| p + 256 * j));
+        }
+    }
+    let il = marlin_interleave(bits);
+    base.chunks(il.len())
+        .flat_map(|c| il.iter().map(move |t| c[*t]))
+        .collect()
+}
+fn marlin_interleave(bits: u32) -> &'static [usize] {
+    if bits == 4 {
+        &[0, 2, 4, 6, 1, 3, 5, 7]
+    } else {
+        &[0, 2, 1, 3]
+    }
+}
+/// `scale_perm` (grouped scales and every zero point) or `scale_perm_single` (one group).
+fn marlin_scale_perm(single: bool) -> Vec<usize> {
+    if single {
+        (0..4)
+            .flat_map(|i| [0, 1, 8, 9, 16, 17, 24, 25].map(|j| 2 * i + j))
+            .collect()
+    } else {
+        (0..8)
+            .flat_map(|i| (0..8).map(move |j| i + 8 * j))
+            .collect()
+    }
+}
+fn invert(p: &[usize]) -> Vec<usize> {
+    let mut inv = vec![0; p.len()];
+    for (j, v) in p.iter().enumerate() {
+        inv[*v] = j;
+    }
+    inv
+}
+fn tables() -> &'static Tables {
+    static T: OnceLock<Tables> = OnceLock::new();
+    T.get_or_init(|| Tables {
+        weights: [4, 8].map(|b| invert(&marlin_weight_perm(b))),
+        scales: [false, true].map(|s| invert(&marlin_scale_perm(s))),
+        interleave: [4, 8].map(|b| invert(marlin_interleave(b))),
+    })
 }
 
 impl Plan {
@@ -81,35 +212,71 @@ impl Plan {
     fn mid(&self) -> i32 {
         1 << (self.bits - 1)
     }
-    fn zero_words(&self) -> usize {
+    /// Words that hold `n` values packed along one axis.
+    fn words_along(&self, n: usize) -> usize {
+        if self.layout == Layout::Gptq && self.bits == 3 {
+            n / 32 * 3
+        } else {
+            n.div_ceil(self.pack())
+        }
+    }
+    /// Bytes `qweight` has to have.
+    fn qbytes(&self) -> usize {
         match self.layout {
-            Layout::Gptq => self.groups * (self.rows / self.pack()),
+            Layout::Gptq => 4 * self.words_along(self.cols) * self.rows,
+            Layout::Awq => 4 * self.cols * (self.rows / 8),
+            Layout::Packed => 4 * self.rows * self.words_along(self.cols),
+            Layout::Marlin => 4 * (self.cols / 16) * (self.rows * 16 / self.pack()),
+            Layout::Bnb4 => self.rows * self.cols / 2,
+            Layout::Bnb8 | Layout::Int8 => self.rows * self.cols,
+        }
+    }
+    /// Bytes the zero-point tensor has to have.
+    fn zero_bytes(&self) -> usize {
+        4 * match self.layout {
+            Layout::Gptq => self.groups * self.words_along(self.rows),
             Layout::Awq => self.groups * (self.rows / 8),
-            Layout::Packed if self.zp_cols => self.rows * self.groups.div_ceil(self.pack()),
+            Layout::Marlin => self.groups * (self.rows / self.pack()),
+            Layout::Packed if self.zp_cols => self.rows * self.zstride,
             Layout::Packed => (self.rows / self.pack()) * self.groups,
+            // one byte per zero point
+            Layout::Int8 => return self.rows * self.groups,
+            Layout::Bnb4 | Layout::Bnb8 => 0,
+        }
+    }
+    /// Floats the scale tensor has to have.
+    fn scale_len(&self) -> usize {
+        match self.layout {
+            Layout::Bnb4 => 0,
+            Layout::Bnb8 => self.rows,
+            _ if self.scalar => 1,
+            Layout::Packed | Layout::Int8 => self.rows * self.sstride,
+            _ => self.groups * self.rows,
         }
     }
     /// The stored type the served bytes have.
     pub fn dtype(&self) -> DType {
         let aligned = self.cols.is_multiple_of(32) && self.group.is_multiple_of(32) && !self.perm;
-        match self.bits {
-            2 | 4 if aligned => DType::Q4_1,
-            8 if aligned && self.sym => DType::Q8_0,
+        match (self.layout, self.bits) {
+            (Layout::Bnb4, _) => DType::BF16,
+            (_, 2..=4) if aligned => DType::Q4_1,
+            (_, 8) if self.sym && aligned => DType::Q8_0,
+            // `q - zero` needs 9 bits: half floats keep every such integer
+            (_, 8) if !self.sym => DType::F16,
             _ => DType::BF16,
         }
     }
     /// Check that the tensors have the sizes the plan expects.
     pub fn check(&self, p: &Parts) -> Res<()> {
-        let want = |n: usize| n.checked_mul(4);
-        if Some(p.qweight.len()) != want(self.rows * self.cols / self.pack()) {
+        if p.qweight.len() != self.qbytes() {
             return Err("qweight has the wrong size".into());
         }
         match (&p.qzeros, &self.zeros) {
-            (Some(z), Some(_)) if Some(z.len()) == want(self.zero_words()) => {}
+            (Some(z), Some(_)) if z.len() == self.zero_bytes() => {}
             (None, None) => {}
             _ => return Err("qzeros has the wrong size".into()),
         }
-        if p.scales.len() != self.groups * self.rows {
+        if p.scales.len() != self.scale_len() {
             return Err("scales has the wrong size".into());
         }
         if let Some(g) = &p.g_idx
@@ -124,18 +291,65 @@ impl Plan {
         if self.perm && p.g_idx.is_none() {
             return Err("g_idx is missing".into());
         }
+        if p.extra.len() != self.extra.len() {
+            return Err("a companion tensor is missing".into());
+        }
+        if self.layout == Layout::Bnb4 {
+            self.check_bnb4(p)?;
+        }
+        Ok(())
+    }
+    fn check_bnb4(&self, p: &Parts) -> Res<()> {
+        let numel = self.rows * self.cols;
+        let blocks = numel.div_ceil(self.block);
+        let nested = self.nested_block > 0;
+        let sizes = if nested {
+            vec![blocks, 64, 4 * blocks.div_ceil(self.nested_block), 1024]
+        } else {
+            vec![4 * blocks, 64]
+        };
+        let names = ["absmax", "quant_map", "nested_absmax", "nested_quant_map"];
+        for ((b, n), name) in p.extra.iter().zip(&sizes).zip(names) {
+            if b.len() != *n {
+                return Err(format!(
+                    "{name} has {} bytes, {n} expected (float32 values; uint8 codes for a nested absmax)",
+                    b.len()
+                ));
+            }
+        }
         Ok(())
     }
     fn qval(&self, qw: &[u8], o: usize, i: usize) -> u32 {
         let (b, pack) = (self.bits as usize, self.pack());
         match self.layout {
+            Layout::Gptq if self.bits == 3 => {
+                let at = (i / 32) * 3 * self.rows + o;
+                let w = [
+                    word(qw, at),
+                    word(qw, at + self.rows),
+                    word(qw, at + 2 * self.rows),
+                ];
+                get3(w, i % 32)
+            }
             Layout::Gptq => {
                 (word(qw, (i / pack) * self.rows + o) >> ((i % pack) * b)) & self.mask()
             }
             Layout::Awq => (word(qw, i * (self.rows / 8) + o / 8) >> (AWQ_POS[o % 8] * 4)) & 15,
             Layout::Packed => {
-                (word(qw, o * (self.cols / pack) + i / pack) >> ((i % pack) * b)) & self.mask()
+                let per = self.cols.div_ceil(pack);
+                (word(qw, o * per + i / pack) >> ((i % pack) * b)) & self.mask()
             }
+            Layout::Marlin => {
+                // `i` is the Marlin row (input feature) here, `o` the output column
+                let idx = (o / 16) * 256 + (i % 16) * 16 + o % 16;
+                let t = &tables().weights[usize::from(self.bits == 8)];
+                let j = (idx / 1024) * 1024 + t[idx % 1024];
+                let at = (i / 16) * (self.rows * 16 / pack) + j / pack;
+                (word(qw, at) >> ((j % pack) * b)) & self.mask()
+            }
+            Layout::Int8 | Layout::Bnb8 => u32::from(qw[o * self.cols + i] ^ 0x80),
+            // served by `bnb4_rows`, never value by value
+            Layout::Bnb4 => 0,
         }
     }
     fn zval(&self, z: Option<&[u8]>, o: usize, g: usize) -> i32 {
@@ -143,6 +357,10 @@ impl Plan {
         let Some(z) = z else { return self.mid() };
         let m = self.mask();
         match self.layout {
+            Layout::Gptq if self.bits == 3 => {
+                let at = g * (self.rows / 32 * 3) + (o / 32) * 3;
+                get3([word(z, at), word(z, at + 1), word(z, at + 2)], o % 32) as i32 + self.zshift
+            }
             Layout::Gptq => {
                 ((word(z, g * (self.rows / pack) + o / pack) >> ((o % pack) * b)) & m) as i32
                     + self.zshift
@@ -150,28 +368,81 @@ impl Plan {
             Layout::Awq => {
                 ((word(z, g * (self.rows / 8) + o / 8) >> (AWQ_POS[o % 8] * 4)) & 15) as i32
             }
+            Layout::Marlin => {
+                // undo the 64-wide scale permutation, then the interleave, then the column packing
+                let t = tables();
+                let idx = g * self.rows + o;
+                let a = (idx / 64) * 64 + t.scales[0][idx % 64];
+                let il = &t.interleave[usize::from(self.bits == 8)];
+                let c = (a / pack) * pack + il[a % pack];
+                let col = c % self.rows;
+                ((word(z, g * (self.rows / pack) + col / pack) >> ((col % pack) * b)) & m) as i32
+            }
             Layout::Packed if self.zp_cols => {
-                let per = self.groups.div_ceil(pack);
-                ((word(z, o * per + g / pack) >> ((g % pack) * b)) & m) as i32
+                ((word(z, o * self.zstride + g / pack) >> ((g % pack) * b)) & m) as i32
             }
             Layout::Packed => {
                 ((word(z, (o / pack) * self.groups + g) >> ((o % pack) * b)) & m) as i32
             }
+            Layout::Int8 => 128 + i32::from(z[o * self.groups + g] as i8),
+            Layout::Bnb4 | Layout::Bnb8 => self.mid(),
         }
     }
     fn sval(&self, p: &Parts, o: usize, g: usize) -> f32 {
+        if self.scalar {
+            return p.scales[0];
+        }
         match self.layout {
-            Layout::Packed => p.scales[o * self.groups + g],
+            Layout::Packed | Layout::Int8 => p.scales[o * self.sstride + g],
+            Layout::Bnb8 => p.scales[o] / 127.0,
+            Layout::Marlin => {
+                let single = self.groups == 1;
+                let (m, inv) = (
+                    if single { 32 } else { 64 },
+                    &tables().scales[usize::from(single)],
+                );
+                let idx = g * self.rows + o;
+                p.scales[(idx / m) * m + inv[idx % m]]
+            }
             _ => p.scales[g * self.rows + o],
         }
     }
+    /// For Marlin act-order files: the Marlin row that holds each input column.
+    fn col_rows(&self, p: &Parts) -> Res<Option<Vec<usize>>> {
+        if self.layout != Layout::Marlin || !self.perm {
+            return Ok(None);
+        }
+        let sort = &p.extra[0];
+        if sort.len() != 4 * self.cols {
+            return Err("the sort indices have the wrong size".into());
+        }
+        let mut inv = vec![usize::MAX; self.cols];
+        for r in 0..self.cols {
+            let c = word(sort, r) as i32;
+            if c < 0 || c as usize >= self.cols || inv[c as usize] != usize::MAX {
+                return Err("the sort indices are not a permutation of the inputs".into());
+            }
+            inv[c as usize] = r;
+        }
+        Ok(Some(inv))
+    }
     /// Quantised values, zero points and scales of every input column of output row `o`.
-    fn decode_row(&self, p: &Parts, o: usize, q: &mut [u32], z: &mut [i32], s: &mut [f32]) {
+    fn decode_row(
+        &self,
+        p: &Parts,
+        cr: Option<&[usize]>,
+        o: usize,
+        q: &mut [u32],
+        z: &mut [i32],
+        s: &mut [f32],
+    ) {
         let mut last = usize::MAX;
         let (mut zg, mut sg) = (0, 0.0);
         for i in 0..self.cols {
+            // the stored row of this column (Marlin act-order stores the inputs sorted by group)
+            let r = cr.map_or(i, |c| c[i]);
             let g = match (&p.g_idx, self.perm) {
-                (Some(gi), true) => gi[i] as usize,
+                (Some(gi), true) => gi[r] as usize,
                 _ => i / self.group,
             };
             if g != last {
@@ -179,7 +450,7 @@ impl Plan {
                 zg = self.zval(p.qzeros.as_deref(), o, g);
                 sg = self.sval(p, o, g);
             }
-            q[i] = self.qval(&p.qweight, o, i);
+            q[i] = self.qval(&p.qweight, o, r);
             z[i] = zg;
             s[i] = sg;
         }
@@ -193,10 +464,43 @@ impl Plan {
         }
         Ok(())
     }
+    /// Rows of a bitsandbytes 4-bit weight: `code[nibble] * absmax[element / block]`, the first
+    /// element of a byte in its high nibble, blocks running over the flattened `[out, in]` matrix.
+    fn bnb4_rows(&self, p: &Parts, first: usize, n: usize) -> Res<Vec<f32>> {
+        let code: Vec<f32> = (0..16).map(|i| f32_at(&p.extra[1], i)).collect();
+        let nested = self.nested_block > 0;
+        let absmax = |b: usize| {
+            if nested {
+                // the absmax values are themselves 8-bit codes with a second-level absmax and offset
+                let q = usize::from(p.extra[0][b]);
+                f32_at(&p.extra[3], q) * f32_at(&p.extra[2], b / self.nested_block)
+                    + self.nested_offset
+            } else {
+                f32_at(&p.extra[0], b)
+            }
+        };
+        let start = first * self.cols;
+        let mut out = Vec::with_capacity(n * self.cols);
+        let (mut last, mut am) = (usize::MAX, 0.0);
+        for f in start..start + n * self.cols {
+            if f / self.block != last {
+                last = f / self.block;
+                am = absmax(last);
+            }
+            let b = p.qweight[f / 2];
+            let nib = if f % 2 == 0 { b >> 4 } else { b & 15 };
+            out.push(code[usize::from(nib)] * am);
+        }
+        Ok(out)
+    }
     /// Rows `first..first+n` as f32: `(q - zero) * scale`. This is the reference every packed form is held to.
     pub fn dequantise_rows(&self, p: &Parts, first: usize, n: usize) -> Res<Vec<f32>> {
         self.check(p)?;
         self.span(first, n)?;
+        if self.layout == Layout::Bnb4 {
+            return self.bnb4_rows(p, first, n);
+        }
+        let cr = self.col_rows(p)?;
         let mut out = Vec::with_capacity(n * self.cols);
         let (mut q, mut z, mut s) = (
             vec![0u32; self.cols],
@@ -204,7 +508,7 @@ impl Plan {
             vec![0f32; self.cols],
         );
         for o in first..first + n {
-            self.decode_row(p, o, &mut q, &mut z, &mut s);
+            self.decode_row(p, cr.as_deref(), o, &mut q, &mut z, &mut s);
             out.extend((0..self.cols).map(|i| (q[i] as i32 - z[i]) as f32 * s[i]));
         }
         Ok(out)
@@ -212,13 +516,25 @@ impl Plan {
     /// Rows `first..first+n` in the stored type [`Plan::dtype`].
     pub fn encode_rows(&self, p: &Parts, first: usize, n: usize) -> Res<Vec<u8>> {
         let dt = self.dtype();
-        if dt == DType::BF16 {
+        if matches!(dt, DType::BF16 | DType::F16) {
             let mut out = Vec::new();
-            push_bf16(&self.dequantise_rows(p, first, n)?, &mut out);
+            let v = self.dequantise_rows(p, first, n)?;
+            if dt == DType::BF16 {
+                push_bf16(&v, &mut out);
+            } else {
+                for x in &v {
+                    let h = f32_to_f16(*x);
+                    if !f16_to_f32(h).is_finite() {
+                        return Err(format!("{x} does not fit a half float"));
+                    }
+                    out.extend_from_slice(&h.to_le_bytes());
+                }
+            }
             return Ok(out);
         }
         self.check(p)?;
         self.span(first, n)?;
+        let cr = self.col_rows(p)?;
         let mut out = Vec::new();
         let (mut q, mut z, mut s) = (
             vec![0u32; self.cols],
@@ -226,7 +542,7 @@ impl Plan {
             vec![0f32; self.cols],
         );
         for o in first..first + n {
-            self.decode_row(p, o, &mut q, &mut z, &mut s);
+            self.decode_row(p, cr.as_deref(), o, &mut q, &mut z, &mut s);
             for b in 0..self.cols / 32 {
                 let i0 = b * 32;
                 let dh = f32_to_f16(s[i0]);
@@ -256,6 +572,10 @@ impl Plan {
         }
         Ok(out)
     }
+    /// Does every zero point in `z` (the stored bytes) sit in the middle of the range?
+    fn all_mid(&self, z: &[u8]) -> bool {
+        (0..self.groups).all(|g| (0..self.rows).all(|o| self.zval(Some(z), o, g) == self.mid()))
+    }
 }
 
 /// Dequantise a whole linear to `[out, in]` f32 (the reference implementation).
@@ -275,8 +595,12 @@ pub struct QCfg {
     pub desc_act: Option<bool>,
     /// `checkpoint_format: gptq_v2`: zero points are stored as they are, not minus one
     pub v2: bool,
-    /// AWQ `version: gemv`, which is laid out differently and not supported
+    /// AWQ `version: gemv` (`qweight` `[out, in/8]`)
     pub awq_gemv: bool,
+    /// AWQ `version: gemv_fast`, whose interleaved packing is not supported
+    pub awq_fast: bool,
+    /// `quant_method` marlin / gptq_marlin / awq_marlin, `checkpoint_format: marlin` or `is_marlin_format`
+    pub marlin: bool,
 }
 
 impl QCfg {
@@ -298,16 +622,27 @@ impl QCfg {
             .and_then(|g| g.values().find_map(|v| v.get("weights")));
         let pick = |k: &str, wk: &str| qc.get(k).or_else(|| w.and_then(|w| w.get(wk)));
         let s = |k: &str| qc.get(k).and_then(Value::as_str).map(str::to_lowercase);
+        let (method, fmt, version) = (s("quant_method"), s("checkpoint_format"), s("version"));
         QCfg {
-            method: s("quant_method"),
+            marlin: matches!(
+                method.as_deref(),
+                Some("marlin" | "gptq_marlin" | "awq_marlin")
+            ) || fmt.as_deref() == Some("marlin")
+                || qc.get("is_marlin_format").and_then(Value::as_bool) == Some(true),
+            method,
+            // older AutoAWQ files say w_bit / q_group_size
             bits: pick("bits", "num_bits")
+                .or_else(|| qc.get("w_bit"))
                 .and_then(Value::as_u64)
                 .map(|b| b as u32),
-            group_size: pick("group_size", "group_size").and_then(Value::as_i64),
+            group_size: pick("group_size", "group_size")
+                .or_else(|| qc.get("q_group_size"))
+                .and_then(Value::as_i64),
             sym: pick("sym", "symmetric").and_then(Value::as_bool),
             desc_act: qc.get("desc_act").and_then(Value::as_bool),
-            v2: s("checkpoint_format").is_some_and(|f| f.contains("v2")),
-            awq_gemv: s("version").is_some_and(|v| v.starts_with("gemv")),
+            v2: fmt.is_some_and(|f| f.contains("v2")),
+            awq_gemv: version.as_deref() == Some("gemv"),
+            awq_fast: version.is_some_and(|v| v.starts_with("gemv_fast")),
         }
     }
     /// The `config.json` next to a model file or in a model folder.
@@ -332,6 +667,8 @@ pub enum Elem {
     I32,
     I64,
     Float,
+    /// `U8` or `I8`
+    Byte,
     Other,
 }
 /// Shape and element type of one stored tensor.
@@ -366,6 +703,9 @@ fn want<'a>(meta: &'a HashMap<String, Meta>, n: &str, elem: Elem, what: &str) ->
     }
     Ok(m)
 }
+fn count(m: &Meta) -> u64 {
+    m.shape.iter().product()
+}
 
 fn group_len(cols: usize, groups: usize, cfg: Option<i64>) -> Res<usize> {
     if groups == 0 || !cols.is_multiple_of(groups) {
@@ -386,14 +726,37 @@ fn group_len(cols: usize, groups: usize, cfg: Option<i64>) -> Res<usize> {
 fn bits_of(pack: usize) -> Res<u32> {
     if pack == 0 || 32 % pack != 0 || ![2, 4, 8].contains(&(32 / pack)) {
         return Err(format!(
-            "{pack} values per 32-bit word is not a supported width (2, 4 and 8 bits are)"
+            "{pack} values per 32-bit word is not a supported width (2, 3, 4 and 8 bits are)"
         ));
     }
     Ok(32 / pack as u32)
 }
 
-/// Find every GPTQ / AWQ / compressed-tensors linear in `meta`. `read` returns the bytes of a
-/// (small) tensor: `g_idx` and `weight_shape` are looked at while opening.
+/// Names of the main tensors of a GPTQ-like group.
+struct Names {
+    qweight: &'static str,
+    scales: &'static str,
+    qzeros: &'static str,
+}
+const GPTQ_NAMES: Names = Names {
+    qweight: "qweight",
+    scales: "scales",
+    qzeros: "qzeros",
+};
+/// The IST-DASLab / AutoGPTQ Marlin checkpoint: `B` and `s` (no zero points).
+const MARLIN_NAMES: Names = Names {
+    qweight: "B",
+    scales: "s",
+    qzeros: "qzeros",
+};
+
+/// `qweight` `[in/16, out*16/pack]` with `pack` 8 (4-bit) or 4 (8-bit): the Marlin shape for `out` outputs.
+fn marlin_pack(qc: usize, out: usize) -> Option<usize> {
+    [8, 4].into_iter().find(|p| qc * p == 16 * out)
+}
+
+/// Find every quantised linear in `meta`. `read` returns the bytes of a (small) tensor: `g_idx`,
+/// `weight_shape`, zero points and the bitsandbytes `quant_state` are looked at while opening.
 pub fn find(
     meta: &HashMap<String, Meta>,
     cfg: &QCfg,
@@ -403,29 +766,72 @@ pub fn find(
     names.sort_unstable();
     let mut out = vec![];
     for n in names {
-        let (base, packed) = match (n.strip_suffix(".qweight"), n.strip_suffix(".weight_packed")) {
-            (Some(b), _) => (b, false),
-            (_, Some(b)) => (b, true),
-            _ => continue,
-        };
-        if meta[n].elem != Elem::I32 {
-            continue;
-        }
-        let wn = format!("{base}.weight");
-        if meta.contains_key(&wn) {
-            continue;
-        }
-        let r = if packed {
-            plan_packed(base, meta, cfg, read)
+        let int = meta[n].elem == Elem::I32;
+        let bnb4 = [
+            ".quant_state.bitsandbytes__nf4",
+            ".quant_state.bitsandbytes__fp4",
+        ]
+        .into_iter()
+        .find_map(|s| n.strip_suffix(s));
+        let (wn, planned, own) = if let (true, Some(b)) = (int, n.strip_suffix(".qweight")) {
+            let wn = format!("{b}.weight");
+            if meta.contains_key(&wn) {
+                continue;
+            }
+            (wn, plan_int(b, &GPTQ_NAMES, meta, cfg, read), true)
+        } else if let (true, Some(b)) = (int, n.strip_suffix(".weight_packed")) {
+            let wn = format!("{b}.weight");
+            if meta.contains_key(&wn) {
+                continue;
+            }
+            (wn, plan_packed(b, meta, cfg, read), true)
+        } else if let (true, Some(b)) = (int, n.strip_suffix(".B")) {
+            let wn = format!("{b}.weight");
+            let sn = format!("{b}.s");
+            if meta.contains_key(&wn) || meta.get(&sn).is_none_or(|s| s.elem != Elem::Float) {
+                continue;
+            }
+            (wn, plan_int(b, &MARLIN_NAMES, meta, cfg, read), true)
+        } else if let Some(wn) = bnb4 {
+            (wn.to_string(), plan_bnb4(wn, n, meta, read), false)
+        } else if let Some(b) = n.strip_suffix(".SCB") {
+            let wn = format!("{b}.weight");
+            if meta.get(&wn).is_none_or(|w| w.elem != Elem::Byte) || meta[n].elem != Elem::Float {
+                continue;
+            }
+            (wn.clone(), plan_bnb8(&wn, b, meta), false)
+        } else if let Some(b) = n.strip_suffix(".weight_scale") {
+            let wn = format!("{b}.weight");
+            let ct = cfg
+                .method
+                .as_deref()
+                .is_none_or(|m| m.contains("compressed"));
+            if !ct
+                || meta.get(&wn).is_none_or(|w| w.elem != Elem::Byte)
+                || meta[n].elem != Elem::Float
+            {
+                continue;
+            }
+            (wn.clone(), plan_int8(&wn, b, meta, cfg), false)
         } else {
-            plan_int(base, meta, cfg, read)
+            continue;
         };
-        let (plan, hidden) = r.map_err(|e| format!("{n}: {e}"))?;
-        let mut hidden = hidden;
-        hidden.push(n.clone());
+        let (mut plan, mut hidden) = planned.map_err(|e| format!("{n}: {e}"))?;
+        // 8-bit weights whose zero points all sit in the middle are plain symmetric (Q8_0)
+        if plan.bits == 8
+            && let Some(zn) = plan.zeros.clone()
+        {
+            let z = read(&zn).map_err(|e| format!("{n}: {e}"))?;
+            if z.len() == plan.zero_bytes() && plan.all_mid(&z) {
+                plan.sym = true;
+            }
+        }
+        if own {
+            hidden.push(n.clone());
+        }
         out.push(Found {
+            qweight: if own { n.clone() } else { wn.clone() },
             name: wn,
-            qweight: n.clone(),
             plan,
             hidden,
         });
@@ -435,42 +841,159 @@ pub fn find(
 
 type Planned = (Plan, Vec<String>);
 
+/// `g_idx` of a GPTQ-like tensor: is it anything but the plain `i / group`?
+fn read_g_idx(
+    gn: &str,
+    meta: &HashMap<String, Meta>,
+    cols: usize,
+    group: usize,
+    read: &mut dyn FnMut(&str) -> Res<Vec<u8>>,
+) -> Res<bool> {
+    if meta[gn].elem != Elem::I32 || meta[gn].shape != [cols as u64] {
+        return Err(format!("{gn} must be I32 [{cols}]"));
+    }
+    let b = read(gn)?;
+    Ok(b.chunks_exact(4)
+        .enumerate()
+        .any(|(i, c)| i32::from_le_bytes([c[0], c[1], c[2], c[3]]) != (i / group) as i32))
+}
+
 fn plan_int(
     base: &str,
+    nm: &Names,
     meta: &HashMap<String, Meta>,
     cfg: &QCfg,
     read: &mut dyn FnMut(&str) -> Res<Vec<u8>>,
 ) -> Res<Planned> {
-    let q = want(meta, &format!("{base}.qweight"), Elem::I32, "qweight")?;
+    let q = want(
+        meta,
+        &format!("{base}.{}", nm.qweight),
+        Elem::I32,
+        "qweight",
+    )?;
     let (qr, qc) = dims2("qweight", q)?;
-    let sn = format!("{base}.scales");
+    let sn = format!("{base}.{}", nm.scales);
     let s = want(meta, &sn, Elem::Float, "scales")?;
-    let (groups, out) = dims2("scales", s)?;
-    let zn = format!("{base}.qzeros");
+    let (sr, sc) = dims2("scales", s)?;
+    let zn = format!("{base}.{}", nm.qzeros);
     let zm = match meta.get(&zn) {
         Some(m) if m.elem == Elem::I32 => Some(m),
         Some(_) => return Err("qzeros must be I32".into()),
         None => None,
     };
     let zeros = zm.map(|_| zn.clone());
-    let awq = qc != out;
     let mut hidden = vec![sn.clone()];
     hidden.extend(zeros.clone());
-    let (layout, bits, cols) = if !awq {
+    // the four families are told apart by the shape of qweight against the scales
+    let mut plan = Plan {
+        zeros,
+        scales: sn,
+        sstride: sr,
+        ..Plan::default()
+    };
+    // AWQ gemv: qweight [out, in/8] and scales [out, W*8] share their row count (and, by accident,
+    // sometimes their column count with a GPTQ file, so this is decided first)
+    let gemv = qr == sr
+        && sc != qc * 8
+        && !cfg.awq_fast
+        && (cfg.awq_gemv || cfg.method.as_deref() == Some("awq"));
+    if gemv {
+        // AutoAWQ GEMV: qweight [out, in/8] in plain order, scales [out, W*8] and qzeros [out, W]
+        // padded so that W*8 >= groups
+        let (rows, cols) = (qr, qc * 8);
+        if cfg.bits.is_some_and(|b| b != 4) {
+            return Err("AWQ is 4-bit only".into());
+        }
+        let g = match cfg.group_size {
+            Some(g) if g > 0 => g as usize,
+            Some(_) => cols,
+            None => return Err("AWQ `gemv` needs `group_size` (q_group_size) in the config".into()),
+        };
+        if !cols.is_multiple_of(g) || cols / g > sc || !sc.is_multiple_of(8) {
+            return Err(format!(
+                "AWQ gemv scales {:?} do not fit {cols} inputs in groups of {g}",
+                s.shape
+            ));
+        }
+        if let Some(z) = zm
+            && dims2("qzeros", z)? != (rows, sc / 8)
+        {
+            return Err(format!("qzeros {:?} must be [{rows}, {}]", z.shape, sc / 8));
+        }
+        plan.layout = Layout::Packed;
+        plan.bits = 4;
+        (plan.rows, plan.cols, plan.groups, plan.group) = (rows, cols, cols / g, g);
+        plan.zp_cols = true;
+        (plan.sstride, plan.zstride) = (sc, sc / 8);
+    } else if let Some(pack) = marlin_pack(qc, sc) {
+        let (groups, out) = (sr, sc);
+        let bits = 32 / pack as u32;
+        if cfg.bits.is_some_and(|b| b != bits) {
+            return Err(format!(
+                "the file is {bits}-bit Marlin, the config says {:?}",
+                cfg.bits
+            ));
+        }
+        if !out.is_multiple_of(64) {
+            return Err(format!(
+                "Marlin tiles need a multiple of 64 outputs, found {out}"
+            ));
+        }
+        if let Some(z) = zm
+            && dims2("qzeros", z)? != (groups, out / pack)
+        {
+            return Err(format!(
+                "qzeros {:?} must be [{groups}, {}]",
+                z.shape,
+                out / pack
+            ));
+        }
+        let cols = qr * 16;
+        plan.layout = Layout::Marlin;
+        plan.bits = bits;
+        (plan.rows, plan.cols, plan.groups) = (out, cols, groups);
+        plan.group = group_len(cols, groups, cfg.group_size)?;
+        // act-order: the stored rows are the inputs sorted by group (`g_idx` sorted, `g_idx_sort_indices`)
+        let (gn, xn) = (
+            format!("{base}.g_idx"),
+            format!("{base}.g_idx_sort_indices"),
+        );
+        let both = meta.contains_key(&gn) && meta.contains_key(&xn);
+        hidden.extend([gn.clone(), xn.clone()]);
+        if both && meta[&gn].shape == [cols as u64] && meta[&xn].shape == [cols as u64] {
+            if meta[&gn].elem != Elem::I32 || meta[&xn].elem != Elem::I32 {
+                return Err("g_idx and g_idx_sort_indices must be I32".into());
+            }
+            let b = read(&xn)?;
+            plan.perm = b
+                .chunks_exact(4)
+                .enumerate()
+                .any(|(i, c)| i32::from_le_bytes([c[0], c[1], c[2], c[3]]) != i as i32);
+            if plan.perm {
+                plan.g_idx = Some(gn);
+                plan.extra = vec![xn];
+            }
+        }
+    } else if qc == sc {
+        let (groups, out) = (sr, sc);
         let bits = match zm {
             Some(z) => {
                 let (zg, zc) = dims2("qzeros", z)?;
-                if zg != groups || zc == 0 || !out.is_multiple_of(zc) {
+                if zg != groups || (zc * 32 != out * 3 && !out.is_multiple_of(zc)) {
                     return Err(format!(
                         "qzeros {:?} does not match scales {:?}",
                         z.shape, s.shape
                     ));
                 }
-                bits_of(out / zc)?
+                if zc * 32 == out * 3 {
+                    3
+                } else {
+                    bits_of(out / zc)?
+                }
             }
             None => cfg
                 .bits
-                .filter(|b| [2, 4, 8].contains(b))
+                .filter(|b| [2, 3, 4, 8].contains(b))
                 .ok_or("no qzeros and no usable `bits` in the config")?,
         };
         if cfg.bits.is_some_and(|b| b != bits) {
@@ -479,20 +1002,34 @@ fn plan_int(
                 cfg.bits
             ));
         }
-        if !out.is_multiple_of(32 / bits as usize) {
-            return Err("the output size is not a multiple of the pack size".into());
+        let cols = if bits == 3 {
+            if !out.is_multiple_of(32) || !qr.is_multiple_of(3) {
+                return Err("3-bit GPTQ packs 32 values in 3 words: the sizes do not fit".into());
+            }
+            qr / 3 * 32
+        } else {
+            if !out.is_multiple_of(32 / bits as usize) {
+                return Err("the output size is not a multiple of the pack size".into());
+            }
+            qr * (32 / bits as usize)
+        };
+        plan.layout = Layout::Gptq;
+        plan.bits = bits;
+        (plan.rows, plan.cols, plan.groups) = (out, cols, groups);
+        plan.group = group_len(cols, groups, cfg.group_size)?;
+        plan.zshift = i32::from(!cfg.v2);
+        let gn = format!("{base}.g_idx");
+        if meta.contains_key(&gn) {
+            hidden.push(gn.clone());
+            if cfg.desc_act != Some(false) {
+                plan.perm = read_g_idx(&gn, meta, cols, plan.group, read)?;
+                if plan.perm {
+                    plan.g_idx = Some(gn);
+                }
+            }
         }
-        (Layout::Gptq, bits, qr * (32 / bits as usize))
-    } else {
-        if out != qc * 8 {
-            return Err(format!(
-                "qweight {:?} and scales {:?} fit neither GPTQ nor AWQ",
-                q.shape, s.shape
-            ));
-        }
-        if cfg.awq_gemv {
-            return Err("AWQ `gemv` packing is not supported (only `gemm`)".into());
-        }
+    } else if sc == qc * 8 && !cfg.awq_gemv {
+        let (groups, out) = (sr, sc);
         if cfg.bits.is_some_and(|b| b != 4) {
             return Err("AWQ is 4-bit only".into());
         }
@@ -501,43 +1038,30 @@ fn plan_int(
         {
             return Err(format!("qzeros {:?} must be [{groups}, {qc}]", z.shape));
         }
-        (Layout::Awq, 4, qr)
-    };
-    let group = group_len(cols, groups, cfg.group_size)?;
-    let gn = format!("{base}.g_idx");
-    let mut g_idx = None;
-    let mut perm = false;
-    if meta.contains_key(&gn) {
-        hidden.push(gn.clone());
-        if layout == Layout::Gptq && cfg.desc_act != Some(false) {
-            if meta[&gn].elem != Elem::I32 || meta[&gn].shape != [cols as u64] {
-                return Err(format!("g_idx must be I32 [{cols}]"));
-            }
-            let b = read(&gn)?;
-            perm = b
-                .chunks_exact(4)
-                .enumerate()
-                .any(|(i, c)| i32::from_le_bytes([c[0], c[1], c[2], c[3]]) != (i / group) as i32);
-            if perm {
-                g_idx = Some(gn);
-            }
-        }
+        plan.layout = Layout::Awq;
+        plan.bits = 4;
+        (plan.rows, plan.cols, plan.groups) = (out, qr, groups);
+        plan.group = group_len(qr, groups, cfg.group_size)?;
+        hidden.push(format!("{base}.g_idx"));
+    } else if cfg.awq_gemv {
+        return Err(
+            "the config says AWQ `gemv`, but the tensors are laid out as `gemm` (or neither)"
+                .into(),
+        );
+    } else {
+        let hint = if cfg.awq_fast {
+            " (AWQ `gemv_fast` packing is not supported)"
+        } else if cfg.marlin {
+            " (the config says Marlin, which needs qweight [in/16, out*16/pack])"
+        } else {
+            ""
+        };
+        return Err(format!(
+            "qweight {:?} and scales {:?} fit none of GPTQ, AWQ or Marlin{hint}",
+            q.shape, s.shape
+        ));
     }
-    let plan = Plan {
-        layout,
-        bits,
-        rows: out,
-        cols,
-        groups,
-        group,
-        perm,
-        zshift: i32::from(layout == Layout::Gptq && !cfg.v2),
-        zp_cols: false,
-        sym: cfg.sym == Some(true),
-        zeros,
-        scales: sn,
-        g_idx,
-    };
+    plan.sym = plan.zeros.is_none();
     Ok((plan, hidden))
 }
 
@@ -574,24 +1098,37 @@ fn plan_packed(
         return Err("weight_shape must hold [out, in]".into());
     };
     let cols = cols as usize;
-    if r as usize != rows || cols == 0 || !cols.is_multiple_of(pc) {
+    if r as usize != rows || cols == 0 {
         return Err(format!(
             "weight_shape {dims:?} does not match weight_packed {:?}",
             q.shape
         ));
     }
-    let bits = bits_of(cols / pc)?;
+    // any width from 2 to 8 bits: 32 / bits values per word, the last word of a row zero-padded
+    let bits = match cfg.bits.filter(|b| (2..=8).contains(b)) {
+        Some(b) if cols.div_ceil(32 / b as usize) == pc => b,
+        _ if cols.is_multiple_of(pc) => bits_of(cols / pc)?,
+        _ => {
+            return Err(format!(
+                "weight_shape {dims:?} does not match weight_packed {:?}",
+                q.shape
+            ));
+        }
+    };
     if cfg.bits.is_some_and(|b| b != bits) {
         return Err(format!(
             "the file is {bits}-bit, the config says {:?}",
             cfg.bits
         ));
     }
-    let groups = match sm.shape[..] {
-        [a, g] if a as usize == rows && g > 0 => g as usize,
+    // a [out, groups] grid, [out] (one group), or a single per-tensor scale
+    let (groups, scalar) = match sm.shape[..] {
+        _ if count(sm) == 1 => (1, true),
+        [a, g] if a as usize == rows && g > 0 => (g as usize, false),
+        [a] if a as usize == rows => (1, false),
         _ => {
             return Err(format!(
-                "weight_scale must be [{rows}, groups], found {:?}",
+                "weight_scale must be [{rows}, groups], [{rows}] or a single value, found {:?}",
                 sm.shape
             ));
         }
@@ -614,12 +1151,27 @@ fn plan_packed(
             zp_cols = true;
         } else {
             return Err(format!(
-                "weight_zero_point {:?} fits neither {by_rows:?} nor {by_cols:?}",
-                z.shape
+                "weight_zero_point {:?} fits neither {by_rows:?} nor {by_cols:?}{}",
+                z.shape,
+                if scalar {
+                    " (a per-tensor zero point is not supported)"
+                } else {
+                    ""
+                }
             ));
         }
         hidden.push(zn.clone());
         zeros = Some(zn);
+    }
+    // act-order ("group" actorder): the group of every input column
+    let gn = format!("{base}.weight_g_idx");
+    let (mut perm, mut g_idx) = (false, None);
+    if meta.contains_key(&gn) {
+        hidden.push(gn.clone());
+        perm = read_g_idx(&gn, meta, cols, group, read)?;
+        if perm {
+            g_idx = Some(gn);
+        }
     }
     let plan = Plan {
         layout: Layout::Packed,
@@ -628,13 +1180,185 @@ fn plan_packed(
         cols,
         groups,
         group,
-        perm: false,
-        zshift: 0,
+        perm,
         zp_cols,
         sym: zeros.is_none(),
         zeros,
         scales: sn,
-        g_idx: None,
+        g_idx,
+        sstride: groups,
+        zstride: groups.div_ceil((32 / bits) as usize),
+        scalar,
+        ..Plan::default()
+    };
+    Ok((plan, hidden))
+}
+
+/// bitsandbytes NF4 / FP4: `wn` is `<name>.weight` (U8 `[numel/2, 1]`), `qs` the JSON tensor.
+fn plan_bnb4(
+    wn: &str,
+    qs: &str,
+    meta: &HashMap<String, Meta>,
+    read: &mut dyn FnMut(&str) -> Res<Vec<u8>>,
+) -> Res<Planned> {
+    let w = want(meta, wn, Elem::Byte, "the packed 4-bit weight")?;
+    if meta[qs].elem != Elem::Byte {
+        return Err("the quant_state tensor must be U8 (JSON text)".into());
+    }
+    let j: Value =
+        serde_json::from_slice(&read(qs)?).map_err(|e| format!("quant_state is not JSON: {e}"))?;
+    let shape: Vec<u64> = j
+        .get("shape")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_u64).collect())
+        .unwrap_or_default();
+    let [rows, cols] = shape[..] else {
+        return Err("quant_state `shape` must be [out, in]".into());
+    };
+    let (rows, cols) = (rows as usize, cols as usize);
+    let block = j
+        .get("blocksize")
+        .and_then(Value::as_u64)
+        .filter(|b| *b > 0)
+        .ok_or("quant_state has no `blocksize`")? as usize;
+    if rows == 0 || cols == 0 || (rows * cols) as u64 != 2 * count(w) {
+        return Err(format!(
+            "weight {:?} does not hold {rows}x{cols} 4-bit values",
+            w.shape
+        ));
+    }
+    let numel = rows * cols;
+    let blocks = numel.div_ceil(block);
+    let mut hidden = vec![qs.to_string()];
+    let part = |suffix: &str, elem: Elem, n: usize, hidden: &mut Vec<String>| -> Res<String> {
+        let nm = format!("{wn}.{suffix}");
+        let m = want(meta, &nm, elem, suffix)?;
+        if count(m) != n as u64 {
+            return Err(format!("{nm} must hold {n} values, found {:?}", m.shape));
+        }
+        hidden.push(nm.clone());
+        Ok(nm)
+    };
+    let nested = j.get("nested_blocksize").and_then(Value::as_u64);
+    let mut plan = Plan {
+        layout: Layout::Bnb4,
+        bits: 4,
+        rows,
+        cols,
+        groups: 1,
+        group: cols,
+        block,
+        ..Plan::default()
+    };
+    if let Some(nb) = nested {
+        if nb == 0 {
+            return Err("quant_state has a zero `nested_blocksize`".into());
+        }
+        plan.nested_block = nb as usize;
+        plan.nested_offset = j
+            .get("nested_offset")
+            .and_then(Value::as_f64)
+            .ok_or("quant_state has no `nested_offset`")? as f32;
+        plan.extra = vec![
+            part("absmax", Elem::Byte, blocks, &mut hidden)?,
+            part("quant_map", Elem::Float, 16, &mut hidden)?,
+            part(
+                "nested_absmax",
+                Elem::Float,
+                blocks.div_ceil(nb as usize),
+                &mut hidden,
+            )?,
+            part("nested_quant_map", Elem::Float, 256, &mut hidden)?,
+        ];
+    } else {
+        plan.extra = vec![
+            part("absmax", Elem::Float, blocks, &mut hidden)?,
+            part("quant_map", Elem::Float, 16, &mut hidden)?,
+        ];
+    }
+    Ok((plan, hidden))
+}
+
+/// bitsandbytes LLM.int8(): `wn` is `<base>.weight` (I8 `[out, in]`), `<base>.SCB` the row scales.
+fn plan_bnb8(wn: &str, base: &str, meta: &HashMap<String, Meta>) -> Res<Planned> {
+    let w = &meta[wn];
+    let (rows, cols) = dims2(wn, w)?;
+    let sn = format!("{base}.SCB");
+    if count(&meta[&sn]) != rows as u64 {
+        return Err(format!(
+            "SCB must hold one scale per output row ({rows}), found {:?}",
+            meta[&sn].shape
+        ));
+    }
+    let mut hidden = vec![sn.clone()];
+    // an old serialisation also stored the layout name
+    hidden.push(format!("{base}.weight_format"));
+    let plan = Plan {
+        layout: Layout::Bnb8,
+        bits: 8,
+        rows,
+        cols,
+        groups: 1,
+        group: cols,
+        sym: true,
+        scales: sn,
+        sstride: 1,
+        ..Plan::default()
+    };
+    Ok((plan, hidden))
+}
+
+/// compressed-tensors `int-quantized`: `wn` is `<base>.weight` (I8 `[out, in]`).
+fn plan_int8(wn: &str, base: &str, meta: &HashMap<String, Meta>, cfg: &QCfg) -> Res<Planned> {
+    let (rows, cols) = dims2(wn, &meta[wn])?;
+    let sn = format!("{base}.weight_scale");
+    let sm = &meta[&sn];
+    let (groups, scalar) = match sm.shape[..] {
+        _ if count(sm) == 1 => (1, true),
+        [a, g] if a as usize == rows && g > 0 => (g as usize, false),
+        [a] if a as usize == rows => (1, false),
+        _ => {
+            return Err(format!(
+                "weight_scale must be [{rows}, groups], [{rows}] or a single value, found {:?}",
+                sm.shape
+            ));
+        }
+    };
+    if cfg.bits.is_some_and(|b| b != 8) {
+        return Err(format!(
+            "an 8-bit integer weight, but the config says {:?} bits",
+            cfg.bits
+        ));
+    }
+    let group = group_len(cols, groups, cfg.group_size)?;
+    let zn = format!("{base}.weight_zero_point");
+    let mut hidden = vec![sn.clone()];
+    let mut zeros = None;
+    if let Some(z) = meta.get(&zn) {
+        if z.elem != Elem::Byte || count(z) != (rows * groups) as u64 {
+            return Err(format!(
+                "weight_zero_point must be I8 with {rows}x{groups} values, found {:?}",
+                z.shape
+            ));
+        }
+        hidden.push(zn.clone());
+        zeros = Some(zn);
+    }
+    // the activation quantisation parameters of a static W8A8 checkpoint are not weights
+    hidden.extend(["input_scale", "input_zero_point"].map(|s| format!("{base}.{s}")));
+    let plan = Plan {
+        layout: Layout::Int8,
+        bits: 8,
+        rows,
+        cols,
+        groups,
+        group,
+        sym: zeros.is_none(),
+        zeros,
+        scales: sn,
+        sstride: groups,
+        scalar,
+        ..Plan::default()
     };
     Ok((plan, hidden))
 }
@@ -648,6 +1372,7 @@ mod tests {
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicU32, Ordering};
 
+    #[derive(Clone)]
     struct T(String, &'static str, Vec<usize>, Vec<u8>);
 
     fn tmpdir() -> PathBuf {
@@ -785,35 +1510,82 @@ mod tests {
         }
     }
 
+    /// AutoGPTQ's 3-bit packer (`QuantLinear.pack`): 32 values in 3 words, transcribed literally.
+    fn pack3(v: &[u32]) -> Vec<u32> {
+        let mut out = vec![0u32; v.len() / 32 * 3];
+        let (mut i, mut row) = (0, 0);
+        while row < out.len() {
+            for j in i..i + 10 {
+                out[row] |= v[j] << (3 * (j - i));
+            }
+            i += 10;
+            out[row] |= v[i] << 30;
+            row += 1;
+            out[row] |= (v[i] >> 2) & 1;
+            i += 1;
+            for j in i..i + 10 {
+                out[row] |= v[j] << (3 * (j - i) + 1);
+            }
+            i += 10;
+            out[row] |= v[i] << 31;
+            row += 1;
+            out[row] |= (v[i] >> 1) & 0x3;
+            i += 1;
+            for j in i..i + 10 {
+                out[row] |= v[j] << (3 * (j - i) + 2);
+            }
+            i += 10;
+            row += 1;
+        }
+        out
+    }
+
     /// GPTQ tensors as AutoGPTQ writes them (zero points minus one unless `v2`).
     fn gptq_tensors(l: &Lin, name: &str, v2: bool, with_g: bool) -> Vec<T> {
         let pack = 32 / l.bits as usize;
         let groups = l.inn / l.group;
-        let mut qw = vec![0u32; l.inn / pack * l.out];
-        for o in 0..l.out {
-            for i in 0..l.inn {
-                qw[(i / pack) * l.out + o] |= l.q[o][i] << ((i % pack) as u32 * l.bits);
+        let (qw, qz, qrows, zcols) = if l.bits == 3 {
+            // 32 values in 3 words: along the inputs for qweight, along the outputs for qzeros
+            let mut qw = vec![0u32; l.inn / 32 * 3 * l.out];
+            for o in 0..l.out {
+                for (k, w) in pack3(&l.q[o]).into_iter().enumerate() {
+                    qw[k * l.out + o] = w;
+                }
             }
-        }
-        let mut qz = vec![0u32; groups * l.out / pack];
-        for (g, zr) in l.z.iter().enumerate() {
-            for (o, z) in zr.iter().enumerate() {
-                let stored = if v2 { *z } else { z - 1 };
-                qz[g * (l.out / pack) + o / pack] |= stored << ((o % pack) as u32 * l.bits);
+            let mut qz = vec![];
+            for zr in &l.z {
+                let stored: Vec<u32> = zr.iter().map(|z| if v2 { *z } else { z - 1 }).collect();
+                qz.extend(pack3(&stored));
             }
-        }
+            (qw, qz, l.inn / 32 * 3, l.out / 32 * 3)
+        } else {
+            let mut qw = vec![0u32; l.inn / pack * l.out];
+            for o in 0..l.out {
+                for i in 0..l.inn {
+                    qw[(i / pack) * l.out + o] |= l.q[o][i] << ((i % pack) as u32 * l.bits);
+                }
+            }
+            let mut qz = vec![0u32; groups * l.out / pack];
+            for (g, zr) in l.z.iter().enumerate() {
+                for (o, z) in zr.iter().enumerate() {
+                    let stored = if v2 { *z } else { z - 1 };
+                    qz[g * (l.out / pack) + o / pack] |= stored << ((o % pack) as u32 * l.bits);
+                }
+            }
+            (qw, qz, l.inn / pack, l.out / pack)
+        };
         let sc: Vec<f32> = l.s.iter().flatten().copied().collect();
         let mut v = vec![
             T(
                 format!("{name}.qweight"),
                 "I32",
-                vec![l.inn / pack, l.out],
+                vec![qrows, l.out],
                 i32b(&qw),
             ),
             T(
                 format!("{name}.qzeros"),
                 "I32",
-                vec![groups, l.out / pack],
+                vec![groups, zcols],
                 i32b(&qz),
             ),
             T(
@@ -875,8 +1647,24 @@ mod tests {
         v
     }
 
+    fn close(got: &[f32], want: &[f32], tol: f32, what: &str) {
+        assert_eq!(got.len(), want.len(), "{what}");
+        for (k, (g, w)) in got.iter().zip(want).enumerate() {
+            let ok = if tol == 0.0 {
+                g == w
+            } else {
+                (g - w).abs() <= tol * w.abs() + 1e-12
+            };
+            assert!(ok, "{what}: element {k}: {g} vs {w}");
+        }
+    }
+
     /// Open a one-linear file and check every way of reading it against the float reference.
     fn check_served(ts: Vec<T>, cfg: &str, l: &Lin, dtype: DType) {
+        check_served_tol(ts, cfg, l, dtype, 0.0);
+    }
+    /// The same, with a relative tolerance for the re-packed (raw) forms; the f32 reads stay exact.
+    fn check_served_tol(ts: Vec<T>, cfg: &str, l: &Lin, dtype: DType, tol: f32) {
         let d = tmpdir();
         write(&d.join("model.safetensors"), &ts);
         std::fs::write(d.join("config.json"), cfg).unwrap();
@@ -890,7 +1678,12 @@ mod tests {
         assert_eq!(info[0].dtype, dtype);
         let raw = st.read_raw(w, false).unwrap().unwrap();
         assert_eq!((raw.dtype, raw.rows, raw.cols), (dtype, l.out, l.inn));
-        assert_eq!(decode(&raw), l.want, "raw bytes decode to the reference");
+        close(
+            &decode(&raw),
+            &l.want,
+            tol,
+            "raw bytes decode to the reference",
+        );
         assert_eq!(st.read(w).unwrap(), l.want, "f32 read");
         // a row range, as one expert / one slice is read
         let (r0, n) = (1usize, l.out - 2);
@@ -898,7 +1691,12 @@ mod tests {
             .read_range_raw(w, r0 * l.inn, n, l.inn, false)
             .unwrap()
             .unwrap();
-        assert_eq!(decode(&part), l.want[r0 * l.inn..(r0 + n) * l.inn]);
+        close(
+            &decode(&part),
+            &l.want[r0 * l.inn..(r0 + n) * l.inn],
+            tol,
+            "row range",
+        );
         assert_eq!(
             st.read_range(w, r0 * l.inn, n * l.inn).unwrap(),
             l.want[r0 * l.inn..(r0 + n) * l.inn]
@@ -957,13 +1755,21 @@ mod tests {
             &l,
             DType::Q8_0,
         );
-        // asymmetric 8-bit goes to BF16 (power-of-two scales keep it exact)
+        // asymmetric 8-bit goes to F16, which holds every `q - zero` (power-of-two scales: exact)
         let l = lin(&mut r, 8, 128, 8, 64, (false, false, true));
         check_served(
             gptq_tensors(&l, "m", false, false),
             &cfg(8, 64, false, false, ""),
             &l,
-            DType::BF16,
+            DType::F16,
+        );
+        // a config that says asymmetric, with every zero point in the middle: still Q8_0
+        let l = lin(&mut r, 8, 128, 8, 32, (true, false, false));
+        check_served(
+            gptq_tensors(&l, "m", false, false),
+            &cfg(8, 32, false, false, ""),
+            &l,
+            DType::Q8_0,
         );
     }
 
@@ -983,14 +1789,14 @@ mod tests {
     fn desc_act_permutation_is_applied_per_column_in_bf16() {
         let mut r = Rng(99);
         for bits in [4, 8] {
-            // power-of-two scales: the BF16 fallback is exact
+            // power-of-two scales: the 16-bit fallback is exact
             let l = lin(&mut r, 16, 128, bits, 32, (false, true, true));
             assert!(l.gidx.iter().enumerate().any(|(i, g)| *g != i / 32));
             check_served(
                 gptq_tensors(&l, "m", false, true),
                 &cfg(bits, 32, false, true, ""),
                 &l,
-                DType::BF16,
+                if bits == 8 { DType::F16 } else { DType::BF16 },
             );
         }
         // desc_act with a g_idx that is the identity layout stays Q4_1
@@ -1340,12 +2146,10 @@ mod tests {
             groups: 2,
             group: 32,
             perm: true,
-            zshift: 0,
-            zp_cols: false,
-            sym: false,
             zeros: Some("z".into()),
             scales: "s".into(),
             g_idx: Some("g".into()),
+            ..Plan::default()
         };
         let mut tens = gptq_tensors(&l, "m", true, true);
         let g = tens.pop().unwrap();
@@ -1355,8 +2159,1169 @@ mod tests {
             qzeros: Some(std::mem::take(&mut tens[1].3)),
             scales: l.s.iter().flatten().copied().collect(),
             g_idx: Some(gi),
+            ..Parts::default()
         };
         assert_eq!(dequantise(&plan, &parts).unwrap(), l.want);
         assert!(plan.dequantise_rows(&parts, 7, 2).is_err());
+    }
+
+    // ------------------------------------------------------------------ helpers for the new formats
+
+    /// Recompute the float matrix of a `Lin` after its integers, zero points or scales were changed.
+    fn refresh(l: &mut Lin) {
+        l.want.clear();
+        for o in 0..l.out {
+            for i in 0..l.inn {
+                let g = l.gidx[i];
+                l.want
+                    .push((l.q[o][i] as f32 - l.z[g][o] as f32) * l.s[g][o]);
+            }
+        }
+    }
+    /// A `Lin` that only carries the expected floats.
+    fn flat(out: usize, inn: usize, want: Vec<f32>) -> Lin {
+        Lin {
+            out,
+            inn,
+            bits: 0,
+            group: inn,
+            gidx: vec![],
+            q: vec![],
+            z: vec![],
+            s: vec![],
+            want,
+        }
+    }
+    fn u8t(name: &str, dt: &'static str, shape: Vec<usize>, b: Vec<u8>) -> T {
+        T(name.into(), dt, shape, b)
+    }
+    fn open_err(ts: Vec<T>, cfg: Option<&str>) -> String {
+        let d = tmpdir();
+        write(&d.join("model.safetensors"), &ts);
+        if let Some(c) = cfg {
+            std::fs::write(d.join("config.json"), c).unwrap();
+        }
+        match SafeTensors::open(&d) {
+            Err(e) => e.to_string(),
+            Ok(st) => match st.read("m.weight") {
+                Err(e) => e.to_string(),
+                Ok(_) => String::new(),
+            },
+        }
+    }
+    fn quant_cfg(body: &str) -> String {
+        format!(r#"{{"model_type":"llama","quantization_config":{{{body}}}}}"#)
+    }
+
+    // ---------------------------------------------------------------------------------- 3-bit GPTQ
+
+    #[test]
+    fn three_bit_words_hold_32_values_as_autogptq_packs_them() {
+        let mut r = Rng(303);
+        for _ in 0..20 {
+            let v: Vec<u32> = (0..64).map(|_| r.below(8)).collect();
+            let w = pack3(&v);
+            assert_eq!(w.len(), 6);
+            for (j, x) in v.iter().enumerate() {
+                let b = j / 32 * 3;
+                assert_eq!(get3([w[b], w[b + 1], w[b + 2]], j % 32), *x, "value {j}");
+            }
+        }
+        // the layout is fixed: value 10 straddles words 0 and 1, value 21 words 1 and 2
+        let mut v = vec![0u32; 32];
+        v[10] = 0b101;
+        v[21] = 0b111;
+        assert_eq!(pack3(&v), vec![1 << 30, 1 | (1 << 31), 0b11]);
+    }
+
+    #[test]
+    fn gptq_3bit_every_group_size_sym_and_asym_is_exact() {
+        let mut r = Rng(3003);
+        for group in [32, 64, 128] {
+            for sym in [true, false] {
+                let l = lin(&mut r, 64, 256, 3, group, (sym, false, false));
+                check_served(
+                    gptq_tensors(&l, "m", false, true),
+                    &cfg(3, group, sym, false, ""),
+                    &l,
+                    DType::Q4_1,
+                );
+            }
+        }
+        // no qzeros: the config has to say 3 bits, and every zero point is 4
+        let l = lin(&mut r, 32, 96, 3, 32, (true, false, false));
+        let mut ts = gptq_tensors(&l, "m", false, false);
+        ts.remove(1);
+        check_served(ts, &cfg(3, 32, true, false, ""), &l, DType::Q4_1);
+        // v2 zero points and act-order (BF16, power-of-two scales)
+        let l = lin(&mut r, 32, 64, 3, 32, (false, false, false));
+        check_served(
+            gptq_tensors(&l, "m", true, false),
+            &cfg(3, 32, false, false, r#","checkpoint_format":"gptq_v2""#),
+            &l,
+            DType::Q4_1,
+        );
+        let l = lin(&mut r, 32, 128, 3, 32, (false, true, true));
+        check_served(
+            gptq_tensors(&l, "m", false, true),
+            &cfg(3, 32, false, true, ""),
+            &l,
+            DType::BF16,
+        );
+        // sizes that cannot hold 32-value groups
+        let l = lin(&mut r, 32, 64, 3, 32, (true, false, false));
+        let mut ts = gptq_tensors(&l, "m", false, false);
+        ts.remove(1);
+        ts[0].2 = vec![4, 32];
+        ts[0].3 = vec![0; 4 * 32 * 4];
+        assert!(!open_err(ts, Some(&cfg(3, 32, true, false, ""))).is_empty());
+    }
+
+    // ---------------------------------------------------------------- compressed-tensors, more
+
+    #[derive(Clone, Copy, PartialEq)]
+    enum Sc {
+        Group,
+        Channel,
+        Scalar,
+    }
+    /// compressed-tensors `pack-quantized` tensors (any width; the last word of a row is padded).
+    fn ct_tensors(l: &Lin, sym: bool, sc: Sc, g_idx: bool) -> Vec<T> {
+        let (bits, pack) = (l.bits, 32 / l.bits as usize);
+        let groups = l.inn / l.group;
+        let per = l.inn.div_ceil(pack);
+        let mut wp = vec![0u32; l.out * per];
+        for o in 0..l.out {
+            for i in 0..l.inn {
+                wp[o * per + i / pack] |= l.q[o][i] << ((i % pack) as u32 * bits);
+            }
+        }
+        let (sv, sshape): (Vec<f32>, Vec<usize>) = match sc {
+            Sc::Group => (
+                (0..l.out)
+                    .flat_map(|o| (0..groups).map(move |g| (o, g)))
+                    .map(|(o, g)| l.s[g][o])
+                    .collect(),
+                vec![l.out, groups],
+            ),
+            Sc::Channel => (l.s[0].clone(), vec![l.out, 1]),
+            Sc::Scalar => (vec![l.s[0][0]], vec![1]),
+        };
+        let mut ts = vec![
+            u8t("m.weight_packed", "I32", vec![l.out, per], i32b(&wp)),
+            u8t("m.weight_scale", "F16", sshape, f16b(&sv)),
+            u8t(
+                "m.weight_shape",
+                "I64",
+                vec![2],
+                [l.out as u64, l.inn as u64]
+                    .iter()
+                    .flat_map(|x| x.to_le_bytes())
+                    .collect(),
+            ),
+        ];
+        if !sym {
+            let mut zp = vec![0u32; l.out / pack * groups];
+            for g in 0..groups {
+                for o in 0..l.out {
+                    zp[(o / pack) * groups + g] |= l.z[g][o] << ((o % pack) as u32 * bits);
+                }
+            }
+            ts.push(u8t(
+                "m.weight_zero_point",
+                "I32",
+                vec![l.out / pack, groups],
+                i32b(&zp),
+            ));
+        }
+        if g_idx {
+            let g: Vec<u32> = l.gidx.iter().map(|g| *g as u32).collect();
+            ts.push(u8t("m.weight_g_idx", "I32", vec![l.inn], i32b(&g)));
+        }
+        ts
+    }
+    fn ct_cfg(bits: u32, group: &str, sym: bool, fmt: &str) -> String {
+        quant_cfg(&format!(
+            r#""quant_method":"compressed-tensors","format":"{fmt}","config_groups":{{"group_0":{{"weights":{{"num_bits":{bits},"group_size":{group},"symmetric":{sym}}}}}}}"#
+        ))
+    }
+
+    #[test]
+    fn compressed_tensors_odd_widths_pad_the_last_word() {
+        let mut r = Rng(555);
+        // 3 bits: 10 per word, 128 inputs need 13 words; 5, 6 and 7 bits go through BF16
+        for (bits, sym, dt) in [
+            (3u32, true, DType::Q4_1),
+            (3, false, DType::Q4_1),
+            (5, true, DType::BF16),
+            (6, false, DType::BF16),
+            (7, true, DType::BF16),
+        ] {
+            // 60 outputs: a multiple of every pack factor used (10, 6, 5, 4)
+            let l = lin(&mut r, 60, 128, bits, 32, (sym, false, true));
+            check_served(
+                ct_tensors(&l, sym, Sc::Group, false),
+                &ct_cfg(bits, "32", sym, "pack-quantized"),
+                &l,
+                dt,
+            );
+        }
+        // the width is also found from the shapes alone: 128 / 16 words of 8 values
+        let l = lin(&mut r, 8, 128, 4, 32, (true, false, false));
+        check_served(
+            ct_tensors(&l, true, Sc::Group, false),
+            r#"{"model_type":"llama"}"#,
+            &l,
+            DType::Q4_1,
+        );
+    }
+
+    #[test]
+    fn compressed_tensors_per_tensor_and_per_channel_scales() {
+        let mut r = Rng(556);
+        for bits in [4u32, 8] {
+            let dt = if bits == 4 { DType::Q4_1 } else { DType::Q8_0 };
+            // one group per row: a [out, 1] channel scale
+            let l = lin(&mut r, 16, 128, bits, 128, (true, false, false));
+            check_served(
+                ct_tensors(&l, true, Sc::Channel, false),
+                &ct_cfg(bits, "null", true, "pack-quantized"),
+                &l,
+                dt,
+            );
+            // and a single scale for the whole matrix
+            let mut l = lin(&mut r, 16, 128, bits, 128, (true, false, false));
+            let v = l.s[0][0];
+            l.s[0].fill(v);
+            refresh(&mut l);
+            check_served(
+                ct_tensors(&l, true, Sc::Scalar, false),
+                &ct_cfg(bits, "null", true, "pack-quantized"),
+                &l,
+                dt,
+            );
+        }
+        // channel-wise asymmetric: zero points [out/pack, 1]
+        let l = lin(&mut r, 16, 64, 4, 64, (false, false, false));
+        check_served(
+            ct_tensors(&l, false, Sc::Channel, false),
+            &ct_cfg(4, "null", false, "pack-quantized"),
+            &l,
+            DType::Q4_1,
+        );
+        // a per-tensor zero point is refused, not guessed
+        let mut l = lin(&mut r, 16, 64, 4, 64, (false, false, false));
+        let v = l.s[0][0];
+        l.s[0].fill(v);
+        let mut ts = ct_tensors(&l, false, Sc::Scalar, false);
+        let z = ts.iter().position(|t| t.0.ends_with("zero_point")).unwrap();
+        ts[z].2 = vec![1];
+        ts[z].3 = vec![0; 4];
+        let e = open_err(ts, Some(&ct_cfg(4, "null", false, "pack-quantized")));
+        assert!(e.contains("per-tensor zero point"), "{e}");
+    }
+
+    #[test]
+    fn compressed_tensors_act_order_g_idx() {
+        let mut r = Rng(557);
+        let l = lin(&mut r, 16, 128, 4, 32, (true, true, true));
+        assert!(l.gidx.iter().enumerate().any(|(i, g)| *g != i / 32));
+        check_served(
+            ct_tensors(&l, true, Sc::Group, true),
+            &ct_cfg(4, "32", true, "pack-quantized"),
+            &l,
+            DType::BF16,
+        );
+        // an identity g_idx changes nothing
+        let l = lin(&mut r, 16, 128, 4, 32, (true, false, false));
+        check_served(
+            ct_tensors(&l, true, Sc::Group, true),
+            &ct_cfg(4, "32", true, "pack-quantized"),
+            &l,
+            DType::Q4_1,
+        );
+    }
+
+    /// compressed-tensors `int-quantized`: `weight` I8, `weight_scale`, `weight_zero_point` I8.
+    fn ct_int8_tensors(l: &Lin, sym: bool, sc: Sc, cols_first: bool) -> Vec<T> {
+        let groups = l.inn / l.group;
+        let w: Vec<u8> = (0..l.out)
+            .flat_map(|o| l.q[o].iter().map(|q| (*q as i32 - 128) as i8 as u8))
+            .collect();
+        let (sv, sshape): (Vec<f32>, Vec<usize>) = match sc {
+            Sc::Group => (
+                (0..l.out)
+                    .flat_map(|o| (0..groups).map(move |g| (o, g)))
+                    .map(|(o, g)| l.s[g][o])
+                    .collect(),
+                vec![l.out, groups],
+            ),
+            Sc::Channel if cols_first => (l.s[0].clone(), vec![l.out, 1]),
+            Sc::Channel => (l.s[0].clone(), vec![l.out]),
+            Sc::Scalar => (vec![l.s[0][0]], vec![1]),
+        };
+        let mut ts = vec![
+            u8t("m.weight", "I8", vec![l.out, l.inn], w),
+            u8t("m.weight_scale", "BF16", sshape, {
+                let mut b = vec![];
+                push_bf16(&sv, &mut b);
+                b
+            }),
+            u8t("m.input_scale", "F32", vec![1], f32b(&[0.5])),
+        ];
+        if !sym {
+            let z: Vec<u8> = (0..l.out)
+                .flat_map(|o| (0..groups).map(move |g| (o, g)))
+                .map(|(o, g)| (l.z[g][o] as i32 - 128) as i8 as u8)
+                .collect();
+            ts.push(u8t("m.weight_zero_point", "I8", vec![l.out, groups], z));
+        }
+        ts
+    }
+
+    #[test]
+    fn compressed_tensors_int8_weights() {
+        let mut r = Rng(558);
+        let cfg8 = |sym| ct_cfg(8, "null", sym, "int-quantized");
+        // per-channel (both [out, 1] and [out]) and per-group symmetric weights are Q8_0
+        let l = lin(&mut r, 16, 128, 8, 128, (true, false, false));
+        for cols_first in [true, false] {
+            let mut ts = ct_int8_tensors(&l, true, Sc::Channel, cols_first);
+            // the activation scale of a static W8A8 file is not a tensor of its own
+            ts.retain(|t| !t.0.contains("input_scale"));
+            check_served(ts, &cfg8(true), &l, DType::Q8_0);
+        }
+        let l = lin(&mut r, 16, 128, 8, 32, (true, false, false));
+        let mut ts = ct_int8_tensors(&l, true, Sc::Group, true);
+        ts.retain(|t| !t.0.contains("input_scale"));
+        check_served(ts, &ct_cfg(8, "32", true, "int-quantized"), &l, DType::Q8_0);
+        // one scale for the tensor
+        let mut l = lin(&mut r, 16, 128, 8, 128, (true, false, false));
+        let v = l.s[0][0];
+        l.s[0].fill(v);
+        refresh(&mut l);
+        let mut ts = ct_int8_tensors(&l, true, Sc::Scalar, true);
+        ts.retain(|t| !t.0.contains("input_scale"));
+        check_served(ts, &cfg8(true), &l, DType::Q8_0);
+        // asymmetric: q - zero needs 9 bits, so F16 (power-of-two scales: exact)
+        let l = lin(&mut r, 16, 128, 8, 64, (false, false, true));
+        let mut ts = ct_int8_tensors(&l, false, Sc::Group, true);
+        ts.retain(|t| !t.0.contains("input_scale"));
+        check_served(ts, &ct_cfg(8, "64", false, "int-quantized"), &l, DType::F16);
+        // rows that are not a multiple of 32 are BF16
+        let l = lin(&mut r, 8, 48, 8, 48, (true, false, true));
+        let mut ts = ct_int8_tensors(&l, true, Sc::Channel, true);
+        ts.retain(|t| !t.0.contains("input_scale"));
+        check_served(ts, &cfg8(true), &l, DType::BF16);
+        // the activation scale is hidden together with the weight's parts
+        let l = lin(&mut r, 8, 64, 8, 64, (true, false, false));
+        let d = tmpdir();
+        write(
+            &d.join("model.safetensors"),
+            &ct_int8_tensors(&l, true, Sc::Channel, true),
+        );
+        std::fs::write(d.join("config.json"), cfg8(true)).unwrap();
+        let st = SafeTensors::open(&d).unwrap();
+        assert_eq!(st.infos().len(), 1);
+        // a zero point of the wrong size
+        let l = lin(&mut r, 8, 64, 8, 32, (false, false, false));
+        let mut ts = ct_int8_tensors(&l, false, Sc::Group, true);
+        ts.retain(|t| !t.0.contains("input_scale"));
+        let z = ts.iter().position(|t| t.0.ends_with("zero_point")).unwrap();
+        ts[z].2 = vec![3];
+        ts[z].3 = vec![0; 3];
+        assert!(
+            open_err(ts, Some(&ct_cfg(8, "32", false, "int-quantized"))).contains("zero_point")
+        );
+        // a scale grid that does not match the rows
+        let l = lin(&mut r, 8, 64, 8, 64, (true, false, false));
+        let mut ts = ct_int8_tensors(&l, true, Sc::Channel, true);
+        ts[1].2 = vec![3, 5];
+        ts[1].3 = vec![0; 30];
+        assert!(open_err(ts, Some(&cfg8(true))).contains("weight_scale"));
+        // config says 4 bits for an int8 tensor
+        let l = lin(&mut r, 8, 64, 8, 64, (true, false, false));
+        let ts = ct_int8_tensors(&l, true, Sc::Channel, true);
+        assert!(open_err(ts, Some(&ct_cfg(4, "null", true, "int-quantized"))).contains("config"));
+    }
+
+    // -------------------------------------------------------------------------------- AWQ gemv
+
+    /// AutoAWQ `WQLinear_GEMV`: `qweight` `[out, in/8]` in plain order, `scales` `[out, W*8]` and
+    /// `qzeros` `[out, W]` with `W` from `calculate_zeros_width` (padding is zero).
+    fn awq_gemv_tensors(l: &Lin, name: &str) -> Vec<T> {
+        let groups = l.inn / l.group;
+        let mult = match l.group {
+            g if g >= 128 => 1,
+            64 => 2,
+            32 => 4,
+            _ => 8,
+        };
+        let w = (l.inn / l.group / 8).max(1).div_ceil(mult) * mult;
+        assert!(w * 8 >= groups);
+        let mut qw = vec![0u32; l.out * l.inn / 8];
+        let mut qz = vec![0u32; l.out * w];
+        let mut sc = vec![0f32; l.out * w * 8];
+        for o in 0..l.out {
+            for i in 0..l.inn {
+                qw[o * (l.inn / 8) + i / 8] |= l.q[o][i] << (4 * (i % 8) as u32);
+            }
+            for g in 0..groups {
+                qz[o * w + g / 8] |= l.z[g][o] << (4 * (g % 8) as u32);
+                sc[o * w * 8 + g] = l.s[g][o];
+            }
+        }
+        vec![
+            u8t(
+                &format!("{name}.qweight"),
+                "I32",
+                vec![l.out, l.inn / 8],
+                i32b(&qw),
+            ),
+            u8t(&format!("{name}.qzeros"), "I32", vec![l.out, w], i32b(&qz)),
+            u8t(
+                &format!("{name}.scales"),
+                "F16",
+                vec![l.out, w * 8],
+                f16b(&sc),
+            ),
+        ]
+    }
+
+    #[test]
+    fn awq_gemv_layout() {
+        let mut r = Rng(9090);
+        for group in [32, 64, 128] {
+            let mut l = lin(&mut r, 24, 256, 4, group, (false, false, false));
+            for zr in l.z.iter_mut() {
+                zr[0] = 0;
+            }
+            refresh(&mut l);
+            let c = format!(
+                r#"{{"model_type":"llama","quantization_config":{{"quant_method":"awq","bits":4,"group_size":{group},"version":"gemv","zero_point":true}}}}"#
+            );
+            check_served(awq_gemv_tensors(&l, "m"), &c, &l, DType::Q4_1);
+        }
+        // older AutoAWQ keys, and no `version` at all (the shapes tell the layouts apart)
+        let l = lin(&mut r, 16, 512, 4, 64, (false, false, false));
+        check_served(
+            awq_gemv_tensors(&l, "m"),
+            r#"{"model_type":"llama","quantization_config":{"quant_method":"awq","w_bit":4,"q_group_size":64}}"#,
+            &l,
+            DType::Q4_1,
+        );
+        // more groups than one padded word row: 2048 inputs in groups of 32
+        let l = lin(&mut r, 8, 2048, 4, 32, (false, false, false));
+        check_served(
+            awq_gemv_tensors(&l, "m"),
+            r#"{"model_type":"llama","quantization_config":{"quant_method":"awq","bits":4,"group_size":32,"version":"gemv"}}"#,
+            &l,
+            DType::Q4_1,
+        );
+        // one group per row (group_size -1)
+        let l = lin(&mut r, 8, 128, 4, 128, (false, false, false));
+        check_served(
+            awq_gemv_tensors(&l, "m"),
+            r#"{"model_type":"llama","quantization_config":{"quant_method":"awq","bits":4,"group_size":-1,"version":"gemv"}}"#,
+            &l,
+            DType::Q4_1,
+        );
+        // errors: no group size, gemv_fast, gemv named for gemm tensors, a wrong zero-point width
+        let l = lin(&mut r, 8, 128, 4, 32, (false, false, false));
+        let e = open_err(
+            awq_gemv_tensors(&l, "m"),
+            Some(r#"{"quantization_config":{"quant_method":"awq","version":"gemv"}}"#),
+        );
+        assert!(e.contains("group_size"), "{e}");
+        let e = open_err(
+            awq_gemv_tensors(&l, "m"),
+            Some(
+                r#"{"quantization_config":{"quant_method":"awq","version":"gemv_fast","group_size":32}}"#,
+            ),
+        );
+        assert!(e.contains("gemv_fast"), "{e}");
+        let mut ts = awq_gemv_tensors(&l, "m");
+        ts[1].2 = vec![8, 3];
+        ts[1].3 = vec![0; 96];
+        let e = open_err(
+            ts,
+            Some(
+                r#"{"quantization_config":{"quant_method":"awq","version":"gemv","group_size":32}}"#,
+            ),
+        );
+        assert!(e.contains("qzeros"), "{e}");
+        let e = open_err(
+            awq_gemv_tensors(&l, "m"),
+            Some(
+                r#"{"quantization_config":{"quant_method":"awq","version":"gemv","group_size":64,"bits":8}}"#,
+            ),
+        );
+        assert!(e.contains("4-bit"), "{e}");
+    }
+
+    // ------------------------------------------------------------------------------------ Marlin
+
+    /// The published Marlin repack (vLLM `marlin_utils_test` / IST-DASLab `marlin/__init__.py`),
+    /// written forwards: tile the `[k, n]` weights, gather with `perm`, pack along the columns.
+    fn m_weight_perm(bits: u32) -> Vec<usize> {
+        let mut perm_list = vec![];
+        for i in 0..32usize {
+            let mut perm1 = vec![];
+            let col = i / 4;
+            for block in [0usize, 1] {
+                for row in [
+                    2 * (i % 4),
+                    2 * (i % 4) + 1,
+                    2 * (i % 4 + 4),
+                    2 * (i % 4 + 4) + 1,
+                ] {
+                    perm1.push(16 * row + col + 8 * block);
+                }
+            }
+            for j in 0..4 {
+                perm_list.extend(perm1.iter().map(|p| p + 256 * j));
+            }
+        }
+        let interleave: Vec<usize> = if bits == 4 {
+            vec![0, 2, 4, 6, 1, 3, 5, 7]
+        } else {
+            vec![0, 2, 1, 3]
+        };
+        let mut out = vec![];
+        for c in perm_list.chunks(interleave.len()) {
+            out.extend(interleave.iter().map(|t| c[*t]));
+        }
+        out
+    }
+    fn m_scale_perms() -> (Vec<usize>, Vec<usize>) {
+        let mut scale_perm = vec![];
+        for i in 0..8 {
+            scale_perm.extend((0..8).map(|j| i + 8 * j));
+        }
+        let mut single = vec![];
+        for i in 0..4 {
+            single.extend([0, 1, 8, 9, 16, 17, 24, 25].map(|j| 2 * i + j));
+        }
+        (scale_perm, single)
+    }
+    /// `marlin_weights`: `w[k][n]` values to `[k/16, n*16/pack]` words.
+    fn m_weights(w: &[Vec<u32>], k: usize, n: usize, bits: u32) -> Vec<u32> {
+        let mut res = vec![vec![0u32; n * 16]; k / 16];
+        for kt in 0..k / 16 {
+            for nt in 0..n / 16 {
+                for a in 0..16 {
+                    for b in 0..16 {
+                        res[kt][nt * 256 + a * 16 + b] = w[kt * 16 + a][nt * 16 + b];
+                    }
+                }
+            }
+        }
+        let perm = m_weight_perm(bits);
+        let pf = 32 / bits as usize;
+        let mut out = vec![];
+        for row in &res {
+            let mut g = vec![0u32; row.len()];
+            for (ci, ch) in row.chunks(perm.len()).enumerate() {
+                for (j, p) in perm.iter().enumerate() {
+                    g[ci * perm.len() + j] = ch[*p];
+                }
+            }
+            for c in 0..g.len() / pf {
+                out.push((0..pf).fold(0u32, |a, i| a | (g[c * pf + i] << (bits * i as u32))));
+            }
+        }
+        out
+    }
+    /// `marlin_permute_scales` of `[groups, n]` scales.
+    fn m_scales(s: &[Vec<f32>], single: bool) -> Vec<f32> {
+        let (grouped, one) = m_scale_perms();
+        let perm = if single { one } else { grouped };
+        let flat: Vec<f32> = s.iter().flatten().copied().collect();
+        let mut out = vec![];
+        for ch in flat.chunks(perm.len()) {
+            out.extend(perm.iter().map(|p| ch[*p]));
+        }
+        out
+    }
+    /// `marlin_zero_points`: scale permutation, interleave, pack along the columns.
+    fn m_zeros(z: &[Vec<u32>], bits: u32) -> Vec<u32> {
+        let (perm, _) = m_scale_perms();
+        let flat: Vec<u32> = z.iter().flatten().copied().collect();
+        let mut a = vec![];
+        for ch in flat.chunks(perm.len()) {
+            a.extend(perm.iter().map(|p| ch[*p]));
+        }
+        let il: Vec<usize> = if bits == 4 {
+            vec![0, 2, 4, 6, 1, 3, 5, 7]
+        } else {
+            vec![0, 2, 1, 3]
+        };
+        let mut b = vec![];
+        for ch in a.chunks(il.len()) {
+            b.extend(il.iter().map(|t| ch[*t]));
+        }
+        let n = z[0].len();
+        let pf = 32 / bits as usize;
+        let mut out = vec![];
+        for row in b.chunks(n) {
+            for c in 0..n / pf {
+                out.push((0..pf).fold(0u32, |a, i| a | (row[c * pf + i] << (bits * i as u32))));
+            }
+        }
+        out
+    }
+    /// Marlin tensors; `ist` names them `B` / `s`, otherwise `qweight` / `scales` (+ `qzeros` if `zeros`).
+    /// `sorted`: act-order, the rows sorted by group with `g_idx` and `g_idx_sort_indices` next to them.
+    fn marlin_tensors(l: &Lin, name: &str, ist: bool, zeros: bool, sorted: bool) -> Vec<T> {
+        let (k, n, bits) = (l.inn, l.out, l.bits);
+        let pf = 32 / bits as usize;
+        let groups = k / l.group;
+        let mut order: Vec<usize> = (0..k).collect();
+        if sorted {
+            order.sort_by_key(|i| (l.gidx[*i], *i));
+        }
+        // w[k][n]: the stored row r is input column order[r]
+        let w: Vec<Vec<u32>> = order
+            .iter()
+            .map(|c| (0..n).map(|o| l.q[o][*c]).collect())
+            .collect();
+        let (qn, sn) = if ist {
+            ("B", "s")
+        } else {
+            ("qweight", "scales")
+        };
+        let mut ts = vec![
+            u8t(
+                &format!("{name}.{qn}"),
+                "I32",
+                vec![k / 16, n * 16 / pf],
+                i32b(&m_weights(&w, k, n, bits)),
+            ),
+            u8t(
+                &format!("{name}.{sn}"),
+                "F16",
+                vec![groups, n],
+                f16b(&m_scales(&l.s, groups == 1)),
+            ),
+        ];
+        if zeros {
+            ts.push(u8t(
+                &format!("{name}.qzeros"),
+                "I32",
+                vec![groups, n / pf],
+                i32b(&m_zeros(&l.z, bits)),
+            ));
+        }
+        if sorted {
+            let g: Vec<u32> = order.iter().map(|c| l.gidx[*c] as u32).collect();
+            let x: Vec<u32> = order.iter().map(|c| *c as u32).collect();
+            ts.push(u8t(&format!("{name}.g_idx"), "I32", vec![k], i32b(&g)));
+            ts.push(u8t(
+                &format!("{name}.g_idx_sort_indices"),
+                "I32",
+                vec![k],
+                i32b(&x),
+            ));
+        }
+        ts
+    }
+    fn marlin_cfg(bits: u32, group: i64, extra: &str) -> String {
+        quant_cfg(&format!(
+            r#""quant_method":"gptq","bits":{bits},"group_size":{group},"sym":true,"desc_act":false{extra}"#
+        ))
+    }
+
+    #[test]
+    fn marlin_weight_tables_have_the_published_shape() {
+        // 1024 positions, a permutation; the scale permutations of 64 and 32
+        for bits in [4, 8] {
+            let mut p = m_weight_perm(bits);
+            assert_eq!(p, marlin_weight_perm(bits));
+            p.sort_unstable();
+            assert_eq!(p, (0..1024).collect::<Vec<_>>());
+        }
+        let (a, b) = m_scale_perms();
+        assert_eq!(
+            (a.clone(), b.clone()),
+            (marlin_scale_perm(false), marlin_scale_perm(true))
+        );
+        assert_eq!((a.len(), b.len()), (64, 32));
+        // the first values of the published table (4-bit): thread 0 reads rows 0, 1, 8, 9 of its tile
+        assert_eq!(&m_weight_perm(4)[..8], &[0, 128, 8, 136, 16, 144, 24, 152]);
+    }
+
+    #[test]
+    fn gptq_marlin_4_and_8_bit_grouped_and_per_channel() {
+        let mut r = Rng(64_000);
+        for bits in [4u32, 8] {
+            let dt = if bits == 4 { DType::Q4_1 } else { DType::Q8_0 };
+            // grouped, `qweight` / `scales` names and `B` / `s` names
+            for (group, ist) in [(128, false), (64, true), (256, true)] {
+                let l = lin(&mut r, 128, 256, bits, group, (true, false, false));
+                check_served(
+                    marlin_tensors(&l, "m", ist, false, false),
+                    &marlin_cfg(bits, group as i64, r#","checkpoint_format":"marlin""#),
+                    &l,
+                    dt,
+                );
+            }
+            // one scale per output (scale_perm_single); no config at all
+            let l = lin(&mut r, 64, 128, bits, 128, (true, false, false));
+            check_served(
+                marlin_tensors(&l, "m", true, false, false),
+                r#"{"model_type":"llama"}"#,
+                &l,
+                dt,
+            );
+            // k that is not a multiple of 32 only costs the Q4_1 / Q8_0 repack
+            let l = lin(&mut r, 64, 48, bits, 48, (true, false, true));
+            check_served(
+                marlin_tensors(&l, "m", false, false, false),
+                &marlin_cfg(bits, -1, r#","is_marlin_format":true"#),
+                &l,
+                DType::BF16,
+            );
+        }
+        // the marlin file is not read as a plain GPTQ one: a shape that is both is impossible
+        let l = lin(&mut r, 64, 64, 4, 64, (true, false, false));
+        let ts = marlin_tensors(&l, "m", false, false, false);
+        assert_eq!(ts[0].2, vec![4, 128]);
+    }
+
+    #[test]
+    fn awq_marlin_zero_points() {
+        let mut r = Rng(64_001);
+        for (bits, dt) in [(4u32, DType::Q4_1), (8, DType::F16)] {
+            let l = lin(&mut r, 128, 256, bits, 64, (false, false, bits == 8));
+            check_served(
+                marlin_tensors(&l, "m", false, true, false),
+                &quant_cfg(&format!(
+                    r#""quant_method":"awq_marlin","bits":{bits},"group_size":64"#
+                )),
+                &l,
+                dt,
+            );
+        }
+        // zero points of 0 are real for AWQ
+        let mut l = lin(&mut r, 64, 128, 4, 32, (false, false, false));
+        for zr in l.z.iter_mut() {
+            zr[3] = 0;
+            zr[63] = 15;
+        }
+        refresh(&mut l);
+        check_served(
+            marlin_tensors(&l, "m", false, true, false),
+            r#"{"model_type":"llama"}"#,
+            &l,
+            DType::Q4_1,
+        );
+        // zero points that are all the middle of an 8-bit range: still plain Q8_0
+        let mut l = lin(&mut r, 64, 128, 8, 64, (true, false, false));
+        refresh(&mut l);
+        check_served(
+            marlin_tensors(&l, "m", false, true, false),
+            r#"{"model_type":"llama"}"#,
+            &l,
+            DType::Q8_0,
+        );
+    }
+
+    #[test]
+    fn marlin_act_order_rows_are_unsorted() {
+        let mut r = Rng(64_002);
+        for bits in [4u32, 8] {
+            let l = lin(&mut r, 64, 256, bits, 64, (true, true, true));
+            assert!(l.gidx.iter().enumerate().any(|(i, g)| *g != i / 64));
+            check_served(
+                marlin_tensors(&l, "m", false, false, true),
+                &marlin_cfg(bits, 64, ""),
+                &l,
+                DType::BF16,
+            );
+        }
+        // an identity sort (no act-order) is plain Q4_1; the g_idx tensors are just hidden
+        let l = lin(&mut r, 64, 128, 4, 64, (true, false, false));
+        check_served(
+            marlin_tensors(&l, "m", false, false, true),
+            r#"{"model_type":"llama"}"#,
+            &l,
+            DType::Q4_1,
+        );
+        // a sort that is not a permutation is an error when read
+        let l = lin(&mut r, 64, 128, 4, 64, (true, true, true));
+        let mut ts = marlin_tensors(&l, "m", false, false, true);
+        let x = ts.len() - 1;
+        let mut bad: Vec<u32> = (0..128).collect();
+        bad.swap(0, 5);
+        bad[7] = 3;
+        ts[x].3 = i32b(&bad);
+        let e = open_err(ts, None);
+        assert!(e.contains("permutation"), "{e}");
+    }
+
+    #[test]
+    fn marlin_errors() {
+        let mut r = Rng(64_003);
+        let l = lin(&mut r, 64, 128, 4, 128, (true, false, false));
+        let good = || marlin_tensors(&l, "m", false, false, false);
+        assert!(open_err(good(), None).is_empty());
+        // the config says 8 bits for a 4-bit file
+        let e = open_err(good(), Some(&marlin_cfg(8, 128, "")));
+        assert!(e.contains("Marlin"), "{e}");
+        // the group size of the config disagrees with the scales
+        let l2 = lin(&mut r, 64, 256, 4, 128, (true, false, false));
+        let e = open_err(
+            marlin_tensors(&l2, "m", false, false, false),
+            Some(&marlin_cfg(4, 64, "")),
+        );
+        assert!(e.contains("group size"), "{e}");
+        // 32 outputs: not a whole 16x64 tile row
+        let mut ts = good();
+        ts[0].2 = vec![8, 64];
+        ts[0].3 = vec![0; 8 * 64 * 4];
+        ts[1].2 = vec![1, 32];
+        ts[1].3 = vec![0; 64];
+        let e = open_err(ts, None);
+        assert!(e.contains("64"), "{e}");
+        // zero points of the wrong width
+        let mut ts = marlin_tensors(&l, "m", false, true, false);
+        ts[2].2 = vec![1, 3];
+        ts[2].3 = vec![0; 12];
+        assert!(open_err(ts, None).contains("qzeros"));
+        // shapes that are no GPTQ, AWQ or Marlin layout; the config's Marlin claim is mentioned
+        let mut ts = good();
+        ts[0].2 = vec![8, 37];
+        ts[0].3 = vec![0; 8 * 37 * 4];
+        let e = open_err(
+            ts,
+            Some(&marlin_cfg(4, 128, r#","checkpoint_format":"marlin""#)),
+        );
+        assert!(e.contains("Marlin"), "{e}");
+    }
+
+    // ------------------------------------------------------------------------------ bitsandbytes
+
+    const POW2_CODE: [f32; 16] = [
+        0.0, 1.0, 0.5, 0.25, -1.0, -0.5, -0.25, 2.0, -2.0, 0.125, -0.125, 4.0, -4.0, 0.0625,
+        -0.0625, 8.0,
+    ];
+    const NF4: [f32; 16] = [
+        -1.0,
+        -0.6961928,
+        -0.52507305,
+        -0.3949175,
+        -0.28444138,
+        -0.18477343,
+        -0.091050036,
+        0.0,
+        0.0795803,
+        0.1609302,
+        0.2461123,
+        0.33791524,
+        0.44070983,
+        0.562617,
+        0.72295684,
+        1.0,
+    ];
+    /// bitsandbytes 4-bit tensors as `save_pretrained` writes them, and the floats they stand for.
+    /// `nested`: (nested block size, offset) for double quantisation.
+    fn bnb4(
+        r: &mut Rng,
+        (out, inn, block): (usize, usize, usize),
+        code: [f32; 16],
+        nested: Option<(usize, f32)>,
+        tag: &str,
+        exact_scales: bool,
+    ) -> (Vec<T>, Lin) {
+        let n = out * inn;
+        let nib: Vec<u8> = (0..n).map(|_| r.below(16) as u8).collect();
+        let packed: Vec<u8> = nib.chunks(2).map(|c| (c[0] << 4) | c[1]).collect();
+        let nb = n.div_ceil(block);
+        let mut ts = vec![u8t("m.weight", "U8", vec![n / 2, 1], packed)];
+        let mut j = serde_json::json!({
+            "quant_type": tag, "blocksize": block, "dtype": "bfloat16", "shape": [out, inn]
+        });
+        let absmax: Vec<f32> = match nested {
+            None => {
+                let a: Vec<f32> = (0..nb)
+                    .map(|_| {
+                        if exact_scales {
+                            2f32.powi(r.below(5) as i32 - 3)
+                        } else {
+                            0.01 + r.below(1000) as f32 / 700.0
+                        }
+                    })
+                    .collect();
+                ts.push(u8t("m.weight.absmax", "F32", vec![nb], f32b(&a)));
+                a
+            }
+            Some((nblock, off)) => {
+                let codes: Vec<u8> = (0..nb).map(|_| r.below(100) as u8).collect();
+                let nmap: Vec<f32> = (0..256)
+                    .map(|i| {
+                        if exact_scales {
+                            i as f32
+                        } else {
+                            i as f32 / 255.0
+                        }
+                    })
+                    .collect();
+                let nabs: Vec<f32> = (0..nb.div_ceil(nblock))
+                    .map(|_| {
+                        if exact_scales {
+                            2f32.powi(r.below(3) as i32 - 10)
+                        } else {
+                            0.5 + r.below(100) as f32 / 150.0
+                        }
+                    })
+                    .collect();
+                ts.push(u8t("m.weight.absmax", "U8", vec![nb], codes.clone()));
+                ts.push(u8t(
+                    "m.weight.nested_absmax",
+                    "F32",
+                    vec![nabs.len()],
+                    f32b(&nabs),
+                ));
+                ts.push(u8t(
+                    "m.weight.nested_quant_map",
+                    "F32",
+                    vec![256],
+                    f32b(&nmap),
+                ));
+                j["nested_blocksize"] = nblock.into();
+                j["nested_dtype"] = "float32".into();
+                j["nested_offset"] = f64::from(off).into();
+                (0..nb)
+                    .map(|b| nmap[codes[b] as usize] * nabs[b / nblock] + off)
+                    .collect()
+            }
+        };
+        ts.push(u8t("m.weight.quant_map", "F32", vec![16], f32b(&code)));
+        ts.push(u8t(
+            &format!("m.weight.quant_state.bitsandbytes__{tag}"),
+            "U8",
+            vec![j.to_string().len()],
+            j.to_string().into_bytes(),
+        ));
+        let want: Vec<f32> = (0..n)
+            .map(|f| code[nib[f] as usize] * absmax[f / block])
+            .collect();
+        (ts, flat(out, inn, want))
+    }
+
+    #[test]
+    fn bitsandbytes_nf4_and_fp4_blocks() {
+        let mut r = Rng(4444);
+        // exact: power-of-two codes and absmax values survive BF16
+        for (tag, block) in [("nf4", 64usize), ("fp4", 32), ("nf4", 128), ("nf4", 256)] {
+            // block 256 spans two rows of 128 inputs; 8 rows so the row range cuts through blocks
+            let (ts, l) = bnb4(&mut r, (8, 128, block), POW2_CODE, None, tag, true);
+            check_served(ts, r#"{"model_type":"llama"}"#, &l, DType::BF16);
+        }
+        // a block size that does not divide the matrix: the last block is short
+        let (ts, l) = bnb4(&mut r, (6, 50, 64), POW2_CODE, None, "nf4", true);
+        check_served(ts, r#"{"model_type":"llama"}"#, &l, DType::BF16);
+        // the real NF4 table with arbitrary absmax: BF16 rounds (at most 2^-8 relative)
+        let (ts, l) = bnb4(&mut r, (16, 128, 64), NF4, None, "nf4", false);
+        check_served_tol(
+            ts,
+            &quant_cfg(r#""quant_method":"bitsandbytes","load_in_4bit":true"#),
+            &l,
+            DType::BF16,
+            1.0 / 256.0,
+        );
+    }
+
+    #[test]
+    fn bitsandbytes_double_quantisation() {
+        let mut r = Rng(4445);
+        // exact: integer codes times power-of-two second-level absmax plus a power-of-two offset
+        let (ts, l) = bnb4(
+            &mut r,
+            (16, 128, 64),
+            POW2_CODE,
+            Some((8, 0.001953125)),
+            "nf4",
+            true,
+        );
+        check_served(ts, r#"{"model_type":"llama"}"#, &l, DType::BF16);
+        // a nested block that does not divide the absmax count, negative offset, real NF4
+        let (ts, l) = bnb4(&mut r, (10, 192, 64), NF4, Some((7, -0.0123)), "nf4", false);
+        check_served_tol(
+            ts,
+            r#"{"model_type":"llama"}"#,
+            &l,
+            DType::BF16,
+            1.0 / 256.0,
+        );
+    }
+
+    #[test]
+    fn bitsandbytes_4bit_errors() {
+        let mut r = Rng(4446);
+        let (good, _) = bnb4(&mut r, (8, 64, 64), POW2_CODE, None, "nf4", true);
+        let fresh = |r: &mut Rng, nested: bool| {
+            bnb4(
+                r,
+                (8, 64, 64),
+                POW2_CODE,
+                nested.then_some((4, 0.5)),
+                "nf4",
+                true,
+            )
+            .0
+        };
+        let pos = |ts: &[T], s: &str| ts.iter().position(|t| t.0.ends_with(s)).unwrap();
+        let json = |ts: &mut Vec<T>, f: &dyn Fn(&mut serde_json::Value)| {
+            let i = pos(ts, "bitsandbytes__nf4");
+            let mut j: serde_json::Value = serde_json::from_slice(&ts[i].3).unwrap();
+            f(&mut j);
+            let b = j.to_string().into_bytes();
+            ts[i].2 = vec![b.len()];
+            ts[i].3 = b;
+        };
+        assert!(open_err(good, None).is_empty());
+        // the JSON says another shape
+        let mut ts = fresh(&mut r, false);
+        json(&mut ts, &|j| j["shape"] = serde_json::json!([8, 32]));
+        assert!(open_err(ts, None).contains("4-bit values"));
+        let mut ts = fresh(&mut r, false);
+        json(&mut ts, &|j| j["shape"] = serde_json::json!([512]));
+        assert!(open_err(ts, None).contains("shape"));
+        // no block size / a zero block size
+        let mut ts = fresh(&mut r, false);
+        json(&mut ts, &|j| {
+            j.as_object_mut().unwrap().remove("blocksize");
+        });
+        assert!(open_err(ts, None).contains("blocksize"));
+        // bad JSON
+        let mut ts = fresh(&mut r, false);
+        let i = pos(&ts, "bitsandbytes__nf4");
+        ts[i].3 = b"{not json".to_vec();
+        ts[i].2 = vec![9];
+        assert!(open_err(ts, None).contains("JSON"));
+        // absmax with the wrong count; absmax of the wrong type; quant_map missing
+        let mut ts = fresh(&mut r, false);
+        let i = pos(&ts, ".absmax");
+        ts[i].2 = vec![3];
+        ts[i].3 = vec![0; 12];
+        assert!(open_err(ts, None).contains("absmax"));
+        let mut ts = fresh(&mut r, false);
+        let i = pos(&ts, ".absmax");
+        ts[i].1 = "U8";
+        let keep = ts[i].3.len() / 4;
+        ts[i].3.truncate(keep);
+        ts[i].2 = vec![ts[i].3.len()];
+        assert!(open_err(ts, None).contains("absmax"));
+        let mut ts = fresh(&mut r, false);
+        ts.remove(pos(&ts, ".quant_map"));
+        assert!(open_err(ts, None).contains("quant_map"));
+        // nested: nested_absmax / nested_quant_map missing or short
+        let mut ts = fresh(&mut r, true);
+        ts.remove(pos(&ts, ".nested_absmax"));
+        assert!(open_err(ts, None).contains("nested_absmax"));
+        let mut ts = fresh(&mut r, true);
+        let i = pos(&ts, ".nested_quant_map");
+        ts[i].2 = vec![16];
+        ts[i].3.truncate(64);
+        assert!(open_err(ts, None).contains("nested_quant_map"));
+        let mut ts = fresh(&mut r, true);
+        json(&mut ts, &|j| {
+            j.as_object_mut().unwrap().remove("nested_offset");
+        });
+        assert!(open_err(ts, None).contains("nested_offset"));
+        // a weight of another size than the shape
+        let mut ts = fresh(&mut r, false);
+        ts[0].2 = vec![100, 1];
+        ts[0].3 = vec![0; 100];
+        assert!(open_err(ts, None).contains("4-bit values"));
+    }
+
+    #[test]
+    fn bitsandbytes_int8() {
+        let mut r = Rng(8888);
+        for (out, inn, dt) in [(16usize, 128usize, DType::Q8_0), (8, 48, DType::BF16)] {
+            let q: Vec<i8> = (0..out * inn).map(|_| r.below(256) as u8 as i8).collect();
+            // SCB = 127 * 2^k keeps SCB / 127 exact
+            let scb: Vec<f32> = (0..out)
+                .map(|_| 127.0 * 2f32.powi(r.below(5) as i32 - 6))
+                .collect();
+            let want: Vec<f32> = q
+                .iter()
+                .enumerate()
+                .map(|(f, v)| f32::from(*v) * (scb[f / inn] / 127.0))
+                .collect();
+            let ts = vec![
+                u8t(
+                    "m.weight",
+                    "I8",
+                    vec![out, inn],
+                    q.iter().map(|v| *v as u8).collect(),
+                ),
+                u8t("m.SCB", "F32", vec![out], f32b(&scb)),
+            ];
+            check_served(
+                ts,
+                &quant_cfg(r#""quant_method":"bitsandbytes","load_in_8bit":true"#),
+                &flat(out, inn, want),
+                dt,
+            );
+        }
+        // the row scales must be one per output row
+        let ts = vec![
+            u8t("m.weight", "I8", vec![4, 32], vec![0; 128]),
+            u8t("m.SCB", "F32", vec![3], f32b(&[1.0; 3])),
+        ];
+        assert!(open_err(ts, None).contains("SCB"));
+        // an F32 `SCB` next to a real float weight is not int8
+        let ts = vec![
+            u8t("m.weight", "F32", vec![1, 2], f32b(&[1.0, 2.0])),
+            u8t("m.SCB", "F32", vec![1], f32b(&[1.0])),
+        ];
+        assert!(open_err(ts, None).is_empty());
+    }
+
+    // ------------------------------------------------------------------------- FP8 static scales
+
+    #[test]
+    fn fp8_per_tensor_and_per_channel_static_scales() {
+        use crate::lowprec::Fp8;
+        let mut r = Rng(88);
+        let (out, inn) = (8usize, 64usize);
+        // codes without NaN (0x7f / 0xff)
+        let codes: Vec<u8> = (0..out * inn)
+            .map(|_| {
+                let c = r.below(256) as u8;
+                if c & 0x7f == 0x7f { 0x38 } else { c }
+            })
+            .collect();
+        for (shape, scales) in [
+            // compressed-tensors fp8 per tensor
+            (vec![1usize], vec![0.0625f32]),
+            // fbgemm_fp8 / compressed-tensors per channel
+            (
+                vec![out, 1],
+                (0..out).map(|o| 2f32.powi(o as i32 - 4)).collect(),
+            ),
+        ] {
+            let ts = vec![
+                u8t("m.weight", "F8_E4M3", vec![out, inn], codes.clone()),
+                u8t("m.weight_scale", "F32", shape.clone(), f32b(&scales)),
+                u8t("m.input_scale", "F32", vec![1], f32b(&[1.0])),
+            ];
+            let d = tmpdir();
+            write(&d.join("model.safetensors"), &ts);
+            let st = SafeTensors::open(&d).unwrap();
+            let got = st.read("m.weight").unwrap();
+            for (f, c) in codes.iter().enumerate() {
+                let s = if scales.len() == 1 {
+                    scales[0]
+                } else {
+                    scales[f / inn]
+                };
+                assert_eq!(got[f], Fp8::E4M3.value(*c) * s, "{shape:?} element {f}");
+            }
+            assert!(st.infos().iter().all(|i| i.name != "m.weight_scale"));
+        }
     }
 }

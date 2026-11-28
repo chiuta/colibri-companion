@@ -74,6 +74,7 @@ pub mod quantize;
 pub mod quotelock;
 pub mod rag;
 pub mod receipt;
+pub mod ropescale;
 pub mod rwkv45;
 pub mod sampling;
 pub mod sched;

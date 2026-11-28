@@ -345,12 +345,10 @@ pub fn classify(name: &str) -> Support {
         "jamba" | "bamba" => Support::Hybrid,
         "zamba2" => Support::Hybrid,
         "zamba" => Support::Hybrid,
-        "granitemoehybrid" | "granite_moe_hybrid" | "falcon_h1" | "nemotron_h" | "lfm2" => {
-            Support::Partial(
-                "Falcon-H1, GraniteMoeHybrid, Nemotron-H and LFM2 run from their Hugging Face safetensors folder (own model); no GGUF",
-            )
-        }
-        "t5" | "t5encoder" => Support::Native("T5 encoder-decoder (own model, GGUF)"),
+        "granitemoehybrid" | "granitehybrid" | "granite_moe_hybrid" | "falcon_h1" | "falcon-h1"
+        | "nemotron_h" | "nemotron_h_moe" | "lfm2" | "lfm2_moe" | "lfm2moe" => Support::Native(
+            "Falcon-H1, GraniteMoeHybrid, Nemotron-H and LFM2 (also the MoE forms), own model, safetensors and GGUF",
+        ),
         "bart" | "mbart" | "marian" | "pegasus" => Support::Partial(
             "BART / mBART / Marian / Pegasus run from their Hugging Face safetensors folder (own model, encoder-decoder)",
         ),

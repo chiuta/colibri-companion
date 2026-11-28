@@ -1211,6 +1211,10 @@ pub const CORBUL_FIRST: &[&str] = &[
     "granitemoehybrid",
     "nemotron_h",
     "lfm2",
+    "lfm2moe",
+    "granitehybrid",
+    "nemotron_h_moe",
+    "falcon-h1",
 ];
 
 /// Does `arch` (a `general.architecture`, any case) belong to the families that skip colibri?

@@ -7,6 +7,7 @@ mod app;
 mod bib_ui;
 mod chat_ui;
 mod cite_ui;
+mod corbul_ui;
 mod demo;
 mod docs_ui;
 mod duel_ui;

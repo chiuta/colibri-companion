@@ -1200,10 +1200,11 @@ fn load_safetensors(st: SafeTensors, config: Option<String>) -> Result<AnyModel,
     }
     if crate::hybrid2::Hybrid2Config::handles(&mt) {
         let cfg = crate::hybrid2::Hybrid2Config::from_hf_config(&json)?;
+        let src: Arc<dyn crate::loader::WeightFile> = Arc::new(st);
         return Ok(AnyModel::Hybrid2(Box::new(
-            crate::hybrid2::Hybrid2Model::load(
+            crate::hybrid2::Hybrid2Model::load_shared(
                 cfg,
-                &st,
+                src,
                 LoadOptions {
                     prefer_quantized: true,
                     mmap: true,
@@ -1438,6 +1439,18 @@ pub fn load_any(path: &Path) -> Result<AnyModel, FamilyError> {
             let m = crate::minimax::MiniMaxModel::load(cfg, &src, opts)
                 .map_err(|e| FamilyError::Load(e.to_string()))?;
             return Ok(AnyModel::MiniMax(Box::new(m)));
+        }
+        if crate::hybrid2::Hybrid2Config::handles_gguf(&arch_name) {
+            let cfg = crate::hybrid2::Hybrid2Config::from_gguf(&f.gguf)?;
+            let src: Arc<dyn crate::loader::WeightFile> = Arc::new(f);
+            let opts = LoadOptions {
+                prefer_quantized: true,
+                mmap: true,
+                ..LoadOptions::default()
+            };
+            return Ok(AnyModel::Hybrid2(Box::new(
+                crate::hybrid2::Hybrid2Model::load_shared(cfg, src, opts)?,
+            )));
         }
         if crate::moemisc::handles(&arch_name) {
             let cfg = crate::moemisc::MiscConfig::from_gguf(&f.gguf)

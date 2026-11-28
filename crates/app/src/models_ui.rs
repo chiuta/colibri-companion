@@ -40,6 +40,8 @@ impl CompanionApp {
             "You can keep several models on this computer and switch between them any time. Only one runs at a time, so memory isn't overloaded.",
         ));
         ui.add_space(6.0);
+        self.corbul_models_section(ui);
+        ui.add_space(6.0);
         self.light_models_section(ui);
         ui.add_space(6.0);
         egui::CollapsingHeader::new(
