@@ -291,6 +291,7 @@ fn link_gptq(
             let elem = match e.kind {
                 Kind::Plain => gptq::Elem::Float,
                 Kind::Int(1) => gptq::Elem::Byte,
+                Kind::Int(2) => gptq::Elem::I16,
                 Kind::Int(4) => gptq::Elem::I32,
                 Kind::Int(8) => gptq::Elem::I64,
                 _ => gptq::Elem::Other,

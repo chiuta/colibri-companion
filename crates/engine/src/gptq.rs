@@ -54,6 +54,10 @@ pub enum Layout {
     Bnb8,
     /// compressed-tensors `int-quantized`: `weight` I8 `[out, in]`, `weight_scale`, optional I8 `weight_zero_point`.
     Int8,
+    /// AutoAWQ `gemv_fast`: `qweight` I16 `[out/4, in]` (four rows interleaved in every 16-bit word,
+    /// values reordered inside blocks of 32 columns), `scales` and `zeros` F16 `[groups, out]`
+    /// (or `[out, groups]`), the zeros stored as `-zero * scale`.
+    AwqFast,
 }
 
 /// `AWQ_POS[c]`: the nibble of a 32-bit word that holds output column `c % 8` (AutoAWQ packs the
@@ -91,6 +95,8 @@ pub struct Plan {
     pub zstride: usize,
     /// one scale for the whole matrix
     pub scalar: bool,
+    /// one zero point for the whole matrix (compressed-tensors `strategy: tensor`)
+    pub zscalar: bool,
     /// bitsandbytes 4-bit: values per absmax
     pub block: usize,
     /// bitsandbytes double quantisation: absmax values per second-level absmax (0: not nested), and its offset
@@ -133,6 +139,8 @@ fn get3(w: [u32; 3], j: usize) -> u32 {
 
 /// The inverse permutations of the Marlin repack (all of them are fixed tables).
 struct Tables {
+    /// AWQ `gemv_fast`: where column `k` of a block of 32 sits after the two in-block reorders
+    fast: [usize; 32],
     /// `[4-bit, 8-bit]`: where the value at tile position `p` of a 1024-long chunk ended up
     weights: [Vec<usize>; 2],
     /// where the scale at position `p` of a 64-long (grouped) / 32-long (per-channel) chunk ended up
@@ -193,9 +201,40 @@ fn invert(p: &[usize]) -> Vec<usize> {
     }
     inv
 }
+/// AutoAWQ `pack_intweight`, in-block part: columns `k` of a block of 32 are first regrouped as
+/// `(a, b, c) -> (b, a, c)` over 4x4x2, then each 8 as `(x, y) -> (y, x)` over 4x2.
+fn fast_positions() -> [usize; 32] {
+    let mut a = [0usize; 32];
+    for (k, v) in a.iter_mut().enumerate() {
+        *v = k;
+    }
+    let mut b = [0usize; 32];
+    for i in 0..4 {
+        for j in 0..4 {
+            for c in 0..2 {
+                b[j * 8 + i * 2 + c] = a[i * 8 + j * 2 + c];
+            }
+        }
+    }
+    let mut y = [0usize; 32];
+    for g in 0..4 {
+        for yy in 0..2 {
+            for x in 0..4 {
+                y[g * 8 + yy * 4 + x] = b[g * 8 + x * 2 + yy];
+            }
+        }
+    }
+    // `y[position] = k`; the table wanted is `position[k]`
+    let mut pos = [0usize; 32];
+    for (p, k) in y.iter().enumerate() {
+        pos[*k] = p;
+    }
+    pos
+}
 fn tables() -> &'static Tables {
     static T: OnceLock<Tables> = OnceLock::new();
     T.get_or_init(|| Tables {
+        fast: fast_positions(),
         weights: [4, 8].map(|b| invert(&marlin_weight_perm(b))),
         scales: [false, true].map(|s| invert(&marlin_scale_perm(s))),
         interleave: [4, 8].map(|b| invert(marlin_interleave(b))),
@@ -229,10 +268,17 @@ impl Plan {
             Layout::Marlin => 4 * (self.cols / 16) * (self.rows * 16 / self.pack()),
             Layout::Bnb4 => self.rows * self.cols / 2,
             Layout::Bnb8 | Layout::Int8 => self.rows * self.cols,
+            Layout::AwqFast => 2 * (self.rows / 4) * self.cols,
         }
     }
     /// Bytes the zero-point tensor has to have.
     fn zero_bytes(&self) -> usize {
+        if self.zscalar {
+            return if self.layout == Layout::Int8 { 1 } else { 4 };
+        }
+        if self.layout == Layout::AwqFast {
+            return 2 * self.groups * self.rows;
+        }
         4 * match self.layout {
             Layout::Gptq => self.groups * self.words_along(self.rows),
             Layout::Awq => self.groups * (self.rows / 8),
@@ -241,7 +287,7 @@ impl Plan {
             Layout::Packed => (self.rows / self.pack()) * self.groups,
             // one byte per zero point
             Layout::Int8 => return self.rows * self.groups,
-            Layout::Bnb4 | Layout::Bnb8 => 0,
+            Layout::Bnb4 | Layout::Bnb8 | Layout::AwqFast => 0,
         }
     }
     /// Floats the scale tensor has to have.
@@ -350,12 +396,26 @@ impl Plan {
             Layout::Int8 | Layout::Bnb8 => u32::from(qw[o * self.cols + i] ^ 0x80),
             // served by `bnb4_rows`, never value by value
             Layout::Bnb4 => 0,
+            Layout::AwqFast => {
+                // where the column `i` of its 32-wide block went, then the row interleave
+                let y = (i / 32) * 32 + tables().fast[i % 32];
+                let f = (o % 4) * 64 + y % 64;
+                let at = (o / 4) * self.cols + (y / 64) * 64 + f / 4;
+                let h = u32::from(u16::from_le_bytes([qw[2 * at], qw[2 * at + 1]]));
+                (h >> (4 * (f % 4))) & 15
+            }
         }
     }
     fn zval(&self, z: Option<&[u8]>, o: usize, g: usize) -> i32 {
         let (b, pack) = (self.bits as usize, self.pack());
         let Some(z) = z else { return self.mid() };
         let m = self.mask();
+        if self.zscalar {
+            return match self.layout {
+                Layout::Int8 => 128 + i32::from(z[0] as i8),
+                _ => (word(z, 0) & m) as i32,
+            };
+        }
         match self.layout {
             Layout::Gptq if self.bits == 3 => {
                 let at = g * (self.rows / 32 * 3) + (o / 32) * 3;
@@ -385,7 +445,7 @@ impl Plan {
                 ((word(z, (o / pack) * self.groups + g) >> ((o % pack) * b)) & m) as i32
             }
             Layout::Int8 => 128 + i32::from(z[o * self.groups + g] as i8),
-            Layout::Bnb4 | Layout::Bnb8 => self.mid(),
+            Layout::Bnb4 | Layout::Bnb8 | Layout::AwqFast => self.mid(),
         }
     }
     fn sval(&self, p: &Parts, o: usize, g: usize) -> f32 {
@@ -395,6 +455,7 @@ impl Plan {
         match self.layout {
             Layout::Packed | Layout::Int8 => p.scales[o * self.sstride + g],
             Layout::Bnb8 => p.scales[o] / 127.0,
+            Layout::AwqFast if self.zp_cols => p.scales[o * self.groups + g],
             Layout::Marlin => {
                 let single = self.groups == 1;
                 let (m, inv) = (
@@ -447,8 +508,24 @@ impl Plan {
             };
             if g != last {
                 last = g;
-                zg = self.zval(p.qzeros.as_deref(), o, g);
                 sg = self.sval(p, o, g);
+                zg = if self.layout == Layout::AwqFast {
+                    // stored as the float `-zero * scale`: the integer zero point is recovered by rounding
+                    match &p.qzeros {
+                        Some(z) if sg != 0.0 => {
+                            let at = if self.zp_cols {
+                                o * self.groups + g
+                            } else {
+                                g * self.rows + o
+                            };
+                            let zf = f16_to_f32(u16::from_le_bytes([z[2 * at], z[2 * at + 1]]));
+                            (-zf / sg).round() as i32
+                        }
+                        _ => self.mid(),
+                    }
+                } else {
+                    self.zval(p.qzeros.as_deref(), o, g)
+                };
             }
             q[i] = self.qval(&p.qweight, o, r);
             z[i] = zg;
@@ -664,6 +741,7 @@ impl QCfg {
 /// What a safetensors element type is, as far as finding groups is concerned.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Elem {
+    I16,
     I32,
     I64,
     Float,
@@ -767,6 +845,37 @@ pub fn find(
     let mut out = vec![];
     for n in names {
         let int = meta[n].elem == Elem::I32;
+        // layouts that are recognised but not implemented: say so instead of failing on a missing weight
+        if let Some(b) = n.strip_suffix(".B_24") {
+            return Err(format!(
+                "{b}: Marlin 2:4 sparse (`marlin_24`) weights are not supported; use a dense GPTQ / Marlin / AWQ file"
+            ));
+        }
+        if cfg.method.as_deref() == Some("hqq")
+            && let Some(b) = n.strip_suffix(".W_q")
+        {
+            return Err(format!(
+                "{b}: HQQ checkpoints are not supported; use a GPTQ, AWQ, bitsandbytes or GGUF version of the model"
+            ));
+        }
+        if meta[n].elem == Elem::I16
+            && let Some(b) = n.strip_suffix(".qweight")
+        {
+            let wn = format!("{b}.weight");
+            if meta.contains_key(&wn) {
+                continue;
+            }
+            let (plan, mut hidden) =
+                plan_awq_fast(b, meta, cfg).map_err(|e| format!("{n}: {e}"))?;
+            hidden.push(n.clone());
+            out.push(Found {
+                qweight: n.clone(),
+                name: wn,
+                plan,
+                hidden,
+            });
+            continue;
+        }
         let bnb4 = [
             ".quant_state.bitsandbytes__nf4",
             ".quant_state.bitsandbytes__fp4",
@@ -1049,9 +1158,7 @@ fn plan_int(
                 .into(),
         );
     } else {
-        let hint = if cfg.awq_fast {
-            " (AWQ `gemv_fast` packing is not supported)"
-        } else if cfg.marlin {
+        let hint = if cfg.marlin {
             " (the config says Marlin, which needs qweight [in/16, out*16/pack])"
         } else {
             ""
@@ -1062,6 +1169,70 @@ fn plan_int(
         ));
     }
     plan.sym = plan.zeros.is_none();
+    Ok((plan, hidden))
+}
+
+/// AutoAWQ `gemv_fast`: `qweight` I16 `[out/4, in]`, `scales` and `qzeros` (F16, the latter holding
+/// `-zero * scale`) either `[groups, out]` or `[out, groups]`.
+fn plan_awq_fast(base: &str, meta: &HashMap<String, Meta>, cfg: &QCfg) -> Res<Planned> {
+    let q = &meta[&format!("{base}.qweight")];
+    let (n4, cols) = dims2("qweight", q)?;
+    let rows = n4 * 4;
+    if cfg.bits.is_some_and(|b| b != 4) {
+        return Err("AWQ is 4-bit only".into());
+    }
+    if !cols.is_multiple_of(64) {
+        return Err(format!(
+            "AWQ gemv_fast needs a multiple of 64 inputs, found {cols}"
+        ));
+    }
+    let sn = format!("{base}.scales");
+    let sm = want(meta, &sn, Elem::Float, "scales")?;
+    let (sr, sc) = dims2("scales", sm)?;
+    let (groups, zp_cols) = if sc == rows && cols.is_multiple_of(sr) {
+        (sr, false)
+    } else if sr == rows && cols.is_multiple_of(sc) {
+        (sc, true)
+    } else {
+        return Err(format!(
+            "scales {:?} must be [groups, {rows}] or [{rows}, groups]",
+            sm.shape
+        ));
+    };
+    let group = cols / groups;
+    if cfg.group_size.is_some_and(|g| g > 0 && g as usize != group) {
+        return Err(format!(
+            "{groups} groups of {group} inputs, but the config says group_size {:?}",
+            cfg.group_size
+        ));
+    }
+    let zn = format!("{base}.qzeros");
+    let mut hidden = vec![sn.clone()];
+    let mut zeros = None;
+    if let Some(z) = meta.get(&zn) {
+        if z.elem != Elem::Float || z.shape != sm.shape {
+            return Err(format!(
+                "qzeros must be F16 {:?} like the scales, found {:?}",
+                sm.shape, z.shape
+            ));
+        }
+        hidden.push(zn.clone());
+        zeros = Some(zn);
+    }
+    let plan = Plan {
+        layout: Layout::AwqFast,
+        bits: 4,
+        rows,
+        cols,
+        groups,
+        group,
+        zp_cols,
+        sym: zeros.is_none(),
+        zeros,
+        scales: sn,
+        sstride: groups,
+        ..Plan::default()
+    };
     Ok((plan, hidden))
 }
 
@@ -1138,26 +1309,25 @@ fn plan_packed(
     let mut hidden = vec![sn.clone(), shn];
     let mut zeros = None;
     let mut zp_cols = false;
+    let mut zscalar = false;
     if let Some(z) = meta.get(&zn) {
         if z.elem != Elem::I32 {
             return Err("weight_zero_point must be I32 (packed)".into());
         }
         let pack = (32 / bits) as u64;
+        // `strategy: tensor`: one zero point for the whole matrix
+        zscalar = count(z) == 1 && z.shape.len() <= 1;
         let by_rows = [(rows as u64).div_ceil(pack), groups as u64];
         let by_cols = [rows as u64, (groups as u64).div_ceil(pack)];
-        if z.shape == by_rows && rows.is_multiple_of(pack as usize) {
+        if zscalar {
+        } else if z.shape == by_rows && rows.is_multiple_of(pack as usize) {
             zp_cols = false;
         } else if z.shape == by_cols {
             zp_cols = true;
         } else {
             return Err(format!(
                 "weight_zero_point {:?} fits neither {by_rows:?} nor {by_cols:?}{}",
-                z.shape,
-                if scalar {
-                    " (a per-tensor zero point is not supported)"
-                } else {
-                    ""
-                }
+                z.shape, ""
             ));
         }
         hidden.push(zn.clone());
@@ -1182,6 +1352,7 @@ fn plan_packed(
         group,
         perm,
         zp_cols,
+        zscalar,
         sym: zeros.is_none(),
         zeros,
         scales: sn,
@@ -1334,13 +1505,15 @@ fn plan_int8(wn: &str, base: &str, meta: &HashMap<String, Meta>, cfg: &QCfg) -> 
     let zn = format!("{base}.weight_zero_point");
     let mut hidden = vec![sn.clone()];
     let mut zeros = None;
+    let mut zscalar = false;
     if let Some(z) = meta.get(&zn) {
-        if z.elem != Elem::Byte || count(z) != (rows * groups) as u64 {
+        if z.elem != Elem::Byte || (count(z) != (rows * groups) as u64 && count(z) != 1) {
             return Err(format!(
-                "weight_zero_point must be I8 with {rows}x{groups} values, found {:?}",
+                "weight_zero_point must be I8 with {rows}x{groups} values (or one), found {:?}",
                 z.shape
             ));
         }
+        zscalar = count(z) == 1;
         hidden.push(zn.clone());
         zeros = Some(zn);
     }
@@ -1353,6 +1526,7 @@ fn plan_int8(wn: &str, base: &str, meta: &HashMap<String, Meta>, cfg: &QCfg) -> 
         cols,
         groups,
         group,
+        zscalar,
         sym: zeros.is_none(),
         zeros,
         scales: sn,
@@ -2409,16 +2583,28 @@ mod tests {
             &l,
             DType::Q4_1,
         );
-        // a per-tensor zero point is refused, not guessed
-        let mut l = lin(&mut r, 16, 64, 4, 64, (false, false, false));
-        let v = l.s[0][0];
-        l.s[0].fill(v);
-        let mut ts = ct_tensors(&l, false, Sc::Scalar, false);
-        let z = ts.iter().position(|t| t.0.ends_with("zero_point")).unwrap();
-        ts[z].2 = vec![1];
-        ts[z].3 = vec![0; 4];
-        let e = open_err(ts, Some(&ct_cfg(4, "null", false, "pack-quantized")));
-        assert!(e.contains("per-tensor zero point"), "{e}");
+        // a single zero point for the whole matrix (`strategy: tensor`), 4-bit and 8-bit
+        for (bits, dt) in [(4u32, DType::Q4_1), (8, DType::F16)] {
+            let mut l = lin(&mut r, 16, 64, bits, 64, (false, false, false));
+            let v = l.s[0][0];
+            l.s[0].fill(v);
+            let zp = if bits == 4 { 5 } else { 100 };
+            for zr in l.z.iter_mut() {
+                zr.fill(zp);
+            }
+            refresh(&mut l);
+            let mut ts = ct_tensors(&l, false, Sc::Scalar, false);
+            let z = ts.iter().position(|t| t.0.ends_with("zero_point")).unwrap();
+            ts[z].2 = vec![1];
+            ts[z].3 = zp.to_le_bytes().to_vec();
+            check_served_tol(
+                ts,
+                &ct_cfg(bits, "null", false, "pack-quantized"),
+                &l,
+                dt,
+                2e-3,
+            );
+        }
     }
 
     #[test]
@@ -2633,13 +2819,6 @@ mod tests {
             Some(r#"{"quantization_config":{"quant_method":"awq","version":"gemv"}}"#),
         );
         assert!(e.contains("group_size"), "{e}");
-        let e = open_err(
-            awq_gemv_tensors(&l, "m"),
-            Some(
-                r#"{"quantization_config":{"quant_method":"awq","version":"gemv_fast","group_size":32}}"#,
-            ),
-        );
-        assert!(e.contains("gemv_fast"), "{e}");
         let mut ts = awq_gemv_tensors(&l, "m");
         ts[1].2 = vec![8, 3];
         ts[1].3 = vec![0; 96];
@@ -2657,6 +2836,140 @@ mod tests {
             ),
         );
         assert!(e.contains("4-bit"), "{e}");
+    }
+
+    // ------------------------------------------------------------------------- AWQ gemv_fast
+
+    /// AutoAWQ `pack_intweight(w, interleave = 4, kstride = 64)`, step by step on flat arrays.
+    fn fast_pack(w: &[Vec<u32>], out: usize, inn: usize) -> Vec<u8> {
+        // [N, K/32, 4, 4, 2] -> transpose(0, 1, 3, 2, 4)
+        let mut a = vec![0u32; out * inn];
+        for n in 0..out {
+            for blk in 0..inn / 32 {
+                for (d0, d1, d2) in
+                    (0..4).flat_map(|x| (0..4).flat_map(move |y| (0..2).map(move |z| (x, y, z))))
+                {
+                    a[n * inn + blk * 32 + d1 * 8 + d0 * 2 + d2] =
+                        w[n][blk * 32 + d0 * 8 + d1 * 2 + d2];
+                }
+            }
+        }
+        // [N, K/32, 4, 4, 2] -> transpose(0, 1, 2, 4, 3) on every 8
+        let mut b = vec![0u32; out * inn];
+        for n in 0..out {
+            for blk in 0..inn / 32 {
+                for g in 0..4 {
+                    for (d0, d1) in (0..4).flat_map(|x| (0..2).map(move |y| (x, y))) {
+                        b[n * inn + blk * 32 + g * 8 + d1 * 4 + d0] =
+                            a[n * inn + blk * 32 + g * 8 + d0 * 2 + d1];
+                    }
+                }
+            }
+        }
+        // [N/4, 4, K/64, 64] -> transpose(0, 2, 1, 3) -> [N/4, K/64, 64, 4] -> or the four values
+        let mut p = vec![0u16; out / 4 * inn];
+        for n4 in 0..out / 4 {
+            for kb in 0..inn / 64 {
+                // the transposed array flattened: index il * 64 + kk
+                for s in 0..64 {
+                    let mut h = 0u16;
+                    for t in 0..4 {
+                        let f = s * 4 + t;
+                        let (il, kk) = (f / 64, f % 64);
+                        h |= (b[(n4 * 4 + il) * inn + kb * 64 + kk] as u16) << (4 * t);
+                    }
+                    p[n4 * inn + kb * 64 + s] = h;
+                }
+            }
+        }
+        p.iter().flat_map(|x| x.to_le_bytes()).collect()
+    }
+
+    fn awq_fast_tensors(l: &Lin, name: &str, transposed: bool) -> Vec<T> {
+        let groups = l.inn / l.group;
+        let mut sc = vec![0f32; groups * l.out];
+        let mut zs = vec![0f32; groups * l.out];
+        for g in 0..groups {
+            for o in 0..l.out {
+                let at = if transposed {
+                    o * groups + g
+                } else {
+                    g * l.out + o
+                };
+                sc[at] = l.s[g][o];
+                zs[at] = -(l.z[g][o] as f32) * l.s[g][o];
+            }
+        }
+        let shape = if transposed {
+            vec![l.out, groups]
+        } else {
+            vec![groups, l.out]
+        };
+        vec![
+            u8t(
+                &format!("{name}.qweight"),
+                "I16",
+                vec![l.out / 4, l.inn],
+                fast_pack(&l.q, l.out, l.inn),
+            ),
+            u8t(&format!("{name}.scales"), "F16", shape.clone(), f16b(&sc)),
+            u8t(&format!("{name}.qzeros"), "F16", shape, f16b(&zs)),
+        ]
+    }
+
+    #[test]
+    fn marlin_24_and_hqq_are_named_not_guessed() {
+        let t = |n: &str| u8t(n, "I32", vec![4, 4], vec![0; 64]);
+        let e = open_err(
+            vec![t("m.B_24")],
+            Some(r#"{"quantization_config":{"quant_method":"gptq"}}"#),
+        );
+        assert!(e.contains("marlin_24"), "{e}");
+        let e = open_err(
+            vec![t("m.W_q")],
+            Some(r#"{"quantization_config":{"quant_method":"hqq"}}"#),
+        );
+        assert!(e.contains("HQQ"), "{e}");
+    }
+
+    #[test]
+    fn awq_gemv_fast_layout() {
+        let mut r = Rng(9191);
+        for (group, transposed) in [(64, false), (128, true), (64, true)] {
+            let mut l = lin(&mut r, 24, 256, 4, group, (false, false, true));
+            for zr in l.z.iter_mut() {
+                zr[0] = 0;
+            }
+            refresh(&mut l);
+            let c = format!(
+                r#"{{"model_type":"llama","quantization_config":{{"quant_method":"awq","bits":4,"group_size":{group},"version":"gemv_fast","zero_point":true}}}}"#
+            );
+            check_served(
+                awq_gemv_fast_tensors_for(&l, transposed),
+                &c,
+                &l,
+                DType::Q4_1,
+            );
+        }
+        // errors: a wrong group size, a width that is not a multiple of 64, 8 bits
+        let l = lin(&mut r, 8, 128, 4, 64, (false, false, true));
+        let e = open_err(
+            awq_fast_tensors(&l, "m", false),
+            Some(
+                r#"{"quantization_config":{"quant_method":"awq","version":"gemv_fast","group_size":32}}"#,
+            ),
+        );
+        assert!(e.contains("group_size"), "{e}");
+        let e = open_err(
+            awq_fast_tensors(&l, "m", false),
+            Some(
+                r#"{"quantization_config":{"quant_method":"awq","version":"gemv_fast","group_size":64,"bits":8}}"#,
+            ),
+        );
+        assert!(e.contains("4-bit"), "{e}");
+    }
+    fn awq_gemv_fast_tensors_for(l: &Lin, transposed: bool) -> Vec<T> {
+        awq_fast_tensors(l, "m", transposed)
     }
 
     // ------------------------------------------------------------------------------------ Marlin

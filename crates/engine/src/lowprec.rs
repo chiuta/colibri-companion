@@ -44,11 +44,12 @@ impl StDtype {
             Some("F8_E4M3") => StDtype::Fp8(Fp8::E4M3),
             Some("F8_E5M2") => StDtype::Fp8(Fp8::E5M2),
             Some("U8" | "I8") => StDtype::Int(1),
+            Some("I16" | "U16") => StDtype::Int(2),
             Some("I32") => StDtype::Int(4),
             Some("I64") => StDtype::Int(8),
             other => {
                 return Err(format!(
-                    "dtype {other:?} is not supported (F32, F16, BF16, F8_E4M3, F8_E5M2, U8, I8, I32 and I64 are)"
+                    "dtype {other:?} is not supported (F32, F16, BF16, F8_E4M3, F8_E5M2, U8, I8, I16, I32 and I64 are)"
                 ));
             }
         })
