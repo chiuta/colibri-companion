@@ -603,6 +603,13 @@ impl SafeTensors {
                 let s = self.entry(&plan.scales)?;
                 self.plain_elems(s, 0, s.elems)?
             },
+            zf: match &plan.zf {
+                Some(n) => {
+                    let z = self.entry(n)?;
+                    self.plain_elems(z, 0, z.elems)?
+                }
+                None => vec![],
+            },
             extra: plan
                 .extra
                 .iter()
