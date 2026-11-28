@@ -21,4 +21,4 @@ Chiamate a strumenti, output strutturato, più risposte per richiesta, embedding
 Tutto è provato su **piccoli modelli sintetici** (invarianti proprie: cache uguale al ricalcolo, finestre scorrevoli, K/V condiviso, instradamento, esperti quantizzati, le risposte HTTP). **Nulla è stato confrontato con un vero file Gemma 4.** Se le risposte di un file reale sembrano sbagliate, esegui tu stesso `corbul serve FILE.gguf` e invia l'output; si controllano prima lo schema scorrevole/globale e le tabelle RoPE.
 
 ## Ancora non supportati
-Non ancora: MiniMax-M1/Text-01, lo Zamba originale (v1), mT5/BART e altre famiglie encoder-decoder oltre a T5. T5, MiniMax-M2, OPT (safetensors) e Zamba2 (safetensors) girano come modelli propri, provati solo su dati sintetici.
+Non ancora: safetensors FP8 / MXFP4 (prima convertirli in GGUF), DBRX / Phi-MoE / Gemma 4 da safetensors, UMT5. Il resto gira come modello proprio da GGUF o da una cartella safetensors BF16/F16/F32 (T5/mT5, BART/mBART/Marian/Pegasus, OPT, MiniMax-M2/M1/Text-01, Zamba e Zamba2, DeepSeek, Llama 4, gpt-oss, Hunyuan, Ernie, Grok), con GPU e ripiego su CPU; solo test sintetici.

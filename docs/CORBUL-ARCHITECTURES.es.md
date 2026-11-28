@@ -21,4 +21,4 @@ Llamadas a herramientas, salida estructurada, varias respuestas por petición, e
 Todo está probado con **modelos sintéticos pequeños** (invariantes propias: caché igual a recalcular, ventanas deslizantes, K/V compartido, enrutado, expertos cuantizados, las respuestas HTTP). **Nada se ha comparado con un archivo Gemma 4 real.** Si las respuestas de un archivo real parecen erróneas, ejecuta tú mismo `corbul serve ARCHIVO.gguf` y envía la salida; lo primero que se revisa es el patrón deslizante/global y las tablas RoPE.
 
 ## Aún no soportado
-Todavía no: MiniMax-M1/Text-01, el Zamba original (v1), mT5/BART y otras familias codificador-decodificador además de T5. T5, MiniMax-M2, OPT (safetensors) y Zamba2 (safetensors) funcionan como modelos propios, probados solo con datos sintéticos.
+Todavía no: safetensors FP8 / MXFP4 (conviértalos antes a GGUF), DBRX / Phi-MoE / Gemma 4 desde safetensors, UMT5. Lo demás funciona como modelo propio desde GGUF o una carpeta safetensors BF16/F16/F32 (T5/mT5, BART/mBART/Marian/Pegasus, OPT, MiniMax-M2/M1/Text-01, Zamba y Zamba2, DeepSeek, Llama 4, gpt-oss, Hunyuan, Ernie, Grok), con GPU y reserva en CPU; solo pruebas sintéticas.

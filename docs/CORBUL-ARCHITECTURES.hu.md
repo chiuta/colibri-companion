@@ -21,4 +21,4 @@ Eszközhívás, strukturált kimenet, több válasz kérésenként, beágyazáso
 Minden **kis szintetikus modelleken** van tesztelve (saját invariánsok: a gyorsítótár egyenlő az újraszámolással, csúszóablakok, megosztott K/V, útválasztás, kvantált szakértők, a HTTP-válaszok). **Valódi Gemma 4 fájllal semmit sem hasonlítottunk össze.** Ha egy valódi fájl válaszai hibásnak tűnnek, futtasd magad a `corbul serve FÁJL.gguf` parancsot, és küldd el a kimenetét; először a csúszó/globális mintát és a RoPE-táblákat kell ellenőrizni.
 
 ## Még nem támogatott
-Még nem: MiniMax-M1/Text-01, az eredeti Zamba (v1), mT5/BART és a T5-ön kívüli kódoló–dekódoló családok. A T5, MiniMax-M2, OPT (safetensors) és Zamba2 (safetensors) saját modellként fut, csak szintetikus adatokon tesztelve.
+Még nem: FP8 / MXFP4 safetensors (előbb GGUF-ra kell alakítani), DBRX / Phi-MoE / Gemma 4 safetensors-ból, UMT5. A többi saját modellként fut GGUF-ból vagy BF16/F16/F32 safetensors mappából (T5/mT5, BART/mBART/Marian/Pegasus, OPT, MiniMax-M2/M1/Text-01, Zamba és Zamba2, DeepSeek, Llama 4, gpt-oss, Hunyuan, Ernie, Grok), GPU-val és CPU-tartalékkal; csak szintetikus tesztek.

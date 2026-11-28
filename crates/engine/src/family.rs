@@ -882,6 +882,9 @@ pub enum AnyModel {
     Ernie(Box<crate::ernie::ErnieModel>),
     MiniMax(Box<crate::minimax::MiniMaxModel>),
     Opt(Box<crate::opt::OptModel>),
+    MiniMax1(Box<crate::minimax1::MiniMax1Model>),
+    Bart(Box<crate::bart::BartModel>),
+    Zamba1(Box<crate::zamba1::Zamba1Model>),
     Zamba(Box<crate::zamba::ZambaModel>),
 }
 #[allow(clippy::large_enum_variant)]
@@ -900,6 +903,9 @@ pub enum AnyState {
     Ernie(crate::ernie::ErnieState),
     MiniMax(crate::minimax::MiniMaxState),
     Opt(crate::opt::OptState),
+    MiniMax1(crate::minimax1::MiniMax1State),
+    Bart(crate::bart::BartState),
+    Zamba1(crate::zamba1::Zamba1State),
     Zamba(crate::zamba::ZambaState),
 }
 
@@ -931,6 +937,9 @@ impl AnyState {
             AnyState::Ernie(s) => s.bytes(),
             AnyState::MiniMax(s) => s.bytes(),
             AnyState::Opt(s) => s.bytes(),
+            AnyState::MiniMax1(s) => s.bytes(),
+            AnyState::Bart(s) => s.bytes(),
+            AnyState::Zamba1(s) => s.bytes(),
             AnyState::Zamba(s) => s.bytes(),
         }
     }
@@ -953,6 +962,9 @@ impl LanguageModel for AnyModel {
             AnyModel::Ernie(m) => AnyState::Ernie(m.new_state()),
             AnyModel::MiniMax(m) => AnyState::MiniMax(m.new_state()),
             AnyModel::Opt(m) => AnyState::Opt(m.new_state()),
+            AnyModel::MiniMax1(m) => AnyState::MiniMax1(m.new_state()),
+            AnyModel::Bart(m) => AnyState::Bart(m.new_state()),
+            AnyModel::Zamba1(m) => AnyState::Zamba1(m.new_state()),
             AnyModel::Zamba(m) => AnyState::Zamba(m.new_state()),
         }
     }
@@ -972,6 +984,9 @@ impl LanguageModel for AnyModel {
             (AnyModel::Ernie(m), AnyState::Ernie(s)) => m.forward_batch(s, tokens),
             (AnyModel::MiniMax(m), AnyState::MiniMax(s)) => m.forward_batch(s, tokens),
             (AnyModel::Opt(m), AnyState::Opt(s)) => m.forward_batch(s, tokens),
+            (AnyModel::MiniMax1(m), AnyState::MiniMax1(s)) => m.forward_batch(s, tokens),
+            (AnyModel::Bart(m), AnyState::Bart(s)) => m.forward_batch(s, tokens),
+            (AnyModel::Zamba1(m), AnyState::Zamba1(s)) => m.forward_batch(s, tokens),
             (AnyModel::Zamba(m), AnyState::Zamba(s)) => m.forward_batch(s, tokens),
             _ => Err(ModelError::Shape(
                 "the state belongs to a different model".into(),
@@ -994,6 +1009,9 @@ impl LanguageModel for AnyModel {
             AnyModel::Ernie(m) => m.vocab(),
             AnyModel::MiniMax(m) => m.vocab(),
             AnyModel::Opt(m) => m.vocab(),
+            AnyModel::MiniMax1(m) => m.vocab(),
+            AnyModel::Bart(m) => m.vocab(),
+            AnyModel::Zamba1(m) => m.vocab(),
             AnyModel::Zamba(m) => m.vocab(),
         }
     }
@@ -1013,6 +1031,9 @@ impl LanguageModel for AnyModel {
             AnyModel::Ernie(m) => m.config().context,
             AnyModel::MiniMax(m) => m.config().context,
             AnyModel::Opt(m) => m.context(),
+            AnyModel::MiniMax1(m) => m.context(),
+            AnyModel::Bart(m) => m.encoder_context().min(m.decoder_context()),
+            AnyModel::Zamba1(m) => LanguageModel::context(&**m),
             AnyModel::Zamba(m) => LanguageModel::context(&**m),
         }
     }
@@ -1032,6 +1053,9 @@ impl LanguageModel for AnyModel {
             AnyState::Ernie(s) => s.pos,
             AnyState::MiniMax(s) => s.pos,
             AnyState::Opt(s) => s.pos,
+            AnyState::MiniMax1(s) => s.pos,
+            AnyState::Bart(s) => s.pos,
+            AnyState::Zamba1(s) => s.pos,
             AnyState::Zamba(s) => s.pos,
         }
     }
@@ -1129,6 +1153,40 @@ fn load_safetensors(st: SafeTensors, config: Option<String>) -> Result<AnyModel,
         return Ok(AnyModel::Ssm(SsmModel::load(cfg, &st, SsmNaming::Native)?));
     };
     let (mt, _) = model_type_of(&json)?;
+    if crate::hfmap::handles_hf(&mt) {
+        let opts = LoadOptions {
+            prefer_quantized: true,
+            mmap: true,
+            ..LoadOptions::default()
+        };
+        return crate::hfmap::load_hf_family(st, &json, opts);
+    }
+    if crate::minimax1::handles(&mt) {
+        let cfg = crate::minimax1::MiniMax1Config::from_hf_config(&json)
+            .map_err(|e| FamilyError::Config(e.to_string()))?;
+        let opts = LoadOptions {
+            prefer_quantized: true,
+            mmap: true,
+            ..LoadOptions::default()
+        };
+        let src: Arc<dyn crate::loader::WeightFile> = Arc::new(st);
+        return Ok(AnyModel::MiniMax1(Box::new(
+            crate::minimax1::MiniMax1Model::load(cfg, &src, opts)
+                .map_err(|e| FamilyError::Load(e.to_string()))?,
+        )));
+    }
+    if crate::bart::handles(&mt) {
+        let cfg = crate::bart::BartConfig::from_hf_config(&json)
+            .map_err(|e| FamilyError::Config(e.to_string()))?;
+        let opts = LoadOptions {
+            prefer_quantized: true,
+            ..LoadOptions::default()
+        };
+        return Ok(AnyModel::Bart(Box::new(
+            crate::bart::BartModel::load(cfg, &st, opts)
+                .map_err(|e| FamilyError::Load(e.to_string()))?,
+        )));
+    }
     if crate::opt::handles(&mt) {
         let cfg = crate::opt::OptConfig::from_hf_config(&json)
             .map_err(|e| FamilyError::Config(e.to_string()))?;
@@ -1147,6 +1205,12 @@ fn load_safetensors(st: SafeTensors, config: Option<String>) -> Result<AnyModel,
             FamilyError::Load("none of the usual embedding tensors is in the file".into())
         })?;
         return Ok(AnyModel::Ssm(SsmModel::load(cfg, &st, naming)?));
+    }
+    if mt == "zamba" {
+        let cfg = crate::zamba1::Zamba1Config::from_hf_config(&json)?;
+        return Ok(AnyModel::Zamba1(Box::new(
+            crate::zamba1::Zamba1Model::load(cfg, &st, LoadOptions::default())?,
+        )));
     }
     if mt == "zamba2" {
         let cfg = crate::zamba::ZambaConfig::from_hf_config(&json)?;

@@ -331,6 +331,9 @@ pub fn classify(name: &str) -> Support {
         "minimax-m2" | "minimax_m2" | "minimaxm2" => {
             Support::Native("MiniMax-M2 (own model, GGUF)")
         }
+        "minimax_text_01" | "minimax_m1" => Support::Partial(
+            "MiniMax-Text-01 / M1 run from their Hugging Face safetensors folder (own model)",
+        ),
         "minimax" => Support::Planned("lightning attention and this mixture-of-experts layout"),
         // state-space and recurrent families: run through family::SsmModel
         "mamba" | "falcon_mamba" | "falcon-mamba" | "mamba2" | "rwkv6" | "rwkv-6" | "rwkv7"
@@ -341,14 +344,15 @@ pub fn classify(name: &str) -> Support {
         // attention interleaved with state-space layers: run through hybrid::HybridModel
         "jamba" | "bamba" => Support::Hybrid,
         "zamba2" => Support::Hybrid,
-        "zamba" => Support::Partial(
-            "the original Zamba (Mamba-1 with multi-head state-space parameters) is not implemented; only Zamba2 is",
-        ),
+        "zamba" => Support::Hybrid,
         "granitemoehybrid" | "granite_moe_hybrid" | "falcon_h1" | "nemotron_h" | "lfm2" => {
             Support::Planned("this hybrid layout (parallel or MoE feed-forward blocks)")
         }
         "t5" | "t5encoder" => Support::Native("T5 encoder-decoder (own model, GGUF)"),
-        "mt5" | "bart" | "whisper" | "bert" | "roberta" => {
+        "bart" | "mbart" | "marian" | "pegasus" => Support::Partial(
+            "BART / mBART / Marian / Pegasus run from their Hugging Face safetensors folder (own model, encoder-decoder)",
+        ),
+        "mt5" | "whisper" | "bert" | "roberta" => {
             Support::Planned("encoder / encoder-decoder models")
         }
         "gemma4" | "gemma4_text" => Support::Native("Gemma 4 (own model, GGUF)"),
@@ -677,7 +681,9 @@ pub fn from_hf_config(json: &str) -> Result<Spec, SpecError> {
                     | "t5encoder"
             ) =>
         {
-            Support::Planned("this family runs from a GGUF file; its safetensors are not read")
+            Support::Partial(
+                "this family runs from a GGUF file or from a safetensors folder in BF16/F16/F32 (own model; FP8 or MXFP4 checkpoints need converting)",
+            )
         }
         Support::Standard if experts > 1 => Support::Moe,
         x => x,
@@ -1114,7 +1120,7 @@ mod tests {
     #[test]
     fn unsupported_families_say_why() {
         assert!(matches!(classify("deepseek_v3"), Support::Native(w) if w.contains("DeepSeek")));
-        assert!(matches!(classify("zamba"), Support::Partial(w) if w.contains("Zamba2")));
+        assert!(matches!(classify("zamba"), Support::Hybrid));
         assert!(matches!(classify("rwkv5"), Support::Planned(w) if w.contains("RWKV-6")));
         assert!(matches!(classify("minimax"), Support::Planned(_)));
         assert!(matches!(
