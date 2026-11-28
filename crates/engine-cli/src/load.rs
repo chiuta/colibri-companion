@@ -686,11 +686,7 @@ mod tests {
                 .contains("no such file")
         );
         std::fs::write(d.join("config.json"), r#"{"model_type":"deepseek_v3","hidden_size":8,"num_hidden_layers":1,"num_attention_heads":2}"#).unwrap();
-        assert!(
-            load(&d, &LoadCfg::default())
-                .unwrap_err()
-                .contains("latent attention")
-        );
+        assert!(load(&d, &LoadCfg::default()).unwrap_err().contains("GGUF"));
         // mixture-of-experts configs are accepted now; without weights the failure is about the files
         std::fs::write(d.join("config.json"), r#"{"model_type":"mixtral","hidden_size":8,"num_hidden_layers":1,"num_attention_heads":2,"num_local_experts":4}"#).unwrap();
         assert!(

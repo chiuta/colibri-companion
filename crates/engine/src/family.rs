@@ -874,6 +874,11 @@ pub enum AnyModel {
     Gemma4(Box<crate::gemma4::Gemma4Model>),
     Legacy(Box<crate::legacy::LegacyModel>),
     GptOss(Box<crate::gptoss::GptOssModel>),
+    DeepSeek(Box<crate::deepseek::DeepSeekModel>),
+    Llama4(Box<crate::llama4::Llama4Model>),
+    Grok(Box<crate::grok::GrokModel>),
+    Hunyuan(Box<crate::hunyuan::HunyuanModel>),
+    Ernie(Box<crate::ernie::ErnieModel>),
 }
 #[allow(clippy::large_enum_variant)]
 pub enum AnyState {
@@ -883,6 +888,11 @@ pub enum AnyState {
     Gemma4(crate::gemma4::Gemma4State),
     Legacy(crate::legacy::LegacyState),
     GptOss(crate::gptoss::GptOssState),
+    DeepSeek(crate::deepseek::DeepSeekState),
+    Llama4(crate::llama4::Llama4State),
+    Grok(crate::grok::GrokState),
+    Hunyuan(crate::hunyuan::HunyuanState),
+    Ernie(crate::ernie::ErnieState),
 }
 
 impl AnyModel {
@@ -905,6 +915,11 @@ impl AnyState {
             AnyState::Gemma4(s) => s.bytes(),
             AnyState::Legacy(s) => s.bytes(),
             AnyState::GptOss(s) => s.bytes(),
+            AnyState::DeepSeek(s) => s.bytes(),
+            AnyState::Llama4(s) => s.bytes(),
+            AnyState::Grok(s) => s.bytes(),
+            AnyState::Hunyuan(s) => s.bytes(),
+            AnyState::Ernie(s) => s.bytes(),
         }
     }
 }
@@ -918,6 +933,11 @@ impl LanguageModel for AnyModel {
             AnyModel::Gemma4(m) => AnyState::Gemma4(m.new_state()),
             AnyModel::Legacy(m) => AnyState::Legacy(m.new_state()),
             AnyModel::GptOss(m) => AnyState::GptOss(m.new_state()),
+            AnyModel::DeepSeek(m) => AnyState::DeepSeek(m.new_state()),
+            AnyModel::Llama4(m) => AnyState::Llama4(m.new_state()),
+            AnyModel::Grok(m) => AnyState::Grok(m.new_state()),
+            AnyModel::Hunyuan(m) => AnyState::Hunyuan(m.new_state()),
+            AnyModel::Ernie(m) => AnyState::Ernie(m.new_state()),
         }
     }
     fn forward_batch(&self, st: &mut AnyState, tokens: &[usize]) -> Result<Vec<f32>, ModelError> {
@@ -928,6 +948,11 @@ impl LanguageModel for AnyModel {
             (AnyModel::Gemma4(m), AnyState::Gemma4(s)) => m.forward_batch(s, tokens),
             (AnyModel::Legacy(m), AnyState::Legacy(s)) => m.forward_batch(s, tokens),
             (AnyModel::GptOss(m), AnyState::GptOss(s)) => m.forward_batch(s, tokens),
+            (AnyModel::DeepSeek(m), AnyState::DeepSeek(s)) => m.forward_batch(s, tokens),
+            (AnyModel::Llama4(m), AnyState::Llama4(s)) => m.forward_batch(s, tokens),
+            (AnyModel::Grok(m), AnyState::Grok(s)) => m.forward_batch(s, tokens),
+            (AnyModel::Hunyuan(m), AnyState::Hunyuan(s)) => m.forward_batch(s, tokens),
+            (AnyModel::Ernie(m), AnyState::Ernie(s)) => m.forward_batch(s, tokens),
             _ => Err(ModelError::Shape(
                 "the state belongs to a different model".into(),
             )),
@@ -941,6 +966,11 @@ impl LanguageModel for AnyModel {
             AnyModel::Gemma4(m) => m.vocab(),
             AnyModel::Legacy(m) => m.vocab(),
             AnyModel::GptOss(m) => m.vocab(),
+            AnyModel::DeepSeek(m) => m.vocab(),
+            AnyModel::Llama4(m) => m.vocab(),
+            AnyModel::Grok(m) => m.vocab(),
+            AnyModel::Hunyuan(m) => m.vocab(),
+            AnyModel::Ernie(m) => m.vocab(),
         }
     }
     fn context(&self) -> usize {
@@ -951,6 +981,11 @@ impl LanguageModel for AnyModel {
             AnyModel::Gemma4(m) => m.config().context,
             AnyModel::Legacy(m) => m.config().context,
             AnyModel::GptOss(m) => m.config().context,
+            AnyModel::DeepSeek(m) => m.config().context,
+            AnyModel::Llama4(m) => m.config().context,
+            AnyModel::Grok(m) => m.config().context,
+            AnyModel::Hunyuan(m) => m.config().context,
+            AnyModel::Ernie(m) => m.config().context,
         }
     }
     fn position(&self, st: &AnyState) -> usize {
@@ -961,6 +996,11 @@ impl LanguageModel for AnyModel {
             AnyState::Gemma4(s) => s.pos,
             AnyState::Legacy(s) => s.pos,
             AnyState::GptOss(s) => s.pos,
+            AnyState::DeepSeek(s) => s.pos,
+            AnyState::Llama4(s) => s.pos,
+            AnyState::Grok(s) => s.pos,
+            AnyState::Hunyuan(s) => s.pos,
+            AnyState::Ernie(s) => s.pos,
         }
     }
 }
@@ -1120,6 +1160,71 @@ pub fn load_any(path: &Path) -> Result<AnyModel, FamilyError> {
         if classify_family(&arch_name).is_some() {
             let cfg = FamilyConfig::from_gguf(&f.gguf)?;
             return Ok(AnyModel::Ssm(SsmModel::load(cfg, &f, SsmNaming::Gguf)?));
+        }
+        if crate::deepseek::handles(&arch_name) {
+            let cfg = crate::deepseek::DeepSeekConfig::from_gguf(&f.gguf)
+                .map_err(|e| FamilyError::Config(e.to_string()))?;
+            let src: Arc<dyn crate::loader::WeightFile> = Arc::new(f);
+            let opts = LoadOptions {
+                prefer_quantized: true,
+                mmap: true,
+                ..LoadOptions::default()
+            };
+            let m = crate::deepseek::DeepSeekModel::load(cfg, &src, opts)
+                .map_err(|e| FamilyError::Load(e.to_string()))?;
+            return Ok(AnyModel::DeepSeek(Box::new(m)));
+        }
+        if crate::llama4::handles(&arch_name) {
+            let cfg = crate::llama4::Llama4Config::from_gguf(&f.gguf)
+                .map_err(|e| FamilyError::Config(e.to_string()))?;
+            let src: Arc<dyn crate::loader::WeightFile> = Arc::new(f);
+            let opts = LoadOptions {
+                prefer_quantized: true,
+                mmap: true,
+                ..LoadOptions::default()
+            };
+            let m = crate::llama4::Llama4Model::load(cfg, &src, opts)
+                .map_err(|e| FamilyError::Load(e.to_string()))?;
+            return Ok(AnyModel::Llama4(Box::new(m)));
+        }
+        if crate::grok::handles(&arch_name) {
+            let cfg = crate::grok::GrokConfig::from_gguf(&f.gguf)
+                .map_err(|e| FamilyError::Config(e.to_string()))?;
+            let src: Arc<dyn crate::loader::WeightFile> = Arc::new(f);
+            let opts = LoadOptions {
+                prefer_quantized: true,
+                mmap: true,
+                ..LoadOptions::default()
+            };
+            let m = crate::grok::GrokModel::load(cfg, &src, opts)
+                .map_err(|e| FamilyError::Load(e.to_string()))?;
+            return Ok(AnyModel::Grok(Box::new(m)));
+        }
+        if crate::hunyuan::handles(&arch_name) {
+            let cfg = crate::hunyuan::config_from_gguf(&f.gguf)
+                .map_err(|e| FamilyError::Config(e.to_string()))?;
+            let src: Arc<dyn crate::loader::WeightFile> = Arc::new(f);
+            let opts = LoadOptions {
+                prefer_quantized: true,
+                mmap: true,
+                ..LoadOptions::default()
+            };
+            let m = crate::hunyuan::MoeDecoder::load(cfg, &src, opts)
+                .map_err(|e| FamilyError::Load(e.to_string()))?;
+            return Ok(AnyModel::Hunyuan(Box::new(m)));
+        }
+        if crate::ernie::handles(&arch_name) {
+            let cfg = crate::ernie::config_from_gguf(&f.gguf)
+                .map_err(|e| FamilyError::Config(e.to_string()))?;
+            let src: Arc<dyn crate::loader::WeightFile> = Arc::new(f);
+            let opts = LoadOptions {
+                prefer_quantized: true,
+                mmap: true,
+                ..LoadOptions::default()
+            };
+            let m = crate::hunyuan::MoeDecoder::load(cfg, &src, opts)
+                .map_err(|e| FamilyError::Load(e.to_string()))?;
+            return Ok(AnyModel::Ernie(Box::new(m)));
         }
         if crate::gptoss::handles(&arch_name) {
             let cfg = crate::gptoss::GptOssConfig::from_gguf(&f.gguf)

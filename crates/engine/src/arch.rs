@@ -314,13 +314,18 @@ pub fn classify(name: &str) -> Support {
         "mixtral" | "qwen2_moe" | "qwen2moe" | "qwen3_moe" | "qwen3moe" => Support::Moe,
         "olmoe" => Support::Planned("OLMoE normalises whole q/k projections, not heads"),
         "gpt_oss" | "gpt-oss" | "gptoss" => Support::Native("gpt-oss (own model, GGUF)"),
-        "arctic" | "jamba_moe" | "llama4" | "hunyuan_moe" | "ernie4_5_moe" | "grok" => {
-            Support::Planned("this mixture-of-experts layout")
+        "arctic" | "jamba_moe" => Support::Planned("this mixture-of-experts layout"),
+        "llama4" | "llama-4" => Support::Native("Llama 4 Scout/Maverick (own model, GGUF)"),
+        "grok" | "grok-1" => Support::Native("Grok-1 (own model, GGUF)"),
+        "hunyuan-moe" | "hunyuan_moe" | "hunyuanmoe" => {
+            Support::Native("Hunyuan-MoE (own model, GGUF)")
         }
-        // multi-head latent attention exists as a module (mla.rs), the DeepSeek model around it does not
-        "deepseek_v2" | "deepseek_v3" | "deepseek2" | "kimi_k2" => Support::Partial(
-            "multi-head latent attention is implemented (mla.rs, absorbed and naive), but the full DeepSeek model — MLA layers, dense first layers, shared and routed experts — is not assembled or loadable yet",
-        ),
+        "ernie4_5-moe" | "ernie4_5_moe" | "ernie4_5" | "ernie45" | "ernie4.5" => {
+            Support::Native("Ernie 4.5 dense and MoE (own model, GGUF)")
+        }
+        "deepseek_v2" | "deepseek_v3" | "deepseek2" | "deepseek3" | "kimi_k2" | "kimi-k2" => {
+            Support::Native("DeepSeek-V2/V3 / Kimi-K2 (own model, GGUF)")
+        }
         "minimax" => Support::Planned("lightning attention and this mixture-of-experts layout"),
         // state-space and recurrent families: run through family::SsmModel
         "mamba" | "falcon_mamba" | "falcon-mamba" | "mamba2" | "rwkv6" | "rwkv-6" | "rwkv7"
@@ -646,6 +651,22 @@ pub fn from_hf_config(json: &str) -> Result<Spec, SpecError> {
         Support::Standard if family == "granitemoe" => Support::Planned(
             "GraniteMoE safetensors keep the experts fused (input_linear); convert the model to GGUF",
         ),
+        Support::Native(_)
+            if matches!(
+                family.as_str(),
+                "gpt_oss"
+                    | "llama4"
+                    | "grok"
+                    | "hunyuan_moe"
+                    | "ernie4_5_moe"
+                    | "ernie4_5"
+                    | "deepseek_v2"
+                    | "deepseek_v3"
+                    | "kimi_k2"
+            ) =>
+        {
+            Support::Planned("this family runs from a GGUF file; its safetensors are not read")
+        }
         Support::Standard if experts > 1 => Support::Moe,
         x => x,
     };
@@ -1080,9 +1101,7 @@ mod tests {
 
     #[test]
     fn unsupported_families_say_why() {
-        assert!(
-            matches!(classify("deepseek_v3"), Support::Partial(w) if w.contains("latent") && w.contains("not assembled"))
-        );
+        assert!(matches!(classify("deepseek_v3"), Support::Native(w) if w.contains("DeepSeek")));
         assert!(
             matches!(classify("zamba2"), Support::Partial(w) if w.contains("shared attention"))
         );
