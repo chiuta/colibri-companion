@@ -303,9 +303,7 @@ pub fn classify(name: &str) -> Support {
         "llama" | "mistral" | "qwen" | "qwen2" | "qwen3" | "gemma" | "gemma2" | "gemma3"
         | "gemma3_text" | "phi" | "phi3" | "olmo" | "olmo2" | "granite" | "cohere" | "cohere2"
         | "command-r" | "internlm2" | "yi" | "smollm3" | "stablelm" | "starcoder2" | "exaone"
-        | "glm" | "glm4" | "baichuan" | "minicpm" | "granitemoe" | "glm4moe" | "glm4_moe" => {
-            Support::Standard
-        }
+        | "glm" | "glm4" | "baichuan" | "minicpm" => Support::Standard,
         "falcon" | "gpt_neox" | "gptneox" | "gpt2" | "gptj" | "bloom" | "mpt" | "dbrx"
         | "phimoe" => Support::Native(
             "GPT-2 / GPT-J / GPT-NeoX / Falcon / BLOOM / MPT / DBRX / Phi-3.5-MoE (own model, GGUF)",
@@ -314,9 +312,13 @@ pub fn classify(name: &str) -> Support {
             "OPT runs from its Hugging Face safetensors folder (own model); it has no GGUF conversion",
         ),
         "mixtral" | "qwen2_moe" | "qwen2moe" | "qwen3_moe" | "qwen3moe" => Support::Moe,
-        "olmoe" => Support::Planned("OLMoE normalises whole q/k projections, not heads"),
+        "olmoe" | "arctic" | "granitemoe" | "granitemoeshared" | "glm4moe" | "glm4_moe" => {
+            Support::Native(
+                "OLMoE / Arctic / GraniteMoE / GLM-4.5 (own model, GGUF or safetensors)",
+            )
+        }
         "gpt_oss" | "gpt-oss" | "gptoss" => Support::Native("gpt-oss (own model, GGUF)"),
-        "arctic" | "jamba_moe" => Support::Planned("this mixture-of-experts layout"),
+        "jamba_moe" => Support::Planned("this mixture-of-experts layout"),
         "llama4" | "llama-4" => Support::Native("Llama 4 Scout/Maverick (own model, GGUF)"),
         "grok" | "grok-1" => Support::Native("Grok-1 (own model, GGUF)"),
         "hunyuan-moe" | "hunyuan_moe" | "hunyuanmoe" => {
@@ -338,15 +340,15 @@ pub fn classify(name: &str) -> Support {
         // state-space and recurrent families: run through family::SsmModel
         "mamba" | "falcon_mamba" | "falcon-mamba" | "mamba2" | "rwkv6" | "rwkv-6" | "rwkv7"
         | "rwkv-7" => Support::Recurrent,
-        "rwkv" | "rwkv4" | "rwkv5" => {
-            Support::Planned("only RWKV-6 and RWKV-7 are implemented, not RWKV-4/5")
-        }
+        "rwkv" | "rwkv4" | "rwkv-4" | "rwkv5" | "rwkv-5" => Support::Recurrent,
         // attention interleaved with state-space layers: run through hybrid::HybridModel
         "jamba" | "bamba" => Support::Hybrid,
         "zamba2" => Support::Hybrid,
         "zamba" => Support::Hybrid,
         "granitemoehybrid" | "granite_moe_hybrid" | "falcon_h1" | "nemotron_h" | "lfm2" => {
-            Support::Planned("this hybrid layout (parallel or MoE feed-forward blocks)")
+            Support::Partial(
+                "Falcon-H1, GraniteMoeHybrid, Nemotron-H and LFM2 run from their Hugging Face safetensors folder (own model); no GGUF",
+            )
         }
         "t5" | "t5encoder" => Support::Native("T5 encoder-decoder (own model, GGUF)"),
         "bart" | "mbart" | "marian" | "pegasus" => Support::Partial(
@@ -656,12 +658,6 @@ pub fn from_hf_config(json: &str) -> Result<Spec, SpecError> {
         .unwrap_or(4096),
     );
     s.support = match classify(&family) {
-        Support::Standard if family == "glm4_moe" => {
-            Support::Planned("GLM-4.5 safetensors are not read; use the GGUF")
-        }
-        Support::Standard if family == "granitemoe" => Support::Planned(
-            "GraniteMoE safetensors keep the experts fused (input_linear); convert the model to GGUF",
-        ),
         Support::Native(_)
             if matches!(
                 family.as_str(),
@@ -679,6 +675,11 @@ pub fn from_hf_config(json: &str) -> Result<Spec, SpecError> {
                     | "minimaxm2"
                     | "t5"
                     | "t5encoder"
+                    | "olmoe"
+                    | "arctic"
+                    | "granitemoe"
+                    | "granitemoeshared"
+                    | "glm4_moe"
             ) =>
         {
             Support::Partial(
@@ -1121,7 +1122,7 @@ mod tests {
     fn unsupported_families_say_why() {
         assert!(matches!(classify("deepseek_v3"), Support::Native(w) if w.contains("DeepSeek")));
         assert!(matches!(classify("zamba"), Support::Hybrid));
-        assert!(matches!(classify("rwkv5"), Support::Planned(w) if w.contains("RWKV-6")));
+        assert!(matches!(classify("rwkv5"), Support::Recurrent));
         assert!(matches!(classify("minimax"), Support::Planned(_)));
         assert!(matches!(
             classify("never-heard-of-it"),
@@ -1613,7 +1614,7 @@ mod tests {
                 .insert(format!("granitemoe.{k}"), crate::gguf::Value::F64(v));
         }
         let s = from_gguf(&g).unwrap();
-        assert_eq!(s.support, Support::Moe);
+        assert!(matches!(s.support, Support::Native(_)));
         assert!(s.norm_topk_prob);
         assert_eq!(
             (s.embed_scale, s.residual_scale, s.logit_scale, s.attn_scale),
@@ -1644,7 +1645,7 @@ mod tests {
         }
         let s = from_gguf(&g).unwrap();
         assert_eq!(s.layers, 4);
-        assert_eq!(s.support, Support::Moe);
+        assert!(matches!(s.support, Support::Native(_)));
         assert!(s.moe_sigmoid && s.qkv_bias);
         assert_eq!(s.moe_groups, (4, 2));
         assert!(!s.qk_norm);

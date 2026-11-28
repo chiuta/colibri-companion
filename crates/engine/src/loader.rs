@@ -3,6 +3,7 @@
 //! before anything is allocated, so a hostile or truncated file is an error, not a crash.
 use crate::arch::Spec;
 use crate::gguf::{Gguf, TensorInfo};
+use crate::gptq;
 use crate::lowprec::{self, Fp8, Grid, StDtype};
 use crate::model::{Bytes, Experts, Layer, Model, ModelError, QWeight, Weight, Weights};
 use crate::moe::{
@@ -168,6 +169,8 @@ enum Kind {
     /// A gpt-oss MXFP4 tensor assembled from `<name>_blocks` (this entry's file / offset) and the
     /// `<name>_scales` bytes at `sstart` of file `sfile`; its shape is the logical `[.., rows, cols]`.
     Mx { sfile: usize, sstart: u64 },
+    /// A GPTQ / AWQ / compressed-tensors linear: the entry is its `qweight`, shape the logical `[out, in]`.
+    Gptq(Box<gptq::Plan>),
 }
 struct StEntry {
     file: usize,
@@ -271,6 +274,55 @@ fn link_lowprec(
         if let Some(e) = map.get_mut(n) {
             e.kind = Kind::Fp8 { fmt, scale, grid };
         }
+    }
+    Ok(hidden)
+}
+
+/// Serve GPTQ / AWQ / compressed-tensors linears as virtual `<name>.weight` entries.
+fn link_gptq(
+    map: &mut HashMap<String, StEntry>,
+    files: &[PathBuf],
+    lens: &[u64],
+    path: &Path,
+) -> Result<Vec<String>, LoadError> {
+    let meta: HashMap<String, gptq::Meta> = map
+        .iter()
+        .map(|(n, e)| {
+            let elem = match e.kind {
+                Kind::Plain => gptq::Elem::Float,
+                Kind::Int(4) => gptq::Elem::I32,
+                Kind::Int(8) => gptq::Elem::I64,
+                _ => gptq::Elem::Other,
+            };
+            (
+                n.clone(),
+                gptq::Meta {
+                    shape: e.shape.clone(),
+                    elem,
+                },
+            )
+        })
+        .collect();
+    let mut read = |n: &str| -> Result<Vec<u8>, String> {
+        let e = &map[n];
+        read_at(&files[e.file], e.start, e.len, lens[e.file]).map_err(|e| e.to_string())
+    };
+    let found =
+        gptq::find(&meta, &gptq::QCfg::from_dir(path), &mut read).map_err(LoadError::Format)?;
+    let mut hidden = vec![];
+    for f in found {
+        let q = &map[&f.qweight];
+        let virt = StEntry {
+            file: q.file,
+            kind: Kind::Gptq(Box::new(f.plan.clone())),
+            dtype: f.plan.dtype(),
+            elems: (f.plan.rows * f.plan.cols) as u64,
+            shape: vec![f.plan.rows as u64, f.plan.cols as u64],
+            start: q.start,
+            len: q.len,
+        };
+        map.insert(f.name, virt);
+        hidden.extend(f.hidden);
     }
     Ok(hidden)
 }
@@ -395,7 +447,8 @@ impl SafeTensors {
             }
             infos.push(len);
         }
-        let hidden = link_lowprec(&mut map, config_block_size(path))?;
+        let mut hidden = link_lowprec(&mut map, config_block_size(path))?;
+        hidden.extend(link_gptq(&mut map, &files, &infos, path)?);
         Ok(SafeTensors {
             hidden,
             files: files
@@ -521,6 +574,53 @@ impl SafeTensors {
         lowprec::mxfp4_repack(&blocks, &scales)
             .map_err(|m| LoadError::Format(format!("{name}: {m}")))
     }
+    /// Rows `first..first+n` of a GPTQ / AWQ / compressed-tensors linear, as f32 or (`raw`) in its stored type.
+    fn gptq_rows(
+        &self,
+        name: &str,
+        e: &StEntry,
+        first: usize,
+        n: usize,
+        raw: bool,
+    ) -> Result<Conv, LoadError> {
+        let Kind::Gptq(plan) = &e.kind else {
+            return fmt_err(format!("{name} is not a quantised linear"));
+        };
+        let bytes = |nm: &str| -> Result<Vec<u8>, LoadError> {
+            let t = self.entry(nm)?;
+            let f = &self.files[t.file];
+            read_at(&f.path, t.start, t.len, f.len)
+        };
+        let f = &self.files[e.file];
+        let parts = gptq::Parts {
+            qweight: read_at(&f.path, e.start, e.len, f.len)?,
+            qzeros: plan.zeros.as_deref().map(bytes).transpose()?,
+            scales: {
+                let s = self.entry(&plan.scales)?;
+                self.plain_elems(s, 0, s.elems)?
+            },
+            g_idx: plan
+                .g_idx
+                .as_deref()
+                .map(|g| {
+                    bytes(g).map(|b| {
+                        b.chunks_exact(4)
+                            .map(|c| i32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+                            .collect()
+                    })
+                })
+                .transpose()?,
+        };
+        let wrap = |m: String| LoadError::Format(format!("{name}: {m}"));
+        if raw {
+            let b = plan.encode_rows(&parts, first, n).map_err(wrap)?;
+            Ok(Conv::Raw(plan.dtype(), b))
+        } else {
+            Ok(Conv::F32(
+                plan.dequantise_rows(&parts, first, n).map_err(wrap)?,
+            ))
+        }
+    }
     fn not_numeric<T>(name: &str) -> Result<T, LoadError> {
         fmt_err(format!(
             "{name} holds integer data, not weights (only `*_blocks` + `*_scales` pairs are read as MXFP4)"
@@ -538,6 +638,17 @@ impl SafeTensors {
         match &e.kind {
             Kind::Fp8 { grid, .. } if grid.cols == cols => {
                 Ok(match self.fp8_rows(name, e, first, rows, true)? {
+                    Conv::Raw(dtype, b) => Some(RawTensor {
+                        dtype,
+                        rows,
+                        cols,
+                        bytes: Bytes::owned(b),
+                    }),
+                    Conv::F32(_) => None,
+                })
+            }
+            Kind::Gptq(p) if p.cols == cols => {
+                Ok(match self.gptq_rows(name, e, first, rows, true)? {
                     Conv::Raw(dtype, b) => Some(RawTensor {
                         dtype,
                         rows,
@@ -573,6 +684,10 @@ impl TensorSource for SafeTensors {
                     Conv::Raw(..) => fmt_err("internal: unexpected packed FP8 result"),
                 }
             }
+            Kind::Gptq(p) => match self.gptq_rows(name, e, 0, p.rows, false)? {
+                Conv::F32(v) => Ok(v),
+                Conv::Raw(..) => fmt_err("internal: unexpected packed result"),
+            },
             Kind::Mx { .. } => {
                 let b = self.mx_bytes(name, e, 0, e.elems as usize)?;
                 let mut out = vec![];
@@ -591,6 +706,7 @@ impl TensorSource for SafeTensors {
                 dims: e.shape.clone(),
                 dtype: match &e.kind {
                     Kind::Fp8 { grid, .. } => lowprec::fp8_repack_dtype(grid.cols),
+                    Kind::Gptq(p) => p.dtype(),
                     _ => e.dtype,
                 },
                 offset: e.start,
@@ -670,6 +786,21 @@ impl RangeSource for SafeTensors {
                     Conv::Raw(..) => Err(MoeError::Load("unexpected packed FP8 result".into())),
                 };
             }
+            Kind::Gptq(p) => {
+                if !start.is_multiple_of(p.cols) || !len.is_multiple_of(p.cols) {
+                    return Err(MoeError::Shape(format!(
+                        "{name}: a quantised range must cover whole rows of {}",
+                        p.cols
+                    )));
+                }
+                return match self
+                    .gptq_rows(name, e, start / p.cols, len / p.cols, false)
+                    .map_err(load_err)?
+                {
+                    Conv::F32(v) => Ok(v),
+                    Conv::Raw(..) => Err(MoeError::Load("unexpected packed result".into())),
+                };
+            }
             Kind::Mx { .. } => {
                 let b = self.mx_bytes(name, e, start, len).map_err(load_err)?;
                 let mut out = vec![];
@@ -703,6 +834,14 @@ impl RangeSource for SafeTensors {
             Kind::Int(_) => return Ok(None),
             Kind::Fp8 { grid, .. } => {
                 if cols != grid.cols || !start.is_multiple_of(cols) {
+                    return Ok(None);
+                }
+                return self
+                    .rows_raw(name, e, start / cols, rows, cols)
+                    .map_err(load_err);
+            }
+            Kind::Gptq(p) => {
+                if cols != p.cols || !start.is_multiple_of(cols) {
                     return Ok(None);
                 }
                 return self

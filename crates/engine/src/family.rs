@@ -885,6 +885,9 @@ pub enum AnyModel {
     MiniMax1(Box<crate::minimax1::MiniMax1Model>),
     Bart(Box<crate::bart::BartModel>),
     Zamba1(Box<crate::zamba1::Zamba1Model>),
+    MiscMoe(Box<crate::moemisc::MiscModel>),
+    Hybrid2(Box<crate::hybrid2::Hybrid2Model>),
+    Rwkv45(Box<crate::rwkv45::Rwkv45Model>),
     Zamba(Box<crate::zamba::ZambaModel>),
 }
 #[allow(clippy::large_enum_variant)]
@@ -906,6 +909,9 @@ pub enum AnyState {
     MiniMax1(crate::minimax1::MiniMax1State),
     Bart(crate::bart::BartState),
     Zamba1(crate::zamba1::Zamba1State),
+    MiscMoe(crate::moemisc::MiscState),
+    Hybrid2(crate::hybrid2::Hybrid2State),
+    Rwkv45(crate::rwkv45::Rwkv45State),
     Zamba(crate::zamba::ZambaState),
 }
 
@@ -940,6 +946,9 @@ impl AnyState {
             AnyState::MiniMax1(s) => s.bytes(),
             AnyState::Bart(s) => s.bytes(),
             AnyState::Zamba1(s) => s.bytes(),
+            AnyState::MiscMoe(s) => s.bytes(),
+            AnyState::Hybrid2(s) => s.bytes(),
+            AnyState::Rwkv45(s) => s.bytes(),
             AnyState::Zamba(s) => s.bytes(),
         }
     }
@@ -965,6 +974,9 @@ impl LanguageModel for AnyModel {
             AnyModel::MiniMax1(m) => AnyState::MiniMax1(m.new_state()),
             AnyModel::Bart(m) => AnyState::Bart(m.new_state()),
             AnyModel::Zamba1(m) => AnyState::Zamba1(m.new_state()),
+            AnyModel::MiscMoe(m) => AnyState::MiscMoe(m.new_state()),
+            AnyModel::Hybrid2(m) => AnyState::Hybrid2(m.new_state()),
+            AnyModel::Rwkv45(m) => AnyState::Rwkv45(m.new_state()),
             AnyModel::Zamba(m) => AnyState::Zamba(m.new_state()),
         }
     }
@@ -987,6 +999,9 @@ impl LanguageModel for AnyModel {
             (AnyModel::MiniMax1(m), AnyState::MiniMax1(s)) => m.forward_batch(s, tokens),
             (AnyModel::Bart(m), AnyState::Bart(s)) => m.forward_batch(s, tokens),
             (AnyModel::Zamba1(m), AnyState::Zamba1(s)) => m.forward_batch(s, tokens),
+            (AnyModel::MiscMoe(m), AnyState::MiscMoe(s)) => m.forward_batch(s, tokens),
+            (AnyModel::Hybrid2(m), AnyState::Hybrid2(s)) => m.forward_batch(s, tokens),
+            (AnyModel::Rwkv45(m), AnyState::Rwkv45(s)) => m.forward_batch(s, tokens),
             (AnyModel::Zamba(m), AnyState::Zamba(s)) => m.forward_batch(s, tokens),
             _ => Err(ModelError::Shape(
                 "the state belongs to a different model".into(),
@@ -1012,6 +1027,9 @@ impl LanguageModel for AnyModel {
             AnyModel::MiniMax1(m) => m.vocab(),
             AnyModel::Bart(m) => m.vocab(),
             AnyModel::Zamba1(m) => m.vocab(),
+            AnyModel::MiscMoe(m) => m.vocab(),
+            AnyModel::Hybrid2(m) => m.vocab(),
+            AnyModel::Rwkv45(m) => m.vocab(),
             AnyModel::Zamba(m) => m.vocab(),
         }
     }
@@ -1034,6 +1052,9 @@ impl LanguageModel for AnyModel {
             AnyModel::MiniMax1(m) => m.context(),
             AnyModel::Bart(m) => m.encoder_context().min(m.decoder_context()),
             AnyModel::Zamba1(m) => LanguageModel::context(&**m),
+            AnyModel::MiscMoe(m) => m.config().context,
+            AnyModel::Hybrid2(m) => LanguageModel::context(&**m),
+            AnyModel::Rwkv45(m) => LanguageModel::context(&**m),
             AnyModel::Zamba(m) => LanguageModel::context(&**m),
         }
     }
@@ -1056,6 +1077,9 @@ impl LanguageModel for AnyModel {
             AnyState::MiniMax1(s) => s.pos,
             AnyState::Bart(s) => s.pos,
             AnyState::Zamba1(s) => s.pos,
+            AnyState::MiscMoe(s) => s.pos,
+            AnyState::Hybrid2(s) => s.pos,
+            AnyState::Rwkv45(s) => s.pos,
             AnyState::Zamba(s) => s.pos,
         }
     }
@@ -1149,6 +1173,11 @@ fn model_type_of(json: &str) -> Result<(String, Value), FamilyError> {
 
 fn load_safetensors(st: SafeTensors, config: Option<String>) -> Result<AnyModel, FamilyError> {
     let Some(json) = config else {
+        if crate::rwkv45::is_native_rwkv45(&st) {
+            return Ok(AnyModel::Rwkv45(Box::new(
+                crate::rwkv45::Rwkv45Model::load_auto(&st, None)?,
+            )));
+        }
         let cfg = infer_native_rwkv(&st)?;
         return Ok(AnyModel::Ssm(SsmModel::load(cfg, &st, SsmNaming::Native)?));
     };
@@ -1160,6 +1189,41 @@ fn load_safetensors(st: SafeTensors, config: Option<String>) -> Result<AnyModel,
             ..LoadOptions::default()
         };
         return crate::hfmap2::load_hf2(st, &json, opts);
+    }
+    if matches!(
+        mt.as_str(),
+        "rwkv" | "rwkv4" | "rwkv-4" | "rwkv5" | "rwkv-5"
+    ) {
+        return Ok(AnyModel::Rwkv45(Box::new(
+            crate::rwkv45::Rwkv45Model::load_auto(&st, Some(&json))?,
+        )));
+    }
+    if crate::hybrid2::Hybrid2Config::handles(&mt) {
+        let cfg = crate::hybrid2::Hybrid2Config::from_hf_config(&json)?;
+        return Ok(AnyModel::Hybrid2(Box::new(
+            crate::hybrid2::Hybrid2Model::load(
+                cfg,
+                &st,
+                LoadOptions {
+                    prefer_quantized: true,
+                    mmap: true,
+                    ..LoadOptions::default()
+                },
+            )?,
+        )));
+    }
+    if crate::moemisc::handles_hf(&mt) {
+        let opts = LoadOptions {
+            prefer_quantized: true,
+            mmap: true,
+            ..LoadOptions::default()
+        };
+        return crate::moemisc::MiscModel::load_hf(st, &json, opts)
+            .map(|m| AnyModel::MiscMoe(Box::new(m)))
+            .map_err(|e| match e {
+                crate::moemisc::MiscError::Config(s) => FamilyError::Config(s),
+                crate::moemisc::MiscError::Load(s) => FamilyError::Load(s),
+            });
     }
     if crate::hfmap::handles_hf(&mt) {
         let opts = LoadOptions {
@@ -1374,6 +1438,19 @@ pub fn load_any(path: &Path) -> Result<AnyModel, FamilyError> {
             let m = crate::minimax::MiniMaxModel::load(cfg, &src, opts)
                 .map_err(|e| FamilyError::Load(e.to_string()))?;
             return Ok(AnyModel::MiniMax(Box::new(m)));
+        }
+        if crate::moemisc::handles(&arch_name) {
+            let cfg = crate::moemisc::MiscConfig::from_gguf(&f.gguf)
+                .map_err(|e| FamilyError::Config(e.to_string()))?;
+            let src: Arc<dyn crate::loader::WeightFile> = Arc::new(f);
+            let opts = LoadOptions {
+                prefer_quantized: true,
+                mmap: true,
+                ..LoadOptions::default()
+            };
+            let m = crate::moemisc::MiscModel::load(cfg, &src, opts)
+                .map_err(|e| FamilyError::Load(e.to_string()))?;
+            return Ok(AnyModel::MiscMoe(Box::new(m)));
         }
         if crate::gptoss::handles(&arch_name) {
             let cfg = crate::gptoss::GptOssConfig::from_gguf(&f.gguf)
