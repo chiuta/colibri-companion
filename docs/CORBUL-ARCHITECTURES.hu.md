@@ -21,4 +21,4 @@ Eszközhívás, strukturált kimenet, több válasz kérésenként, beágyazáso
 Minden **kis szintetikus modelleken** van tesztelve (saját invariánsok: a gyorsítótár egyenlő az újraszámolással, csúszóablakok, megosztott K/V, útválasztás, kvantált szakértők, a HTTP-válaszok). **Valódi Gemma 4 fájllal semmit sem hasonlítottunk össze.** Ha egy valódi fájl válaszai hibásnak tűnnek, futtasd magad a `corbul serve FÁJL.gguf` parancsot, és küldd el a kimenetét; először a csúszó/globális mintát és a RoPE-táblákat kell ellenőrizni.
 
 ## Még nem támogatott
-OPT, MiniMax, Zamba, kódoló–dekódoló modellek. A corbul néven nevezi őket, és nem találgat.
+Még nem: MiniMax-M1/Text-01, az eredeti Zamba (v1), mT5/BART és a T5-ön kívüli kódoló–dekódoló családok. A T5, MiniMax-M2, OPT (safetensors) és Zamba2 (safetensors) saját modellként fut, csak szintetikus adatokon tesztelve.

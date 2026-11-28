@@ -21,4 +21,4 @@ Tool calls, structured output, several answers per request, embeddings, context 
 All of it is tested on **small synthetic models** (their own invariants: caching equals recomputing, sliding windows, shared K/V, routing, quantised experts, the HTTP replies). **Nothing was compared with a real Gemma 4 file.** If the answers of a real file look wrong, run `corbul serve FILE.gguf` yourself and send its output; the first thing to check is the sliding/global pattern and the RoPE tables.
 
 ## Still not supported
-OPT, MiniMax, Zamba, encoder-decoder models. For them corbul says so by name and does not guess.
+Not yet: MiniMax-M1/Text-01 (lightning attention), the original Zamba (v1), mT5/BART and other encoder-decoder families beyond T5, mixed-vendor multi-GPU. T5, MiniMax-M2, OPT (safetensors) and Zamba2 (safetensors) run as own models, checked on synthetic data only. For the rest corbul says so by name and does not guess.

@@ -21,4 +21,4 @@ Llamadas a herramientas, salida estructurada, varias respuestas por petición, e
 Todo está probado con **modelos sintéticos pequeños** (invariantes propias: caché igual a recalcular, ventanas deslizantes, K/V compartido, enrutado, expertos cuantizados, las respuestas HTTP). **Nada se ha comparado con un archivo Gemma 4 real.** Si las respuestas de un archivo real parecen erróneas, ejecuta tú mismo `corbul serve ARCHIVO.gguf` y envía la salida; lo primero que se revisa es el patrón deslizante/global y las tablas RoPE.
 
 ## Aún no soportado
-OPT, MiniMax, Zamba, modelos codificador-decodificador. corbul los nombra y no adivina.
+Todavía no: MiniMax-M1/Text-01, el Zamba original (v1), mT5/BART y otras familias codificador-decodificador además de T5. T5, MiniMax-M2, OPT (safetensors) y Zamba2 (safetensors) funcionan como modelos propios, probados solo con datos sintéticos.

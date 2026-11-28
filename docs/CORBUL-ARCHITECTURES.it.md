@@ -21,4 +21,4 @@ Chiamate a strumenti, output strutturato, più risposte per richiesta, embedding
 Tutto è provato su **piccoli modelli sintetici** (invarianti proprie: cache uguale al ricalcolo, finestre scorrevoli, K/V condiviso, instradamento, esperti quantizzati, le risposte HTTP). **Nulla è stato confrontato con un vero file Gemma 4.** Se le risposte di un file reale sembrano sbagliate, esegui tu stesso `corbul serve FILE.gguf` e invia l'output; si controllano prima lo schema scorrevole/globale e le tabelle RoPE.
 
 ## Ancora non supportati
-OPT, MiniMax, Zamba, modelli encoder-decoder. corbul li nomina e non indovina.
+Non ancora: MiniMax-M1/Text-01, lo Zamba originale (v1), mT5/BART e altre famiglie encoder-decoder oltre a T5. T5, MiniMax-M2, OPT (safetensors) e Zamba2 (safetensors) girano come modelli propri, provati solo su dati sintetici.

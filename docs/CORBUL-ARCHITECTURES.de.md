@@ -21,4 +21,4 @@ Werkzeugaufrufe, strukturierte Ausgabe, mehrere Antworten je Anfrage, Embeddings
 Alles ist an **kleinen synthetischen Modellen** getestet (eigene Invarianten: Cache gleich Neuberechnung, gleitende Fenster, geteiltes K/V, Routing, quantisierte Experten, die HTTP-Antworten). **Nichts wurde mit einer echten Gemma-4-Datei verglichen.** Wirken die Antworten einer echten Datei falsch, führe `corbul serve DATEI.gguf` selbst aus und schicke die Ausgabe; zuerst prüft man das Muster gleitend/global und die RoPE-Tabellen.
 
 ## Noch nicht unterstützt
-OPT, MiniMax, Zamba, Encoder-Decoder-Modelle. corbul nennt sie beim Namen und rät nicht.
+Noch nicht: MiniMax-M1/Text-01, das ursprüngliche Zamba (v1), mT5/BART und andere Encoder-Decoder-Familien außer T5. T5, MiniMax-M2, OPT (safetensors) und Zamba2 (safetensors) laufen als eigene Modelle, nur an synthetischen Daten geprüft.

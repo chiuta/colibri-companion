@@ -310,7 +310,9 @@ pub fn classify(name: &str) -> Support {
         | "phimoe" => Support::Native(
             "GPT-2 / GPT-J / GPT-NeoX / Falcon / BLOOM / MPT / DBRX / Phi-3.5-MoE (own model, GGUF)",
         ),
-        "opt" => Support::Planned("OPT has no GGUF conversion"),
+        "opt" => Support::Partial(
+            "OPT runs from its Hugging Face safetensors folder (own model); it has no GGUF conversion",
+        ),
         "mixtral" | "qwen2_moe" | "qwen2moe" | "qwen3_moe" | "qwen3moe" => Support::Moe,
         "olmoe" => Support::Planned("OLMoE normalises whole q/k projections, not heads"),
         "gpt_oss" | "gpt-oss" | "gptoss" => Support::Native("gpt-oss (own model, GGUF)"),
@@ -326,6 +328,9 @@ pub fn classify(name: &str) -> Support {
         "deepseek_v2" | "deepseek_v3" | "deepseek2" | "deepseek3" | "kimi_k2" | "kimi-k2" => {
             Support::Native("DeepSeek-V2/V3 / Kimi-K2 (own model, GGUF)")
         }
+        "minimax-m2" | "minimax_m2" | "minimaxm2" => {
+            Support::Native("MiniMax-M2 (own model, GGUF)")
+        }
         "minimax" => Support::Planned("lightning attention and this mixture-of-experts layout"),
         // state-space and recurrent families: run through family::SsmModel
         "mamba" | "falcon_mamba" | "falcon-mamba" | "mamba2" | "rwkv6" | "rwkv-6" | "rwkv7"
@@ -335,13 +340,15 @@ pub fn classify(name: &str) -> Support {
         }
         // attention interleaved with state-space layers: run through hybrid::HybridModel
         "jamba" | "bamba" => Support::Hybrid,
-        "zamba" | "zamba2" => Support::Partial(
-            "the Mamba mixers exist, but Zamba's shared attention block (fed with the embeddings concatenated to the hidden state, with per-use LoRA adapters) is not implemented",
+        "zamba2" => Support::Hybrid,
+        "zamba" => Support::Partial(
+            "the original Zamba (Mamba-1 with multi-head state-space parameters) is not implemented; only Zamba2 is",
         ),
         "granitemoehybrid" | "granite_moe_hybrid" | "falcon_h1" | "nemotron_h" | "lfm2" => {
             Support::Planned("this hybrid layout (parallel or MoE feed-forward blocks)")
         }
-        "t5" | "mt5" | "bart" | "whisper" | "bert" | "roberta" => {
+        "t5" | "t5encoder" => Support::Native("T5 encoder-decoder (own model, GGUF)"),
+        "mt5" | "bart" | "whisper" | "bert" | "roberta" => {
             Support::Planned("encoder / encoder-decoder models")
         }
         "gemma4" | "gemma4_text" => Support::Native("Gemma 4 (own model, GGUF)"),
@@ -663,6 +670,11 @@ pub fn from_hf_config(json: &str) -> Result<Spec, SpecError> {
                     | "deepseek_v2"
                     | "deepseek_v3"
                     | "kimi_k2"
+                    | "minimax-m2"
+                    | "minimax_m2"
+                    | "minimaxm2"
+                    | "t5"
+                    | "t5encoder"
             ) =>
         {
             Support::Planned("this family runs from a GGUF file; its safetensors are not read")
@@ -1102,9 +1114,7 @@ mod tests {
     #[test]
     fn unsupported_families_say_why() {
         assert!(matches!(classify("deepseek_v3"), Support::Native(w) if w.contains("DeepSeek")));
-        assert!(
-            matches!(classify("zamba2"), Support::Partial(w) if w.contains("shared attention"))
-        );
+        assert!(matches!(classify("zamba"), Support::Partial(w) if w.contains("Zamba2")));
         assert!(matches!(classify("rwkv5"), Support::Planned(w) if w.contains("RWKV-6")));
         assert!(matches!(classify("minimax"), Support::Planned(_)));
         assert!(matches!(

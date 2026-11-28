@@ -21,4 +21,4 @@ Apeluri de unelte, ieșire structurată, mai multe răspunsuri per cerere, embed
 Totul e testat pe **modele sintetice mici** (invariante proprii: cache egal cu recalculare, ferestre glisante, K/V partajat, rutare, experți cuantizați, răspunsurile HTTP). **Nimic nu a fost comparat cu un fișier Gemma 4 real.** Dacă răspunsurile unui fișier real par greșite, rulează singur `corbul serve FIȘIER.gguf` și trimite ieșirea; primul lucru de verificat sunt tiparul glisant/global și tabelele RoPE.
 
 ## Încă nesuportate
-OPT, MiniMax, Zamba, modelele encoder-decoder. Pentru ele corbul spune pe nume că nu merg și nu ghicește.
+Încă nu: MiniMax-M1/Text-01 (atenție „lightning”), Zamba original (v1), mT5/BART și alte familii encoder-decoder în afară de T5. T5, MiniMax-M2, OPT (safetensors) și Zamba2 (safetensors) rulează ca modele proprii, verificate doar pe date sintetice. Pentru restul corbul spune pe nume că nu merg și nu ghicește.
