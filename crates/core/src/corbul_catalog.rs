@@ -183,8 +183,8 @@ pub const CORBUL_MODELS: &[CorbulModel] = &[
         moe: None,
         dtype_printed: true,
         third_party: true,
-        note_ro: "Gemma 4 12B, cuantizare QAT Q4_K_XL (unsloth). Pentru imagini e nevoie si de mmproj-F16.gguf (175 MB, in acelasi repo).",
-        note_en: "Gemma 4 12B, QAT Q4_K_XL quant (unsloth). Image input also needs mmproj-F16.gguf (175 MB, same repo).",
+        note_ro: "Gemma 4 12B, cuantizare QAT Q4_K_XL (unsloth). Pentru imagini e nevoie si de mmproj-F16.gguf (175 MB, in acelasi repo); corbul nu serveste inca imagini, deci nu e descarcat.",
+        note_en: "Gemma 4 12B, QAT Q4_K_XL quant (unsloth). Image input also needs mmproj-F16.gguf (175 MB, same repo); corbul does not serve images yet, so it is not downloaded.",
     },
     CorbulModel {
         family: "gemma3",

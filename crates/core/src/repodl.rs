@@ -300,7 +300,7 @@ pub fn kill_tree(child: &mut Child) {
     }
     #[cfg(windows)]
     {
-        let mut c = std::process::Command::new(crate::proc::system_exe("taskkill.exe"));
+        let mut c = std::process::Command::new(crate::proc::system_exe(r"System32\taskkill.exe"));
         c.args(["/PID", &pid.to_string(), "/T", "/F"])
             .stdout(Stdio::null())
             .stderr(Stdio::null());

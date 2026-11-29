@@ -58,13 +58,8 @@ pub fn pick_folder(title: &str) -> Picked {
             "System32\\WindowsPowerShell\\v1.0\\powershell.exe",
         ));
         // the title travels in the environment, never inside the script text
-        c.env("CC_TITLE", title).args([
-            "-NoProfile",
-            "-STA",
-            "-NonInteractive",
-            "-Command",
-            WINDOWS_SCRIPT,
-        ]);
+        c.env("CC_TITLE", title)
+            .args(["-NoProfile", "-STA", "-Command", WINDOWS_SCRIPT]);
         run_picker(c)
     }
     #[cfg(target_os = "macos")]
