@@ -1539,7 +1539,11 @@ fn plan_hqq(
     let [rows, cols] = dims[..] else {
         return Err(format!("HQQ shape {dims:?} is not [out, in]"));
     };
-    let (group, numel) = (group as usize, rows * cols);
+    // sizes come from the file: a product that overflows is a corrupt shape, not a panic
+    let group = group as usize;
+    let Some(numel) = rows.checked_mul(cols) else {
+        return Err(format!("HQQ shape {rows}x{cols} is too large"));
+    };
     if rows == 0 || cols == 0 || !numel.is_multiple_of(group) {
         return Err(format!("group_size {group} does not divide {rows}x{cols}"));
     }
@@ -3661,6 +3665,125 @@ mod tests {
             ),
         );
         assert!(e.contains("4-bit"), "{e}");
+    }
+
+    /// Files that lie: wrong shapes, short or long data, other element types, missing companions,
+    /// flipped bytes. Whatever the layout, opening and reading must end in an error or in numbers,
+    /// never in a panic, and never in an allocation sized by a shape the file cannot back.
+    #[test]
+    fn hostile_quantised_files_never_panic() {
+        let mut r = Rng(0xBAD_5EED);
+        let dims = [
+            0usize, 1, 2, 3, 5, 7, 8, 9, 31, 32, 33, 63, 64, 65, 127, 128, 129, 255, 256, 257,
+            1000, 4096, 16_384,
+        ];
+        let kinds = [
+            "F16", "F32", "BF16", "I32", "I16", "I64", "U8", "I8", "BOOL",
+        ];
+        let mut seeds: Vec<(Vec<T>, String)> = Vec::new();
+        let l = lin(&mut r, 24, 256, 4, 64, (false, false, false));
+        seeds.push((
+            gptq_tensors(&l, "m", false, true),
+            cfg(4, 64, false, false, ""),
+        ));
+        seeds.push((
+            gptq_tensors(&l, "m", true, true),
+            cfg(4, 64, false, true, ""),
+        ));
+        let la = lin(&mut r, 24, 256, 4, 64, (false, false, true));
+        seeds.push((
+            awq_fast_tensors(&la, "m"),
+            r#"{"model_type":"llama","quantization_config":{"quant_method":"awq","bits":4,"group_size":64,"version":"gemv_fast"}}"#
+                .to_string(),
+        ));
+        for bits in [4u32, 3, 8] {
+            let (ts, _) = hqq_tensors(&mut r, 16, 128, bits, 64, 1);
+            seeds.push((
+                ts,
+                r#"{"model_type":"llama","quantization_config":{"quant_method":"hqq"}}"#
+                    .to_string(),
+            ));
+        }
+        let (ts, _) = m24_tensors(&mut r, 64, 128, 4, 128);
+        seeds.push((
+            ts,
+            r#"{"model_type":"llama","quantization_config":{"quant_method":"gptq","bits":4,"group_size":128,"checkpoint_format":"marlin_24"}}"#
+                .to_string(),
+        ));
+        // more rounds when hunting: GPTQ_FUZZ_ROUNDS=5000 cargo test hostile_quantised
+        let rounds: usize = std::env::var("GPTQ_FUZZ_ROUNDS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(120);
+        let mut panics = Vec::new();
+        for (si, (seed, config)) in seeds.iter().enumerate() {
+            for round in 0..rounds {
+                let mut ts = seed.clone();
+                for _ in 0..1 + r.next() % 3 {
+                    if ts.is_empty() {
+                        break;
+                    }
+                    let i = r.next() as usize % ts.len();
+                    match r.next() % 6 {
+                        0 => {
+                            let n = ts[i].2.len().max(1);
+                            if ts[i].2.is_empty() {
+                                ts[i].2.push(1);
+                            }
+                            let k = r.next() as usize % n;
+                            ts[i].2[k] = dims[r.next() as usize % dims.len()];
+                        }
+                        1 => {
+                            let keep = r.next() as usize % (ts[i].3.len() + 1);
+                            ts[i].3.truncate(keep);
+                        }
+                        2 => {
+                            let more = 1 + r.next() as usize % 97;
+                            ts[i].3.extend(std::iter::repeat_n(0xA5u8, more));
+                        }
+                        3 => {
+                            ts.remove(i);
+                        }
+                        4 => {
+                            for _ in 0..8 {
+                                if !ts[i].3.is_empty() {
+                                    let k = r.next() as usize % ts[i].3.len();
+                                    ts[i].3[k] ^= 1 << (r.next() % 8);
+                                }
+                            }
+                        }
+                        _ => ts[i].1 = kinds[r.next() as usize % kinds.len()],
+                    }
+                }
+                let config = config.clone();
+                let d = tmpdir();
+                let dd = d.clone();
+                let out = std::panic::catch_unwind(move || {
+                    let d = dd;
+                    write(&d.join("model.safetensors"), &ts);
+                    std::fs::write(d.join("config.json"), &config).unwrap();
+                    let Ok(st) = SafeTensors::open(&d) else {
+                        return;
+                    };
+                    for info in st.infos() {
+                        let _ = st.read_raw(&info.name, false);
+                        let _ = st.read_raw(&info.name, true);
+                        let rows = info.dims.first().copied().unwrap_or(0) as usize;
+                        let cols = info.dims.get(1).copied().unwrap_or(0) as usize;
+                        if rows > 0 && cols > 0 && rows.saturating_mul(cols) <= 1 << 22 {
+                            let _ = st.read(&info.name);
+                            let _ = st.read_range(&info.name, cols, cols.min(64));
+                            let _ = st.read_range_raw(&info.name, cols, 1, cols, false);
+                        }
+                    }
+                });
+                let _ = std::fs::remove_dir_all(&d);
+                if out.is_err() {
+                    panics.push((si, round));
+                }
+            }
+        }
+        assert!(panics.is_empty(), "panics at (seed, round): {panics:?}");
     }
 
     // ------------------------------------------------------------------------------------ Marlin

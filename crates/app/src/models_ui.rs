@@ -40,6 +40,8 @@ impl CompanionApp {
             "You can keep several models on this computer and switch between them any time. Only one runs at a time, so memory isn't overloaded.",
         ));
         ui.add_space(6.0);
+        self.engine_switch(ui);
+        ui.add_space(6.0);
         self.corbul_models_section(ui);
         ui.add_space(6.0);
         self.light_models_section(ui);
@@ -206,6 +208,54 @@ impl CompanionApp {
         );
     }
 
+    /// Which engine runs a `.gguf`: corbul (Companion's own) or colibri (native, converts first).
+    pub fn engine_switch(&mut self, ui: &mut Ui) {
+        let p = self.p;
+        if self.corbul_bin.is_none() {
+            muted(
+                ui,
+                &p,
+                self.t(
+                    "Motorul propriu (corbul) nu a fost găsit lângă aplicație: fișierele .gguf se convertesc cu colibri.",
+                    "The app's own engine (corbul) was not found next to the app: .gguf files are converted with colibri.",
+                ),
+            );
+            return;
+        }
+        let mut corbul = self.s.prefer_corbul;
+        ui.horizontal_wrapped(|ui| {
+            ui.label(
+                RichText::new(self.t("Motor pentru fișiere .gguf:", "Engine for .gguf files:"))
+                    .semibold(),
+            );
+            ui.selectable_value(
+                &mut corbul,
+                true,
+                self.t("corbul (propriu, direct)", "corbul (own, direct)"),
+            );
+            ui.selectable_value(
+                &mut corbul,
+                false,
+                self.t(
+                    "colibri (nativ, cu conversie)",
+                    "colibri (native, converts first)",
+                ),
+            );
+        });
+        muted(
+            ui,
+            &p,
+            self.t(
+                "corbul pornește fișierul direct și răspunde pe adresa din Setări (implicit 127.0.0.1:8000), deci CartaColibri și alte programe îl văd. Modelele pe care le rulează doar colibri nu sunt afectate.",
+                "corbul starts the file directly and answers on the address from Settings (127.0.0.1:8000 by default), so CartaColibri and other programs see it. Models only colibri runs are not affected.",
+            ),
+        );
+        if corbul != self.s.prefer_corbul {
+            self.s.prefer_corbul = corbul;
+            let _ = self.s.save();
+        }
+    }
+
     /// "Load models from a folder": folders to look in, and the GGUF files found there.
     fn folders_section(&mut self, ui: &mut Ui, busy: bool) {
         let p = self.p;
@@ -235,6 +285,11 @@ impl CompanionApp {
                         .desired_width(340.0)
                         .hint_text(hint),
                 );
+                ui.add_enabled_ui(!self.folder_picking, |ui| {
+                    if secondary_button(ui, self.t("Alege folderul…", "Choose folder…")).clicked() {
+                        self.pick_folder_for(crate::app::FolderFor::Archive);
+                    }
+                });
                 ui.add_enabled_ui(!self.folder_input.trim().is_empty(), |ui| {
                     if secondary_button(ui, self.t("Adaugă folderul", "Add folder")).clicked() {
                         let d = self.folder_input.trim().trim_matches('"').to_string();
@@ -340,29 +395,49 @@ impl CompanionApp {
                         ui.label(RichText::new(m).small().color(p.warn));
                     }
                     self.scout_lines(ui, &g.first);
-                    ui.add_enabled_ui(!busy && g.missing.is_empty(), |ui| {
-                        if primary_button(ui, &p, self.t("Convertește și folosește", "Convert and use"))
-                            .clicked()
-                        {
-                            self.use_existing_model(g.first.clone());
+                    let ready = !busy && g.missing.is_empty();
+                    let has_corbul = self.corbul_bin.is_some();
+                    let corbul_first = has_corbul && self.s.prefer_corbul;
+                    ui.horizontal_wrapped(|ui| {
+                        // the chosen engine gets the main button, the other one stays available
+                        for pass in 0..2 {
+                            let corbul_pass = (pass == 0) == corbul_first;
+                            let main = pass == 0;
+                            if corbul_pass {
+                                if !has_corbul {
+                                    continue;
+                                }
+                                let label = self.t("Rulează cu corbul (motor propriu)", "Run with corbul");
+                                ui.add_enabled_ui(ready, |ui| {
+                                    let r = if main {
+                                        primary_button(ui, &p, label)
+                                    } else {
+                                        secondary_button(ui, label)
+                                    };
+                                    if r.on_hover_text(self.t(
+                                        "Motorul propriu al aplicației: pornește fișierul direct, fără conversie, și răspunde pe adresa din Setări. Mai lent decât colibri pe modele mari.",
+                                        "The app's own engine: starts the file directly, without conversion, and answers on the address from Settings. Slower than colibri on large models.",
+                                    ))
+                                    .clicked()
+                                    {
+                                        self.run_with_corbul(g.first.clone());
+                                    }
+                                });
+                            } else {
+                                let label = self.t("Convertește și folosește", "Convert and use");
+                                ui.add_enabled_ui(ready, |ui| {
+                                    let r = if main {
+                                        primary_button(ui, &p, label)
+                                    } else {
+                                        secondary_button(ui, label)
+                                    };
+                                    if r.clicked() {
+                                        self.use_existing_model_as(g.first.clone(), true);
+                                    }
+                                });
+                            }
                         }
                     });
-                    if self.corbul_bin.is_some() {
-                        ui.add_enabled_ui(!busy && g.missing.is_empty(), |ui| {
-                            if secondary_button(
-                                ui,
-                                self.t("Rulează cu corbul (motor propriu)", "Run with corbul"),
-                            )
-                            .on_hover_text(self.t(
-                                "Pentru fișiere pe care colibri nu le acceptă (de exemplu Gemma). Mai lent decât colibri pe modele mari.",
-                                "For files colibri cannot import (Gemma, for example). Slower than colibri on large models.",
-                            ))
-                            .clicked()
-                            {
-                                self.run_with_corbul(g.first.clone());
-                            }
-                        });
-                    }
                 });
                 ui.add_space(4.0);
             }

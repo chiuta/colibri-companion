@@ -28,6 +28,21 @@ pub struct CorbulDl {
     cancelled: Arc<AtomicBool>,
 }
 
+impl Drop for CorbulDl {
+    /// Closing the window, or any other way this record goes away, must not leave a download
+    /// running that nobody can stop. The half-written file stays for the next try.
+    fn drop(&mut self) {
+        if let Ok(mut c) = self.child.lock() {
+            if matches!(c.try_wait(), Ok(None)) {
+                repodl::kill_tree(&mut c);
+            }
+        }
+    }
+}
+
+/// How long a look at the disk stays valid.
+const DISK_TTL: std::time::Duration = std::time::Duration::from_secs(3);
+
 /// What is on disk for a catalogue entry.
 #[derive(Clone, Debug, PartialEq)]
 pub enum OnDisk {
@@ -63,8 +78,11 @@ pub fn on_disk(dest: &std::path::Path, m: &cc::CorbulModel) -> OnDisk {
             any = true;
         }
     }
-    if whole == m.files.len() && !m.files.is_empty() {
-        let run = if matches!(m.format, cc::Format::Gguf) {
+    // a safetensors model is a folder: without its config.json it cannot start
+    let gguf = matches!(m.format, cc::Format::Gguf);
+    if whole == m.files.len() && !m.files.is_empty() && (gguf || dest.join("config.json").is_file())
+    {
+        let run = if gguf {
             dest.join(m.files[0])
         } else {
             dest.to_path_buf()
@@ -134,6 +152,13 @@ impl CompanionApp {
         };
         let python = match &self.python {
             crate::app::Probe::Found(p) => p.clone(),
+            crate::app::Probe::Pending => {
+                self.toast(self.t(
+                    "Încă caut Python, necesar descărcării. Încearcă din nou în câteva secunde.",
+                    "Still looking for Python, which the download needs. Try again in a few seconds.",
+                ));
+                return;
+            }
             _ => {
                 self.toast(self.t(
                     "Descărcarea are nevoie de Python 3.10 sau mai nou, care nu a fost găsit.",
@@ -143,7 +168,21 @@ impl CompanionApp {
             }
         };
         // room first: what is still missing plus a little slack, on the disk that holds the folder
-        let need_gb = m.size_bytes as f64 / 1e9;
+        let dest0 = repodl::dest_folder(&root, m.repo);
+        let present: u64 = m
+            .files
+            .iter()
+            .map(|f| {
+                let p = dest0.join(f);
+                let mut part = p.clone().into_os_string();
+                part.push(".part");
+                [p, PathBuf::from(part)]
+                    .iter()
+                    .filter_map(|x| std::fs::metadata(x).ok().map(|md| md.len()))
+                    .sum::<u64>()
+            })
+            .sum();
+        let need_gb = m.size_bytes.saturating_sub(present) as f64 / 1e9;
         if let Some(free) = models::free_gb_at(&root) {
             if free < need_gb + 0.5 {
                 self.toast(
@@ -182,6 +221,7 @@ impl CompanionApp {
         let child = Arc::new(Mutex::new(child));
         let cancelled = Arc::new(AtomicBool::new(false));
         self.corbul_dl_error = None;
+        self.corbul_disk.clear();
         self.corbul_dl = Some(CorbulDl {
             repo: m.repo,
             file: String::new(),
@@ -191,36 +231,35 @@ impl CompanionApp {
             cancelled,
         });
         self.spawn(move |tx| {
-            use std::io::{BufRead, BufReader, Read};
+            use std::io::Read;
             let err = std::thread::spawn(move || {
-                let mut text = String::new();
-                if let Some(mut e) = stderr {
-                    let _ = e.read_to_string(&mut text);
+                let mut bytes = Vec::new();
+                if let Some(e) = stderr {
+                    // bounded, and never stopped by bytes that are not text
+                    let _ = e.take(1 << 20).read_to_end(&mut bytes);
                 }
-                text
+                String::from_utf8_lossy(&bytes).into_owned()
             });
             let mut finished = false;
             if let Some(out) = stdout {
-                for line in BufReader::new(out).lines().map_while(Result::ok) {
-                    match repodl::parse_line(&line) {
-                        Some(repodl::Line::File(f)) => {
-                            let _ = tx.send(Event::CorbulDlProgress {
-                                done: 0,
-                                total: 0,
-                                file: f,
-                            });
-                        }
-                        Some(repodl::Line::Progress { done, total }) => {
-                            let _ = tx.send(Event::CorbulDlProgress {
-                                done,
-                                total,
-                                file: String::new(),
-                            });
-                        }
-                        Some(repodl::Line::Done) => finished = true,
-                        None => {}
+                repodl::read_lines(out, |line| match repodl::parse_line(line) {
+                    Some(repodl::Line::File(f)) => {
+                        let _ = tx.send(Event::CorbulDlProgress {
+                            done: 0,
+                            total: 0,
+                            file: f,
+                        });
                     }
-                }
+                    Some(repodl::Line::Progress { done, total }) => {
+                        let _ = tx.send(Event::CorbulDlProgress {
+                            done,
+                            total,
+                            file: String::new(),
+                        });
+                    }
+                    Some(repodl::Line::Done) => finished = true,
+                    None => {}
+                });
             }
             let ok = child
                 .lock()
@@ -249,7 +288,7 @@ impl CompanionApp {
         if let Some(d) = &self.corbul_dl {
             d.cancelled.store(true, Ordering::SeqCst);
             if let Ok(mut c) = d.child.lock() {
-                let _ = c.kill();
+                repodl::kill_tree(&mut c);
             }
         }
     }
@@ -277,6 +316,7 @@ impl CompanionApp {
                 self.corbul_dl_error = Some((d.repo.to_string(), e));
             }
         }
+        self.corbul_disk.clear();
         // the new files show up in "Load models from a folder" and in the installed list
         self.gguf_scanned = false;
         self.installed_read = None;
@@ -325,7 +365,18 @@ impl CompanionApp {
                 );
             }
         }
-        let state = dest.as_deref().map_or(OnDisk::Nothing, |d| on_disk(d, m));
+        let state = match dest.as_deref() {
+            None => OnDisk::Nothing,
+            Some(d) => match self.corbul_disk.get(m.repo) {
+                Some((at, s)) if at.elapsed() < DISK_TTL => s.clone(),
+                _ => {
+                    let s = on_disk(d, m);
+                    self.corbul_disk
+                        .insert(m.repo, (std::time::Instant::now(), s.clone()));
+                    s
+                }
+            },
+        };
         let other_running = self.corbul_dl.is_some();
         let busy = self.phase() == crate::app::Phase::Installing || self.install_spawning;
         ui.horizontal_wrapped(|ui| match &state {
@@ -566,6 +617,35 @@ mod tests {
             Some("http://127.0.0.1:1".into()),
             false,
         )
+    }
+
+    /// Every name the downloader will be given comes from the catalogue: all of them must pass the
+    /// same checks the downloader applies, and no two entries may share a folder.
+    #[test]
+    fn every_catalogue_download_is_well_formed() {
+        let mut folders = std::collections::HashSet::new();
+        for m in cc::CORBUL_MODELS {
+            assert!(repodl::valid_repo(m.repo), "{}", m.repo);
+            assert!(!m.files.is_empty(), "{}", m.repo);
+            for f in m.files {
+                assert!(repodl::valid_file(f), "{}: {f}", m.repo);
+            }
+            assert!(m.size_bytes > 0, "{}", m.repo);
+            // a repository listed twice (two families on one model) shares its folder on purpose
+            let dest = repodl::dest_folder(std::path::Path::new("/m"), m.repo);
+            assert_eq!(dest.parent(), Some(std::path::Path::new("/m")));
+            folders.insert(dest);
+        }
+        assert!(!folders.is_empty());
+    }
+
+    #[test]
+    fn older_settings_files_keep_corbul_as_the_engine() {
+        // a settings file written before the engine switch existed
+        let s: Settings = serde_json::from_str(r#"{"lang":"En"}"#).unwrap();
+        assert!(s.prefer_corbul);
+        let s: Settings = serde_json::from_str(r#"{"prefer_corbul":false}"#).unwrap();
+        assert!(!s.prefer_corbul);
     }
 
     #[test]

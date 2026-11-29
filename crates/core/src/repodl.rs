@@ -10,7 +10,7 @@
 
 use crate::locate::PythonCmd;
 use crate::proc::hide_window;
-use std::io;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Stdio};
 
@@ -19,7 +19,11 @@ const HOST: &str = "https://huggingface.co";
 /// Run as `python -I -c SCRIPT JSON`. Prints `F <file>` when a file starts, `P <done> <total>`
 /// while bytes arrive (all files together) and `OK` at the end; failures go to stderr.
 const SCRIPT: &str = r#"
-import json, os, shutil, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import json, os, re, shutil, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
 cfg = json.loads(sys.argv[1])
 base, repo = cfg["base"].rstrip("/"), cfg["repo"]
 dest = os.path.abspath(cfg["dest"])
@@ -34,12 +38,18 @@ class Https(urllib.request.HTTPRedirectHandler):
         return urllib.request.HTTPRedirectHandler.redirect_request(self, r, fp, code, msg, headers, newurl)
 opener = urllib.request.build_opener(Https)
 
+class Retry(Exception):
+    pass
+
 def say(*a):
     print(*a, flush=True)
 
 def safe(name):
-    return bool(name) and not name.startswith("/") and "\\" not in name and ".." not in name.split("/") \
-        and not any(ord(c) < 32 for c in name)
+    # relative, no "..", no drive letter or stream (":"), no backslash, no control character, and no
+    # part that Windows would quietly rewrite (trailing dot or space)
+    if not name or name.startswith("/") or "\\" in name or ":" in name or any(ord(c) < 32 for c in name):
+        return False
+    return all(p and p not in (".", "..") and not p.endswith((".", " ")) for p in name.split("/"))
 
 sizes = {}
 try:
@@ -52,14 +62,19 @@ except Exception:
     pass  # sizes then come from the server while downloading
 
 wanted = [f for f in cfg["files"] if safe(f)]
+if len(wanted) != len(cfg["files"]):
+    sys.exit("a file name is not valid")
 if extras:
-    # what a safetensors model needs beside its weights: configuration and tokenizer, never big files
+    # what a safetensors model needs beside its weights: configuration and tokenizer, never big
+    # files. They go first: they are small, and a model folder without config.json cannot start.
+    small = []
     for path, size in sorted(sizes.items()):
         low = path.lower()
         if path in wanted or "/" in path or size > 20_000_000 or not safe(path):
             continue
         if low.endswith((".json", ".jinja", ".tiktoken", ".model")) or low.startswith(("vocab", "merges")):
-            wanted.append(path)
+            small.append(path)
+    wanted = small + wanted
 if not wanted:
     sys.exit("nothing to download")
 
@@ -70,10 +85,14 @@ if total > limit:
     sys.exit("the download is larger than expected")
 
 os.makedirs(dest, exist_ok=True)
+if os.path.islink(dest):
+    sys.exit("the destination is a link: refusing to write through it")
 have_now = 0
 for f in wanted:
     t = os.path.join(dest, *f.split("/"))
     for p in (t, t + ".part"):
+        if os.path.islink(p):
+            sys.exit("%s is a link: refusing to write through it" % f)
         if os.path.isfile(p):
             have_now += min(os.path.getsize(p), sizes.get(f, os.path.getsize(p)))
 need = max(total - have_now, 0)
@@ -87,7 +106,42 @@ def progress(done, force=False):
     now = time.monotonic()
     if force or now - last[0] > 0.2:
         last[0] = now
-        say("P", min(done_before + done, max(total, done_before + done)), total)
+        say("P", min(done_before + done, total), total)
+
+def attempt(url, part, want, have):
+    """One try, resuming from `have` bytes. Returns normally when the file is whole."""
+    headers = dict(UA)
+    if have:
+        headers["Range"] = "bytes=%d-" % have
+    with opener.open(urllib.request.Request(url, headers=headers), timeout=60) as r:
+        status = getattr(r, "status", 200)
+        if have and status == 206:
+            m = re.match(r"\s*bytes\s+(\d+)-(\d+)?/(\d+|\*)", r.headers.get("Content-Range") or "")
+            if not m or int(m.group(1)) != have:
+                os.remove(part)  # an answer for another range: never glue it on
+                raise Retry("the server answered another range")
+        elif have:
+            have = 0  # the server ignored the range: the file starts again
+        length = r.headers.get("Content-Length")
+        expect = have + int(length) if length and length.isdigit() else want
+        if want and expect and expect != want:
+            raise RuntimeError("the server's size for this file differs from the repository listing")
+        if expect > limit:
+            raise RuntimeError("the download is larger than expected")
+        with open(part, "ab" if have else "wb") as out:
+            got = have
+            while True:
+                chunk = r.read(1 << 20)
+                if not chunk:
+                    break
+                out.write(chunk)
+                got += len(chunk)
+                if got > limit:
+                    raise RuntimeError("the download is larger than expected")
+                progress(got)
+        # a connection that closes early is not an error to urllib: compare with what was promised
+        if expect and got != expect:
+            raise Retry("the connection closed after %d of %d bytes" % (got, expect))
 
 def pull(name):
     global done_before
@@ -101,62 +155,45 @@ def pull(name):
     url = "%s/%s/resolve/main/%s" % (base, repo, urllib.parse.quote(name, safe="/"))
     say("F", name)
     last_error = None
-    for attempt in range(4):
+    for tries in range(4):
         have = os.path.getsize(part) if os.path.isfile(part) else 0
         if want and have > want:
             os.remove(part)
             have = 0
         if want and have == want:
+            last_error = None
             break
-        headers = dict(UA)
-        if have:
-            headers["Range"] = "bytes=%d-" % have
         try:
-            with opener.open(urllib.request.Request(url, headers=headers), timeout=60) as r:
-                if have and getattr(r, "status", 200) != 206:
-                    have = 0  # the server ignored the range: start the file again
-                if not want:
-                    length = int(r.headers.get("Content-Length") or 0)
-                    if length:
-                        want_now = have + length
-                        if want_now > limit:
-                            raise RuntimeError("the download is larger than expected")
-                with open(part, "ab" if have else "wb") as out:
-                    got = have
-                    while True:
-                        chunk = r.read(1 << 20)
-                        if not chunk:
-                            break
-                        out.write(chunk)
-                        got += len(chunk)
-                        if got > limit:
-                            raise RuntimeError("the download is larger than expected")
-                        progress(got)
+            attempt(url, part, want, have)
             last_error = None
             break
         except urllib.error.HTTPError as e:
             if e.code == 416 and have:
-                break  # nothing more to read: the size check below decides
-            if e.code in (401, 403):
+                os.remove(part)  # more bytes asked for than exist: start again
+                last_error = e
+            elif e.code in (401, 403):
                 raise RuntimeError("%s needs a Hugging Face login (HTTP %d)" % (repo, e.code))
-            if e.code == 404:
+            elif e.code == 404:
                 raise RuntimeError("%s was not found in %s (HTTP 404)" % (name, repo))
-            last_error = e
+            else:
+                last_error = e
         except RuntimeError:
             raise
         except urllib.error.URLError as e:
             last_error = e
             if "CERTIFICATE" in str(e).upper() and shutil.which("curl") and secure:
-                # python.org builds on macOS have no certificates: curl uses the system's
+                # python.org builds on macOS have no certificates: curl uses the system's. Its
+                # output is not ours: if this script is stopped, no pipe stays open behind it.
                 code = subprocess.run(["curl", "-fL", "--retry", "2", "-C", "-", "--proto", "=https",
-                                       "--proto-redir", "=https", "-o", part, "--", url]).returncode
+                                       "--proto-redir", "=https", "-o", part, "--", url],
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
                 if code == 0:
                     last_error = None
                     break
                 raise RuntimeError("%s (curl also failed: %d)" % (e, code))
         except Exception as e:
             last_error = e
-        time.sleep(2 * (attempt + 1))
+        time.sleep(1 + 2 * tries)
     if last_error is not None:
         raise RuntimeError("%s: %s" % (name, last_error))
     size = os.path.getsize(part) if os.path.isfile(part) else -1
@@ -220,13 +257,16 @@ pub fn valid_repo(repo: &str) -> bool {
     }
 }
 
-/// A file path inside the repository: relative, no `..`, no backslash or control characters.
+/// A file path inside the repository: relative, no `..`, no drive letter or stream (`:`), no
+/// backslash or control character, and no part Windows would rewrite (a trailing dot or space).
 pub fn valid_file(name: &str) -> bool {
     !name.is_empty()
         && !name.starts_with('/')
-        && !name.contains('\\')
+        && !name.contains(['\\', ':'])
         && !name.chars().any(char::is_control)
-        && name.split('/').all(|p| !p.is_empty() && p != "..")
+        && name
+            .split('/')
+            .all(|p| !p.is_empty() && p != "." && p != ".." && !p.ends_with(['.', ' ']))
 }
 
 /// The folder a repository's files go to: `<models folder>/<owner>__<name>`, so two authors
@@ -244,6 +284,50 @@ pub struct Job<'a> {
     pub total_hint: u64,
     /// Also fetch the small configuration and tokenizer files (safetensors models need them).
     pub with_config: bool,
+}
+
+/// Stops the download and anything it started. The half-written file stays, so a later
+/// download continues it.
+pub fn kill_tree(child: &mut Child) {
+    let pid = child.id();
+    #[cfg(unix)]
+    {
+        let _ = std::process::Command::new("kill")
+            .args(["-KILL", "--", &format!("-{pid}")])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+    #[cfg(windows)]
+    {
+        let mut c = std::process::Command::new(crate::proc::system_exe("taskkill.exe"));
+        c.args(["/PID", &pid.to_string(), "/T", "/F"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        hide_window(&mut c);
+        let _ = c.status();
+    }
+    let _ = child.kill();
+}
+
+/// Reads the downloader's output without ever stopping on bytes that are not text: a pipe that
+/// is no longer read would block the downloader for good.
+pub fn read_lines(r: impl std::io::Read, mut each: impl FnMut(&str)) {
+    use std::io::BufRead;
+    let mut r = std::io::BufReader::new(r);
+    let mut buf = Vec::new();
+    loop {
+        buf.clear();
+        // a line that never ends cannot eat the memory either
+        let n = (&mut r)
+            .take(1 << 16)
+            .read_until(b'\n', &mut buf)
+            .unwrap_or(0);
+        if n == 0 {
+            break;
+        }
+        each(String::from_utf8_lossy(&buf).trim_end());
+    }
 }
 
 /// Starts the download; read `stdout` for [`Line`]s and `stderr` for the reason of a failure.
@@ -266,12 +350,16 @@ pub(crate) fn spawn_from(python: &PythonCmd, job: &Job, base: &str) -> io::Resul
     if base != HOST && !(cfg!(test) && base.starts_with("http://127.0.0.1")) {
         return Err(bad("only Hugging Face over https is used"));
     }
+    // a path that is not text cannot be passed to the script: say so instead of panicking
+    let Some(dest) = job.dest.to_str() else {
+        return Err(bad("the folder name is not valid text"));
+    };
     let limit = job.total_hint.saturating_mul(2).saturating_add(1 << 30);
     let cfg = serde_json::json!({
         "base": base,
         "repo": job.repo,
         "files": job.files,
-        "dest": job.dest,
+        "dest": dest,
         "extras": job.with_config,
         "limit": limit,
         "total": job.total_hint,
@@ -279,6 +367,12 @@ pub(crate) fn spawn_from(python: &PythonCmd, job: &Job, base: &str) -> io::Resul
     let mut c = python.command();
     c.args(["-I", "-c", SCRIPT, &cfg.to_string()]);
     hide_window(&mut c);
+    // its own process group (Unix), so stopping it also stops curl, which it may start
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        c.process_group(0);
+    }
     let child = c
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -318,7 +412,23 @@ mod tests {
             assert!(!valid_repo(bad), "{bad:?}");
         }
         assert!(valid_file("UD-Q4_K_XL/x-00001-of-00002.gguf") && valid_file("m.gguf"));
-        for bad in ["", "/etc/passwd", "../x", "a/../x", "a//b", "a\\b", "a\nb"] {
+        for bad in [
+            "",
+            "/etc/passwd",
+            "../x",
+            "a/../x",
+            "a//b",
+            "a\\b",
+            "a\nb",
+            "C:evil.gguf",
+            "C:\\x",
+            "a:b",
+            "x.gguf::$DATA",
+            "dir./x",
+            "dir /x",
+            "x.",
+            "./x",
+        ] {
             assert!(!valid_file(bad), "{bad:?}");
         }
         assert_eq!(
@@ -348,6 +458,320 @@ mod tests {
         };
         assert!(spawn(&py, &bad_repo).is_err());
         assert!(!dest.exists());
+    }
+
+    /// A server that answers each request with exactly the bytes `reply` gives for it, then closes.
+    /// `reply(n, request_text)`; the listing request is number 0, so `None`/404 leaves sizes unknown.
+    #[cfg(not(windows))]
+    fn raw_server(
+        reply: impl Fn(usize, &str) -> Vec<u8> + Send + 'static,
+    ) -> (
+        String,
+        std::sync::Arc<std::sync::atomic::AtomicBool>,
+        std::thread::JoinHandle<()>,
+    ) {
+        use std::io::Write;
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+        let stop = std::sync::Arc::new(AtomicBool::new(false));
+        let st = stop.clone();
+        let h = std::thread::spawn(move || {
+            let mut n = 0usize;
+            while !st.load(Ordering::SeqCst) {
+                let Ok((mut c, _)) = listener.accept() else {
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                    continue;
+                };
+                c.set_nonblocking(false).unwrap();
+                let mut req = Vec::new();
+                let mut b = [0u8; 1024];
+                while !req.windows(4).any(|w| w == b"\r\n\r\n") {
+                    match c.read(&mut b) {
+                        Ok(0) | Err(_) => break,
+                        Ok(k) => req.extend_from_slice(&b[..k]),
+                    }
+                }
+                let out = reply(n, &String::from_utf8_lossy(&req));
+                n += 1;
+                let _ = c.write_all(&out);
+                let _ = c.flush();
+            }
+        });
+        (base, stop, h)
+    }
+
+    #[cfg(not(windows))]
+    fn http(status: &str, headers: &[(&str, String)], body: &[u8]) -> Vec<u8> {
+        let mut v = format!("HTTP/1.1 {status}\r\n").into_bytes();
+        for (k, val) in headers {
+            v.extend(format!("{k}: {val}\r\n").bytes());
+        }
+        v.extend(b"Connection: close\r\n\r\n");
+        v.extend_from_slice(body);
+        v
+    }
+
+    #[cfg(not(windows))]
+    fn run_job(py: &PythonCmd, job: &Job, base: &str) -> (bool, String) {
+        let mut child = spawn_from(py, job, base).unwrap();
+        let mut err = String::new();
+        let mut out = String::new();
+        child
+            .stdout
+            .take()
+            .unwrap()
+            .read_to_string(&mut out)
+            .unwrap();
+        child
+            .stderr
+            .take()
+            .unwrap()
+            .read_to_string(&mut err)
+            .unwrap();
+        (child.wait().unwrap().success(), err)
+    }
+
+    /// A connection that closes early is not an error to urllib. The file must not be accepted
+    /// short, and the retry must continue where it stopped, even when the listing is unreadable.
+    #[cfg(not(windows))]
+    #[test]
+    fn a_truncated_answer_is_retried_not_accepted() {
+        let Some(py) = crate::locate::find_python() else {
+            return;
+        };
+        let mut body = b"GGUF".to_vec();
+        body.extend((0..100_000u32).map(|i| (i % 253) as u8));
+        let whole = body.clone();
+        let (base, stop, h) = raw_server(move |n, req| {
+            if n == 0 {
+                return http("404 Not Found", &[("Content-Length", "0".into())], b"");
+            }
+            let len = whole.len();
+            if let Some(from) = req
+                .lines()
+                .find_map(|l| {
+                    l.to_ascii_lowercase()
+                        .strip_prefix("range: bytes=")
+                        .map(str::to_string)
+                })
+                .and_then(|v| v.trim_end_matches('-').parse::<usize>().ok())
+            {
+                return http(
+                    "206 Partial Content",
+                    &[
+                        ("Content-Length", (len - from).to_string()),
+                        ("Content-Range", format!("bytes {from}-{}/{len}", len - 1)),
+                    ],
+                    &whole[from..],
+                );
+            }
+            // the first answer promises everything and sends 40000 bytes
+            http(
+                "200 OK",
+                &[("Content-Length", len.to_string())],
+                &whole[..40_000],
+            )
+        });
+        let dest = std::env::temp_dir().join(format!("cc-repodl-cut-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dest);
+        let job = Job {
+            repo: "u/m",
+            files: &["m.gguf"],
+            dest: &dest,
+            total_hint: 100_004,
+            with_config: false,
+        };
+        let (ok, err) = run_job(&py, &job, &base);
+        stop.store(true, std::sync::atomic::Ordering::SeqCst);
+        let _ = h.join();
+        assert!(ok, "{err}");
+        assert_eq!(std::fs::read(dest.join("m.gguf")).unwrap(), body);
+        assert!(!dest.join("m.gguf.part").exists());
+        let _ = std::fs::remove_dir_all(&dest);
+    }
+
+    /// A server that answers a range request with another range must not get its bytes glued on.
+    #[cfg(not(windows))]
+    #[test]
+    fn an_answer_for_another_range_is_never_glued_on() {
+        let Some(py) = crate::locate::find_python() else {
+            return;
+        };
+        let mut body = b"GGUF".to_vec();
+        body.extend((0..60_000u32).map(|i| (i % 251) as u8));
+        let whole = body.clone();
+        let (base, stop, h) = raw_server(move |n, req| {
+            if n == 0 {
+                return http("404 Not Found", &[("Content-Length", "0".into())], b"");
+            }
+            let len = whole.len();
+            if req.to_ascii_lowercase().contains("range: bytes=") {
+                // claims to start at 0 but sends the whole file as the answer to a later offset
+                return http(
+                    "206 Partial Content",
+                    &[
+                        ("Content-Length", len.to_string()),
+                        ("Content-Range", format!("bytes 0-{}/{len}", len - 1)),
+                    ],
+                    &whole,
+                );
+            }
+            http("200 OK", &[("Content-Length", len.to_string())], &whole)
+        });
+        let dest = std::env::temp_dir().join(format!("cc-repodl-rng-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dest);
+        std::fs::create_dir_all(&dest).unwrap();
+        std::fs::write(dest.join("m.gguf.part"), &body[..20_000]).unwrap();
+        let job = Job {
+            repo: "u/m",
+            files: &["m.gguf"],
+            dest: &dest,
+            total_hint: 60_004,
+            with_config: false,
+        };
+        let (ok, err) = run_job(&py, &job, &base);
+        stop.store(true, std::sync::atomic::Ordering::SeqCst);
+        let _ = h.join();
+        assert!(ok, "{err}");
+        assert_eq!(std::fs::read(dest.join("m.gguf")).unwrap(), body);
+        let _ = std::fs::remove_dir_all(&dest);
+    }
+
+    /// A page that is not a GGUF is refused, and nothing named like the model is left behind.
+    #[cfg(not(windows))]
+    #[test]
+    fn a_file_that_is_not_a_gguf_is_refused() {
+        let Some(py) = crate::locate::find_python() else {
+            return;
+        };
+        let (base, stop, h) = raw_server(|n, _| {
+            if n == 0 {
+                return http("404 Not Found", &[("Content-Length", "0".into())], b"");
+            }
+            http(
+                "200 OK",
+                &[("Content-Length", "15".into())],
+                b"<html>oops</html",
+            )
+        });
+        let dest = std::env::temp_dir().join(format!("cc-repodl-html-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dest);
+        let job = Job {
+            repo: "u/m",
+            files: &["m.gguf"],
+            dest: &dest,
+            total_hint: 15,
+            with_config: false,
+        };
+        let (ok, err) = run_job(&py, &job, &base);
+        stop.store(true, std::sync::atomic::Ordering::SeqCst);
+        let _ = h.join();
+        assert!(!ok && err.contains("not a GGUF"), "{err}");
+        assert!(!dest.join("m.gguf").exists() && !dest.join("m.gguf.part").exists());
+        let _ = std::fs::remove_dir_all(&dest);
+    }
+
+    /// Never write through a link someone left where the file goes.
+    #[cfg(unix)]
+    #[test]
+    fn a_link_in_the_way_is_refused() {
+        let Some(py) = crate::locate::find_python() else {
+            return;
+        };
+        let base_dir = std::env::temp_dir().join(format!("cc-repodl-link-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base_dir);
+        let dest = base_dir.join("d");
+        std::fs::create_dir_all(&dest).unwrap();
+        let victim = base_dir.join("victim");
+        std::fs::write(&victim, b"keep").unwrap();
+        std::os::unix::fs::symlink(&victim, dest.join("m.gguf.part")).unwrap();
+        let job = Job {
+            repo: "u/m",
+            files: &["m.gguf"],
+            dest: &dest,
+            total_hint: 10,
+            with_config: false,
+        };
+        let (ok, err) = run_job(&py, &job, "http://127.0.0.1:9");
+        assert!(!ok && err.contains("link"), "{err}");
+        assert_eq!(std::fs::read(&victim).unwrap(), b"keep");
+        let _ = std::fs::remove_dir_all(&base_dir);
+    }
+
+    #[test]
+    fn output_that_is_not_text_does_not_stop_the_reader() {
+        let data: &[u8] = b"F \xff\xfe.gguf\nP 1 2\n\xc3(\nOK\n";
+        let mut got = Vec::new();
+        read_lines(data, |l| got.extend(parse_line(l)));
+        assert_eq!(got.last(), Some(&Line::Done));
+        assert!(got.contains(&Line::Progress { done: 1, total: 2 }));
+        // a line without an end is cut, not stored whole
+        let endless = vec![b'x'; 1 << 20];
+        let mut lines = 0;
+        read_lines(endless.as_slice(), |l| {
+            assert!(l.len() <= 1 << 16);
+            lines += 1;
+        });
+        assert!(lines >= 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn stopping_also_stops_what_the_downloader_started() {
+        let Some(py) = crate::locate::find_python() else {
+            return;
+        };
+        let base_dir = std::env::temp_dir().join(format!("cc-repodl-kill-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base_dir);
+        std::fs::create_dir_all(&base_dir).unwrap();
+        let pidfile = base_dir.join("pid");
+        // the same kind of child as the real script: its own process group, with a grandchild
+        let mut c = py.command();
+        c.args([
+            "-I",
+            "-c",
+            "import subprocess, sys, time\n\
+             p = subprocess.Popen(['sleep', '60'])\n\
+             open(sys.argv[1], 'w').write(str(p.pid))\n\
+             time.sleep(60)",
+        ])
+        .arg(&pidfile);
+        {
+            use std::os::unix::process::CommandExt;
+            c.process_group(0);
+        }
+        let mut child = c.spawn().unwrap();
+        for _ in 0..100 {
+            if pidfile.is_file() && std::fs::read_to_string(&pidfile).is_ok_and(|t| !t.is_empty()) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        let grand: u32 = std::fs::read_to_string(&pidfile)
+            .unwrap()
+            .trim()
+            .parse()
+            .unwrap();
+        kill_tree(&mut child);
+        let _ = child.wait();
+        let mut gone = false;
+        for _ in 0..100 {
+            // signal 0 only asks whether the process still exists
+            let alive = std::process::Command::new("kill")
+                .args(["-0", &grand.to_string()])
+                .stderr(Stdio::null())
+                .status()
+                .is_ok_and(|s| s.success());
+            if !alive {
+                gone = true;
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        let _ = std::fs::remove_dir_all(&base_dir);
+        assert!(gone, "the grandchild is still running");
     }
 
     #[cfg(not(windows))]

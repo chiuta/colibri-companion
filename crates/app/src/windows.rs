@@ -504,6 +504,7 @@ impl CompanionApp {
                 }
             });
             ui.separator();
+            self.engine_switch(ui);
             ui.label(RichText::new(self.t("Foldere", "Folders")).semibold());
             let mut root = self.s.colibri_root.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
             ui.horizontal(|ui| {
@@ -521,6 +522,11 @@ impl CompanionApp {
                 if ui.add(egui::TextEdit::singleline(&mut models).desired_width(300.0).hint_text("~/colibri-models")).changed() {
                     self.s.models_dir = (!models.trim().is_empty()).then(|| models.trim().into());
                 }
+                ui.add_enabled_ui(!self.folder_picking, |ui| {
+                    if ui.button(self.t("Alege…", "Choose…")).clicked() {
+                        self.pick_folder_for(crate::app::FolderFor::ModelsDir);
+                    }
+                });
             });
             ui.horizontal(|ui| {
                 if ui.button(self.t("Deschide folderul conversațiilor", "Open the conversations folder")).clicked() {

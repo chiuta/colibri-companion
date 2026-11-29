@@ -20,6 +20,7 @@ pub mod embed;
 pub mod fetch;
 pub mod flow_eval;
 pub mod flows;
+pub mod folderpick;
 pub mod gpu;
 pub mod history;
 pub mod http;

@@ -87,6 +87,7 @@ pub enum Event {
         file: String,
     },
     CorbulDlEnded(Result<(), String>),
+    FolderPicked(FolderFor, companion_core::folderpick::Picked),
     Online {
         what: crate::online_ui::OnlineWhat,
         kind: companion_core::connect::Kind,
@@ -240,6 +241,15 @@ impl<T> Loadable<T> {
     }
 }
 
+/// What a folder chosen in the system dialog is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FolderFor {
+    /// A folder of models to look in ("Load models from a folder").
+    Archive,
+    /// Where downloaded models are kept (Settings > Models).
+    ModelsDir,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Probe<T> {
     Pending,
@@ -359,6 +369,9 @@ pub struct CompanionApp {
     /// The corbul-catalogue download in progress (one at a time), and the last failure.
     pub corbul_dl: Option<crate::corbul_ui::CorbulDl>,
     pub corbul_dl_error: Option<(String, String)>,
+    /// What is on disk for each catalogue entry, looked at every few seconds, not every frame:
+    /// the models folder may be on a network disk.
+    pub corbul_disk: std::collections::HashMap<&'static str, (Instant, crate::corbul_ui::OnDisk)>,
     auto_fetch_tried: bool,
 
     // engine
@@ -455,6 +468,8 @@ pub struct CompanionApp {
     pub gguf_scanned: bool,
     /// The folder typed in "Load models from a folder".
     pub folder_input: String,
+    /// A folder dialog is open (one at a time).
+    pub folder_picking: bool,
     /// The history file typed in "Import history".
     pub history_input: String,
     use_after_stop: Option<PathBuf>,
@@ -518,6 +533,7 @@ impl CompanionApp {
             fetch_unpacking: false,
             corbul_dl: None,
             corbul_dl_error: None,
+            corbul_disk: std::collections::HashMap::new(),
             auto_fetch_tried: false,
             catalog: Loadable::Idle,
             hardware: Loadable::Idle,
@@ -577,6 +593,7 @@ impl CompanionApp {
             gguf_scanning: false,
             gguf_scanned: false,
             folder_input: String::new(),
+            folder_picking: false,
             history_input: String::new(),
             use_after_stop: None,
             show_models: false,
@@ -954,6 +971,12 @@ impl CompanionApp {
     /// A model the person already downloaded: a split GGUF (give the first part) is converted
     /// with `coli import`, a ready model folder is used as it is; then colibri is set up for it.
     pub fn use_existing_model(&mut self, path: std::path::PathBuf) {
+        self.use_existing_model_as(path, false);
+    }
+
+    /// `force_colibri`: the person pressed "Convert and use", so colibri is used even when corbul
+    /// is the chosen engine.
+    pub fn use_existing_model_as(&mut self, path: std::path::PathBuf, force_colibri: bool) {
         use companion_core::coli::{is_first_gguf, missing_gguf_parts};
         if self.coli.is_none() {
             return;
@@ -1020,12 +1043,17 @@ impl CompanionApp {
                 return;
             }
         }
-        // a family colibri does not run (Gemma…) but corbul does: no import that is bound to fail
+        // corbul is the chosen engine, or the family is one colibri does not run (Gemma…): no
+        // import that is bound to fail
+        let arch = companion_core::coli::gguf_arch(&path);
         if path.is_file()
             && self.corbul_bin.is_some()
-            && let Some(arch) = companion_core::coli::gguf_arch(&path)
-            && companion_core::coli::corbul_first(&arch)
+            && ((self.s.prefer_corbul && !force_colibri)
+                || arch
+                    .as_deref()
+                    .is_some_and(companion_core::coli::corbul_first))
         {
+            let arch = arch.unwrap_or_else(|| "?".to_string());
             let name = path
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
@@ -1586,6 +1614,54 @@ impl CompanionApp {
     }
 
     /// "Load models from a folder": remember the folder, list the models in it now.
+    /// Opens the system's folder dialog in the background.
+    pub fn pick_folder_for(&mut self, what: FolderFor) {
+        if self.folder_picking {
+            return;
+        }
+        self.folder_picking = true;
+        let title = match what {
+            FolderFor::Archive => {
+                self.t("Alege folderul cu modele", "Choose the folder with models")
+            }
+            FolderFor::ModelsDir => self.t(
+                "Alege folderul în care se păstrează modelele",
+                "Choose the folder where models are kept",
+            ),
+        };
+        self.spawn(move |tx| {
+            let r = companion_core::folderpick::pick_folder(title);
+            let _ = tx.send(Event::FolderPicked(what, r));
+        });
+    }
+
+    fn folder_picked(&mut self, what: FolderFor, picked: companion_core::folderpick::Picked) {
+        use companion_core::folderpick::Picked;
+        self.folder_picking = false;
+        match picked {
+            Picked::Folder(dir) => match what {
+                FolderFor::Archive => self.add_model_folder(dir),
+                FolderFor::ModelsDir => {
+                    self.s.models_dir = Some(dir);
+                    let _ = self.s.save();
+                    self.corbul_disk.clear();
+                    self.installed_read = None;
+                    self.gguf_scanned = false;
+                    self.scan_gguf();
+                    self.refresh_installed();
+                }
+            },
+            Picked::Cancelled => {}
+            Picked::Unavailable(why) => self.toast(
+                self.t(
+                    "Nu pot deschide fereastra de alegere a folderului ({}). Lipește calea în câmp sau trage folderul în fereastră.",
+                    "I cannot open the folder dialog ({}). Paste the path in the field or drag the folder onto the window.",
+                )
+                .replacen("{}", &why, 1),
+            ),
+        }
+    }
+
     pub fn add_model_folder(&mut self, dir: PathBuf) {
         // kept as an absolute path: a relative one would mean another folder after a `cd`
         let dir = std::path::absolute(&dir).unwrap_or(dir);
@@ -2873,6 +2949,7 @@ impl CompanionApp {
                 }
             }
             Event::CorbulDlEnded(r) => self.corbul_download_ended(r),
+            Event::FolderPicked(what, picked) => self.folder_picked(what, picked),
             Event::UpdateChecked {
                 colibri,
                 app,

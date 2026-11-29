@@ -215,6 +215,10 @@ pub struct Settings {
     pub models_dir: Option<PathBuf>,
     /// Folders the person added to look for models in (GGUF files, model folders).
     pub extra_model_dirs: Vec<PathBuf>,
+    /// Which engine runs a `.gguf` file: corbul, Companion's own (answers on the address from
+    /// Settings), or colibri (converts the file first). Models that only colibri runs are not
+    /// affected. Ignored when corbul is not installed.
+    pub prefer_corbul: bool,
     /// With corbul started with `--packs`: answer from documents by reusing the work done on each
     /// passage the last time it was used, whatever the order (falls back to ordinary chat otherwise).
     pub context_packs: bool,
@@ -263,6 +267,7 @@ impl Default for Settings {
             colibri_root: None,
             models_dir: None,
             extra_model_dirs: Vec::new(),
+            prefer_corbul: true,
             context_packs: false,
             packs_f16: false,
             packs_compress: false,

@@ -8,6 +8,138 @@ use std::sync::OnceLock;
 
 static TABLE: &[(&str, [&str; 6])] = &[
     (
+        "Still looking for Python, which the download needs. Try again in a few seconds.",
+        [
+            "Je cherche encore Python, nécessaire au téléchargement. Réessayez dans quelques secondes.",
+            "Sto ancora cercando Python, necessario per il download. Riprova tra qualche secondo.",
+            "Aún busco Python, necesario para la descarga. Inténtalo de nuevo en unos segundos.",
+            "Ainda estou à procura do Python, necessário para a transferência. Tente novamente dentro de alguns segundos.",
+            "Python, das für den Download nötig ist, wird noch gesucht. Versuchen Sie es in einigen Sekunden erneut.",
+            "Még keresem a letöltéshez szükséges Pythont. Próbáld újra néhány másodperc múlva.",
+        ],
+    ),
+    (
+        "The app's own engine: starts the file directly, without conversion, and answers on the address from Settings. Slower than colibri on large models.",
+        [
+            "Le moteur propre de l'application : démarre le fichier directement, sans conversion, et répond à l'adresse des Réglages. Plus lent que colibri sur les grands modèles.",
+            "Il motore proprio dell'app: avvia il file direttamente, senza conversione, e risponde all'indirizzo delle Impostazioni. Più lento di colibri sui modelli grandi.",
+            "El motor propio de la aplicación: inicia el archivo directamente, sin conversión, y responde en la dirección de Ajustes. Más lento que colibri en modelos grandes.",
+            "O motor próprio da aplicação: inicia o ficheiro diretamente, sem conversão, e responde no endereço das Definições. Mais lento do que o colibri em modelos grandes.",
+            "Die eigene Engine der App: startet die Datei direkt, ohne Konvertierung, und antwortet unter der Adresse aus den Einstellungen. Bei großen Modellen langsamer als colibri.",
+            "Az alkalmazás saját motorja: közvetlenül, átalakítás nélkül indítja a fájlt, és a Beállításokban megadott címen válaszol. Nagy modelleknél lassabb a colibrinél.",
+        ],
+    ),
+    (
+        "The app's own engine (corbul) was not found next to the app: .gguf files are converted with colibri.",
+        [
+            "Le moteur propre de l'application (corbul) est introuvable à côté de l'application : les fichiers .gguf sont convertis avec colibri.",
+            "Il motore proprio dell'app (corbul) non è stato trovato accanto all'app: i file .gguf vengono convertiti con colibri.",
+            "El motor propio de la aplicación (corbul) no se encontró junto a la aplicación: los archivos .gguf se convierten con colibri.",
+            "O motor próprio da aplicação (corbul) não foi encontrado junto da aplicação: os ficheiros .gguf são convertidos com o colibri.",
+            "Die eigene Engine der App (corbul) wurde neben der App nicht gefunden: .gguf-Dateien werden mit colibri konvertiert.",
+            "Az alkalmazás saját motorja (a corbul) nem található az alkalmazás mellett: a .gguf fájlokat a colibri alakítja át.",
+        ],
+    ),
+    (
+        "corbul starts the file directly and answers on the address from Settings (127.0.0.1:8000 by default), so CartaColibri and other programs see it. Models only colibri runs are not affected.",
+        [
+            "corbul démarre le fichier directement et répond à l'adresse des Réglages (127.0.0.1:8000 par défaut) ; CartaColibri et d'autres programmes le voient donc. Les modèles que seul colibri exécute ne sont pas concernés.",
+            "corbul avvia il file direttamente e risponde all'indirizzo delle Impostazioni (127.0.0.1:8000 di default), quindi CartaColibri e altri programmi lo vedono. I modelli che esegue solo colibri non cambiano.",
+            "corbul inicia el archivo directamente y responde en la dirección de Ajustes (127.0.0.1:8000 por defecto), así que CartaColibri y otros programas lo ven. Los modelos que solo ejecuta colibri no cambian.",
+            "O corbul inicia o ficheiro diretamente e responde no endereço das Definições (127.0.0.1:8000 por predefinição), por isso o CartaColibri e outros programas veem-no. Os modelos que só o colibri executa não mudam.",
+            "corbul startet die Datei direkt und antwortet unter der Adresse aus den Einstellungen (standardmäßig 127.0.0.1:8000), sodass CartaColibri und andere Programme es sehen. Modelle, die nur colibri ausführt, bleiben unverändert.",
+            "A corbul közvetlenül indítja el a fájlt, és a Beállításokban megadott címen válaszol (alapból 127.0.0.1:8000), így a CartaColibri és más programok látják. Azok a modellek, amelyeket csak a colibri futtat, nem változnak.",
+        ],
+    ),
+    (
+        "colibri (native, converts first)",
+        [
+            "colibri (natif, avec conversion)",
+            "colibri (nativo, con conversione)",
+            "colibri (nativo, con conversión)",
+            "colibri (nativo, com conversão)",
+            "colibri (nativ, mit Konvertierung)",
+            "colibri (natív, előbb konvertál)",
+        ],
+    ),
+    (
+        "corbul (own, direct)",
+        [
+            "corbul (propre, direct)",
+            "corbul (proprio, diretto)",
+            "corbul (propio, directo)",
+            "corbul (próprio, direto)",
+            "corbul (eigener, direkt)",
+            "corbul (saját, közvetlen)",
+        ],
+    ),
+    (
+        "Engine for .gguf files:",
+        [
+            "Moteur pour les fichiers .gguf :",
+            "Motore per i file .gguf:",
+            "Motor para archivos .gguf:",
+            "Motor para ficheiros .gguf:",
+            "Engine für .gguf-Dateien:",
+            "Motor a .gguf fájlokhoz:",
+        ],
+    ),
+    (
+        "I cannot open the folder dialog ({}). Paste the path in the field or drag the folder onto the window.",
+        [
+            "Impossible d'ouvrir la fenêtre de choix du dossier ({}). Collez le chemin dans le champ ou faites glisser le dossier sur la fenêtre.",
+            "Non riesco ad aprire la finestra di scelta della cartella ({}). Incolla il percorso nel campo o trascina la cartella sulla finestra.",
+            "No puedo abrir la ventana para elegir la carpeta ({}). Pega la ruta en el campo o arrastra la carpeta a la ventana.",
+            "Não consigo abrir a janela de escolha da pasta ({}). Cole o caminho no campo ou arraste a pasta para a janela.",
+            "Das Ordnerfenster lässt sich nicht öffnen ({}). Fügen Sie den Pfad in das Feld ein oder ziehen Sie den Ordner auf das Fenster.",
+            "Nem tudom megnyitni a mappaválasztó ablakot ({}). Illeszd be az útvonalat a mezőbe, vagy húzd a mappát az ablakra.",
+        ],
+    ),
+    (
+        "Choose the folder where models are kept",
+        [
+            "Choisissez le dossier où les modèles sont conservés",
+            "Scegli la cartella in cui si conservano i modelli",
+            "Elige la carpeta donde se guardan los modelos",
+            "Escolha a pasta onde os modelos são guardados",
+            "Wählen Sie den Ordner, in dem die Modelle liegen",
+            "Válaszd ki a mappát, ahol a modellek vannak",
+        ],
+    ),
+    (
+        "Choose the folder with models",
+        [
+            "Choisissez le dossier des modèles",
+            "Scegli la cartella con i modelli",
+            "Elige la carpeta con los modelos",
+            "Escolha a pasta com os modelos",
+            "Wählen Sie den Ordner mit den Modellen",
+            "Válaszd ki a modelleket tartalmazó mappát",
+        ],
+    ),
+    (
+        "Choose…",
+        [
+            "Choisir…",
+            "Scegli…",
+            "Elegir…",
+            "Escolher…",
+            "Wählen…",
+            "Kiválasztás…",
+        ],
+    ),
+    (
+        "Choose folder…",
+        [
+            "Choisir un dossier…",
+            "Scegli cartella…",
+            "Elegir carpeta…",
+            "Escolher pasta…",
+            "Ordner wählen…",
+            "Mappa kiválasztása…",
+        ],
+    ),
+    (
         "Port {} is busy (another program, or colibri still stopping). corbul answers on {}; programs that look on {} will not see it.",
         [
             "Le port {} est occupé (autre programme, ou colibri s'arrête encore). corbul répond sur {} ; les programmes qui cherchent sur {} ne le verront pas.",
