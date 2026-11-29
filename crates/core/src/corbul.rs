@@ -48,8 +48,15 @@ pub fn free_port() -> io::Result<u16> {
 /// corbul answers there whenever it can.
 pub fn pick_port(server_url: &str) -> io::Result<u16> {
     if let Some(p) = local_port(server_url) {
-        if TcpListener::bind(("127.0.0.1", p)).is_ok() {
-            return Ok(p);
+        // the model that ran before may still be letting go of its port (it was stopped a moment
+        // ago to make room for this one): wait a little before settling for another port
+        for attempt in 0..6 {
+            if TcpListener::bind(("127.0.0.1", p)).is_ok() {
+                return Ok(p);
+            }
+            if attempt < 5 {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
         }
     }
     free_port()
@@ -249,8 +256,23 @@ mod tests {
         );
         let held = TcpListener::bind(("127.0.0.1", 0)).unwrap();
         let busy = held.local_addr().unwrap().port();
+        let t = std::time::Instant::now();
         let got = pick_port(&format!("http://127.0.0.1:{busy}")).unwrap();
         assert_ne!(got, busy);
+        // a port that stays busy costs half a second, not more
+        assert!(t.elapsed() < std::time::Duration::from_secs(3));
+        // one that is let go during the wait is taken
+        let free2 = free_port().unwrap();
+        let hold = TcpListener::bind(("127.0.0.1", free2)).unwrap();
+        let t2 = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            drop(hold);
+        });
+        assert_eq!(
+            pick_port(&format!("http://127.0.0.1:{free2}")).unwrap(),
+            free2
+        );
+        t2.join().unwrap();
         // an address that is not this computer is ignored
         assert!(pick_port("http://example.com:8000").is_ok());
     }

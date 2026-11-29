@@ -397,7 +397,9 @@ impl CompanionApp {
                     self.scout_lines(ui, &g.first);
                     let ready = !busy && g.missing.is_empty();
                     let has_corbul = self.corbul_bin.is_some();
-                    let corbul_first = has_corbul && self.s.prefer_corbul;
+                    // the chosen engine leads, unless it cannot run this file
+                    let corbul_first =
+                        has_corbul && self.s.prefer_corbul && self.corbul_can_run(&g.first);
                     ui.horizontal_wrapped(|ui| {
                         // the chosen engine gets the main button, the other one stays available
                         for pass in 0..2 {

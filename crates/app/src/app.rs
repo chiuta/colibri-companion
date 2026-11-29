@@ -1046,9 +1046,14 @@ impl CompanionApp {
         // corbul is the chosen engine, or the family is one colibri does not run (Gemma…): no
         // import that is bound to fail
         let arch = companion_core::coli::gguf_arch(&path);
+        // the chosen engine is only used for what it can run: a family corbul does not implement
+        // goes to colibri even when corbul is the preferred engine
+        let corbul_runs = arch.as_deref().is_some_and(|a| {
+            companion_engine::arch::classify(a).runnable() || companion_core::coli::corbul_first(a)
+        });
         if path.is_file()
             && self.corbul_bin.is_some()
-            && ((self.s.prefer_corbul && !force_colibri)
+            && ((self.s.prefer_corbul && !force_colibri && corbul_runs)
                 || arch
                     .as_deref()
                     .is_some_and(companion_core::coli::corbul_first))
@@ -1126,6 +1131,24 @@ impl CompanionApp {
             self.run_with_corbul(file.to_path_buf());
         } else {
             self.toast(msg);
+        }
+    }
+
+    /// Can corbul run this file? From the header facts already read for the list (no disk access
+    /// here: this is asked every frame); true while they are not there yet.
+    pub fn corbul_can_run(&self, file: &Path) -> bool {
+        let Some(sc) = &self.gguf_scout else {
+            return true;
+        };
+        match sc.rows.iter().find(|r| match r {
+            Ok(e) => e.facts.path == file,
+            Err((q, _)) => q == file,
+        }) {
+            Some(Ok(e)) => {
+                e.facts.support.runnable() || companion_core::coli::corbul_first(&e.facts.arch)
+            }
+            Some(Err(_)) => false,
+            None => true,
         }
     }
 

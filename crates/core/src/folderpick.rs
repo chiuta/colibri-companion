@@ -77,7 +77,7 @@ pub fn pick_folder(title: &str) -> Picked {
             "POSIX path of (choose folder with prompt (item 1 of argv))",
             "-e",
             "end run",
-            "--",
+            // the title is the first argument of the script; it never starts with a dash
             title,
         ]);
         run_picker(c)

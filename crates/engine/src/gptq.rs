@@ -1507,11 +1507,19 @@ fn plan_hqq(
             _ => Err(format!("{n} must hold one integer")),
         }
     };
-    for flag in ["quant_scale", "quant_zero", "view_as_float"] {
+    // HQQ's own safetensors writer refuses to store quantised scales or zeros
+    // (`Unsupported serialization for quantized scale/zero`), so such a file is not a real HQQ one.
+    for flag in ["quant_scale", "quant_zero"] {
         if meta.contains_key(&format!("{base}.{flag}")) && int(flag)? != 0 {
-            return Err(format!("HQQ with `{flag}` is not supported"));
+            return Err(format!(
+                "HQQ with `{flag}` is not supported (HQQ itself cannot save it to safetensors)"
+            ));
         }
     }
+    // `view_as_float`: the packed bytes are stored as a float tensor (`W_q.view(float32 / compute
+    // dtype)`), the same bytes in the same order
+    let view_as_float =
+        meta.contains_key(&format!("{base}.view_as_float")) && int("view_as_float")? != 0;
     let (bits, group, axis) = (int("nbits")?, int("group_size")?, int("axis")?);
     let bits = u32::try_from(bits)
         .ok()
@@ -1564,17 +1572,30 @@ fn plan_hqq(
     }
     // the packed tensor: U8 (I32 words for 3 bits)
     let wm = &meta[&format!("{base}.W_q")];
-    let width = match (wm.elem, bits) {
-        (Elem::Byte, _) => 1,
-        (Elem::I32, 3) => 4,
+    let packed_width = if bits == 3 { 4 } else { 1 };
+    let want = (plan.hqq_stored_rows(r) * c * packed_width) as u64;
+    let have = wm.shape.iter().try_fold(1u64, |a, d| a.checked_mul(*d));
+    let elems_ok = match wm.elem {
+        Elem::Byte if bits != 3 && !view_as_float => {
+            have.and_then(|h| h.checked_mul(1)) == Some(want)
+        }
+        Elem::I32 if bits == 3 && !view_as_float => {
+            have.and_then(|h| h.checked_mul(4)) == Some(want)
+        }
+        // 16- or 32-bit floats holding the same bytes: only one of the two widths can match
+        Elem::Float if view_as_float => [2u64, 4]
+            .iter()
+            .any(|w| have.and_then(|h| h.checked_mul(*w)) == Some(want)),
         _ => {
-            return Err(
-                "W_q must be U8 (I32 for 3 bits); `view_as_float` files are not supported".into(),
-            );
+            return Err(if view_as_float {
+                "W_q must be a float tensor when `view_as_float` is set".to_string()
+            } else {
+                "W_q must be U8 (I32 for 3 bits); set `view_as_float` only for float tensors"
+                    .to_string()
+            });
         }
     };
-    let want = (plan.hqq_stored_rows(r) * c * width) as u64;
-    if wm.shape.iter().product::<u64>() * width as u64 != want {
+    if !elems_ok {
         return Err(format!(
             "W_q {:?} does not hold a {rows}x{cols} weight at {bits} bits",
             wm.shape
@@ -3620,6 +3641,59 @@ mod tests {
         let (mut ts, _) = hqq_tensors(&mut r, 16, 128, 4, 64, 1);
         ts[5].3 = 48i32.to_le_bytes().to_vec();
         assert!(open_err(ts, Some(cfg)).contains("group_size"));
+    }
+
+    /// `view_as_float`: HQQ stores the packed bytes as a float tensor (`W_q.view(float32 or the
+    /// compute dtype)`), the same bytes in the same order. The result must match the plain file.
+    #[test]
+    fn hqq_view_as_float_files() {
+        let mut r = Rng(5252);
+        let cfg = r#"{"model_type":"llama","quantization_config":{"quant_method":"hqq"}}"#;
+        for bits in [8u32, 4, 3, 2, 1] {
+            for (axis, group) in [(1usize, 64usize), (0, 64)] {
+                for (dt, w) in [("F32", 4usize), ("F16", 2), ("BF16", 2)] {
+                    let (mut ts, l) = hqq_tensors(&mut r, 16, 128, bits, group, axis);
+                    // 3 bits: int32 words, already four bytes wide; otherwise single bytes
+                    let per = if bits == 3 { 4 } else { 1 };
+                    let last = ts[0].2.len() - 1;
+                    let bytes_in_row = ts[0].2[last] * per;
+                    assert_eq!(bytes_in_row % w, 0, "{bits} {axis} {dt}");
+                    ts[0].2[last] = bytes_in_row / w;
+                    ts[0].1 = dt;
+                    ts[7].3 = vec![1];
+                    let want = match (bits, axis, group % 32 == 0) {
+                        (2..=4, 1, true) => DType::Q4_1,
+                        (8, _, _) => DType::F16,
+                        _ => DType::BF16,
+                    };
+                    check_served(ts, cfg, &l, want);
+                }
+            }
+        }
+        // the flag says float but the tensor is bytes, and the other way round
+        let (mut ts, _) = hqq_tensors(&mut r, 16, 128, 4, 64, 1);
+        ts[7].3 = vec![1];
+        assert!(open_err(ts, Some(cfg)).contains("float"));
+        let (mut ts, _) = hqq_tensors(&mut r, 16, 128, 4, 64, 1);
+        ts[0].1 = "F32";
+        ts[0].2[1] /= 4; // the same bytes, now declared as floats, with the flag left at 0
+        assert!(open_err(ts, Some(cfg)).contains("U8"));
+        // floats that do not add up to the packed size
+        let (mut ts, _) = hqq_tensors(&mut r, 16, 128, 4, 64, 1);
+        ts[0].1 = "F32";
+        ts[0].2 = vec![3, 5];
+        ts[0].3 = vec![0; 60];
+        ts[7].3 = vec![1];
+        let e = open_err(ts, Some(cfg));
+        assert!(e.contains("does not hold"), "{e}");
+        // quantised scales are named, with the reason
+        let (mut ts, _) = hqq_tensors(&mut r, 16, 128, 4, 64, 1);
+        ts.push(u8t("m.quant_scale", "U8", vec![], vec![1]));
+        let e = open_err(ts, Some(cfg));
+        assert!(
+            e.contains("quant_scale") && e.contains("safetensors"),
+            "{e}"
+        );
     }
 
     #[test]
