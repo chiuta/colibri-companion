@@ -143,5 +143,13 @@ T = dict(
     ],
     s13_note="Laufwerk: Eine NVMe-SSD ist für Modelle, die Experten vom Laufwerk lesen, viel besser als eine Festplatte. Grafikkarte: Die App meldet nur, was sie erkennen kann; Beschleunigung braucht die Pakete, die colibri nennt, und wurde hier nicht mit echten GPUs getestet.",
     foot="Colibri Companion ist unabhängig und inoffiziell. Apache-2.0. Screenshots: echtes Fenster, Ersatz-Engine.",
+    s14_h='14. Die corbul-Engine, der Modellordner und die Ordnerauswahl',
+    s14_p='Seit alpha.20 kann die App .gguf-Dateien mit ihrer eigenen Engine corbul ausführen, die die Datei direkt startet und unter der Adresse aus den Einstellungen antwortet (standardmäßig 127.0.0.1:8000). Die folgenden Aufnahmen stammen aus dem echten Fenster, auf einem Computer ohne installiertes Modell.',
+    s14_li=['Engine für .gguf-Dateien: corbul (eigener, direkt) oder colibri (nativ, mit Konvertierung). Der Schalter ist im Fenster Modelle und in den Einstellungen. Modelle, die nur colibri ausführt, bleiben unverändert.', 'Empfohlen für die corbul-Engine: ein Katalog von Modellen, die zu Ihrem Speicher passen. Passende Modelle zeigen die Schaltfläche In den Modellordner herunterladen; der Ordner ist der aus den Einstellungen.', 'Modelle aus einem Ordner laden: Ordner wählen... öffnet die Ordnerauswahl des Systems (oder Pfad eintippen, oder einen Ordner auf das Fenster ziehen) und listet die .gguf-Dateien darin und in den Unterordnern auf.'],
+    s14_cap1='Fenster Modelle: Engine-Schalter und Abschnitte.',
+    s14_cap2='Empfohlen für die corbul-Engine, mit der Download-Schaltfläche.',
+    s14_cap3='Modelle aus einem Ordner laden, mit der Auswahl-Schaltfläche.',
+    s14_cap4='Einstellungen: Engine, Modellordner und Serveradresse.',
+    s14_note='Der Fortschritt eines Downloads und der Hinweis zum corbul-Port wurden nicht aufgenommen: für dieses Tutorial wurde kein Download ausgeführt.',
     fig="Abbildung",
 )

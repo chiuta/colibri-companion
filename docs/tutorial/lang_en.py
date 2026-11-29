@@ -143,5 +143,13 @@ T = dict(
     ],
     s13_note="Drive: an NVMe SSD is much better than a hard disk for models that stream experts. Graphics card: the app only reports what it can detect; acceleration needs the packages colibri names, and was not tested on real GPUs here.",
     foot="Colibri Companion is independent and unofficial. Apache-2.0. Screenshots: real window, stand-in engine.",
+    s14_h='14. The corbul engine, the models folder and the folder picker',
+    s14_p='Since alpha.20 the app can run .gguf files with its own engine, corbul, which starts the file directly and answers on the address from Settings (127.0.0.1:8000 by default). The captures below were made in the real window on a computer with no model installed.',
+    s14_li=['Engine for .gguf files: corbul (own, direct) or colibri (native, converts first). The switch is in the Models window and in Settings. Models that only colibri runs are not affected.', 'Recommended for the corbul engine: a catalogue of models matched to your memory. Models that fit show the button Download to the models folder; the folder is the one set in Settings.', 'Load models from a folder: Choose folder... opens the system folder picker (or type the path, or drag a folder onto the window) and lists the .gguf files found inside it and the folders under it.'],
+    s14_cap1='Models window: the engine switch and the sections.',
+    s14_cap2='Recommended for the corbul engine, with the download button.',
+    s14_cap3='Load models from a folder, with the folder picker button.',
+    s14_cap4='Settings: engine, models folder and server address.',
+    s14_note='The progress of a download and the notice about the corbul port were not captured: no download was run for this tutorial.',
     fig="Figure",
 )

@@ -143,5 +143,13 @@ T = dict(
     ],
     s13_note="Disc: un SSD NVMe e mult mai bun decât un hard disk pentru modelele care citesc experți de pe disc. Placă video: aplicația spune doar ce poate detecta; accelerarea cere pachetele pe care le numește colibri și nu a fost testată aici pe GPU-uri reale.",
     foot="Colibri Companion este independent și neoficial. Apache-2.0. Capturi: fereastra reală, motor de înlocuire.",
+    s14_h='14. Motorul corbul, folderul de modele și alegerea folderului',
+    s14_p='Din alpha.20 aplicația poate rula fișiere .gguf cu motorul propriu, corbul, care pornește fișierul direct și răspunde pe adresa din Setări (implicit 127.0.0.1:8000). Capturile de mai jos au fost făcute în fereastra reală, pe un calculator fără niciun model instalat.',
+    s14_li=['Motor pentru fișiere .gguf: corbul (propriu, direct) sau colibri (nativ, cu conversie). Comutatorul se află în fereastra Modele și în Setări. Modelele pe care le rulează doar colibri nu sunt afectate.', 'Recomandate pentru motorul corbul: un catalog de modele potrivite memoriei tale. Cele care încap arată butonul Descarcă în folderul de modele; folderul este cel din Setări.', 'Încarcă modele dintr-un folder: Alege folderul... deschide selectorul de foldere al sistemului (sau scrii calea, sau tragi un folder peste fereastră) și listează fișierele .gguf din el și din folderele de dedesubt.'],
+    s14_cap1='Fereastra Modele: comutatorul de motor și secțiunile.',
+    s14_cap2='Recomandate pentru motorul corbul, cu butonul de descărcare.',
+    s14_cap3='Încarcă modele dintr-un folder, cu butonul de alegere a folderului.',
+    s14_cap4='Setări: motorul, folderul de modele și adresa serverului.',
+    s14_note='Progresul unei descărcări și anunțul despre portul corbul nu au fost capturate: pentru acest tutorial nu s-a făcut nicio descărcare.',
     fig="Figura",
 )

@@ -143,5 +143,13 @@ T = dict(
     ],
     s13_note="Disco: um SSD NVMe é muito melhor do que um disco rígido para modelos que leem especialistas do disco. Placa gráfica: a aplicação só indica o que consegue detetar; a aceleração precisa dos pacotes que o colibri nomeia e aqui não foi testada em GPU reais.",
     foot="O Colibri Companion é independente e não oficial. Apache-2.0. Capturas: janela real, motor de substituição.",
+    s14_h='14. O motor corbul, a pasta de modelos e o seletor de pasta',
+    s14_p='Desde a alpha.20 a aplicação pode executar ficheiros .gguf com o seu próprio motor, o corbul, que inicia o ficheiro diretamente e responde no endereço das Definições (127.0.0.1:8000 por predefinição). As capturas abaixo são da janela real, num computador sem nenhum modelo instalado.',
+    s14_li=['Motor para ficheiros .gguf: corbul (próprio, direto) ou colibri (nativo, com conversão). O interruptor está na janela Modelos e nas Definições. Os modelos que só o colibri executa não mudam.', 'Recomendados para o motor corbul: um catálogo de modelos adequados à tua memória. Os que cabem mostram o botão Transferir para a pasta de modelos; a pasta é a das Definições.', 'Carregar modelos de uma pasta: Escolher pasta... abre o seletor de pastas do sistema (ou escreve o caminho, ou arrasta uma pasta para a janela) e lista os ficheiros .gguf lá dentro e nas pastas abaixo.'],
+    s14_cap1='Janela Modelos: o interruptor de motor e as secções.',
+    s14_cap2='Recomendados para o motor corbul, com o botão de transferência.',
+    s14_cap3='Carregar modelos de uma pasta, com o botão do seletor.',
+    s14_cap4='Definições: motor, pasta de modelos e endereço do servidor.',
+    s14_note='O progresso de uma transferência e o aviso sobre a porta do corbul não foram capturados: para este tutorial não se fez nenhuma transferência.',
     fig="Figura",
 )

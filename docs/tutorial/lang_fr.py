@@ -143,5 +143,13 @@ T = dict(
     ],
     s13_note="Disque : un SSD NVMe est bien meilleur qu'un disque dur pour les modèles qui lisent leurs experts sur le disque. Carte graphique : l'application indique seulement ce qu'elle détecte ; l'accélération demande les paquets que colibri nomme, et n'a pas été testée ici sur de vrais GPU.",
     foot="Colibri Companion est indépendant et non officiel. Apache-2.0. Captures : vraie fenêtre, moteur de substitution.",
+    s14_h='14. Le moteur corbul, le dossier des modèles et le sélecteur de dossier',
+    s14_p="Depuis alpha.20, l'application peut exécuter des fichiers .gguf avec son propre moteur, corbul, qui démarre le fichier directement et répond à l'adresse des Réglages (127.0.0.1:8000 par défaut). Les captures ci-dessous viennent de la vraie fenêtre, sur un ordinateur sans aucun modèle installé.",
+    s14_li=['Moteur pour les fichiers .gguf : corbul (propre, direct) ou colibri (natif, avec conversion). Le commutateur est dans la fenêtre Modèles et dans les Réglages. Les modèles que seul colibri exécute ne sont pas concernés.', 'Recommandés pour le moteur corbul : un catalogue de modèles adaptés à votre mémoire. Ceux qui tiennent affichent le bouton Télécharger dans le dossier des modèles ; ce dossier est celui des Réglages.', "Charger des modèles depuis un dossier : Choisir un dossier... ouvre le sélecteur de dossiers du système (ou saisissez le chemin, ou glissez un dossier sur la fenêtre) et liste les fichiers .gguf qu'il contient, ainsi que ceux des sous-dossiers."],
+    s14_cap1='Fenêtre Modèles : le commutateur de moteur et les sections.',
+    s14_cap2='Recommandés pour le moteur corbul, avec le bouton de téléchargement.',
+    s14_cap3='Charger des modèles depuis un dossier, avec le bouton du sélecteur.',
+    s14_cap4='Réglages : moteur, dossier des modèles et adresse du serveur.',
+    s14_note="La progression d'un téléchargement et l'avis sur le port de corbul n'ont pas été capturés : aucun téléchargement n'a été lancé pour ce tutoriel.",
     fig="Figure",
 )

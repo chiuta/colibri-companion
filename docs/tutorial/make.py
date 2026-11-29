@@ -65,6 +65,10 @@ IMG = {
     "mcp": ("09-mcp", None, False),
     "auto": ("10-automations", None, False),
     "tools": ("07-resources-tools", None, False),
+    "eng_models": ("11-engine-models", None, False),
+    "eng_catalog": ("12-corbul-catalog", None, False),
+    "eng_folder": ("13-folder-picker", None, False),
+    "eng_settings": ("14-engine-settings", None, False),
     "armed": ("07c-capture-armed", None, True),
     "confirm": ("07d-autotune-confirm", None, True),
 }
@@ -115,7 +119,7 @@ def page(lang, ver):
     def fig(key, text):
         return img(lang, key, cap(text), n[0])
 
-    heads = [T[k] for k in ("honest_h", "s1_h", "s2_h", "s3_h", "s4_h", "s5_h", "s6_h", "s7_h", "s8_h", "s9_h", "s10_h", "s11_h", "s12_h", "s13_h")]
+    heads = [T[k] for k in ("honest_h", "s1_h", "s2_h", "s3_h", "s4_h", "s5_h", "s6_h", "s7_h", "s8_h", "s9_h", "s10_h", "s11_h", "s12_h", "s13_h", "s14_h")]
     toc = "".join(f"<li>{e(h)}</li>" for h in heads)
     o = [f'<!doctype html><html lang="{T["html_lang"]}"><head><meta charset="utf-8"><title>{e(T["title"])} ({ver})</title><style>{CSS}</style></head><body>']
     o.append(f'<h1>{e(T["title"])}</h1><div class="sub">{e(T["sub"])}</div><div class="ver">{e(T["ver"].replace("{VERSION}", ver))}</div>')
@@ -137,6 +141,7 @@ def page(lang, ver):
     o.append(f'<h2>{e(T["s11_h"])}</h2><p>{e(T["s11_p"])}</p>{bullets(T["s11_li"])}')
     o.append(f'<h2>{e(T["s12_h"])}</h2>{table(T["s12_head"], T["s12_rows"])}')
     o.append(f'<h2>{e(T["s13_h"])}</h2><p>{e(T["s13_p"])}</p>{table(T["s13_head"], T["s13_rows"])}<p class="note">{e(T["s13_note"])}</p>')
+    o.append(f'<h2>{e(T["s14_h"])}</h2><p>{e(T["s14_p"])}</p>{bullets(T["s14_li"])}<p class="note">{e(T["s14_note"])}</p>{pair(fig("eng_models", T["s14_cap1"]), fig("eng_catalog", T["s14_cap2"]))}{pair(fig("eng_folder", T["s14_cap3"]), fig("eng_settings", T["s14_cap4"]))}')
     o.append(f'<footer class="end">{e(T["foot"])}</footer></body></html>')
     return "".join(o)
 

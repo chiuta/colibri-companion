@@ -143,5 +143,13 @@ T = dict(
     ],
     s13_note="Disco: un SSD NVMe è molto meglio di un disco rigido per i modelli che leggono gli esperti dal disco. Scheda grafica: l'app riporta solo ciò che riesce a rilevare; l'accelerazione richiede i pacchetti che colibri nomina e qui non è stata provata su GPU reali.",
     foot="Colibri Companion è indipendente e non ufficiale. Apache-2.0. Schermate: finestra reale, motore sostitutivo.",
+    s14_h='14. Il motore corbul, la cartella dei modelli e la scelta della cartella',
+    s14_p="Da alpha.20 l'app può eseguire file .gguf con il proprio motore, corbul, che avvia il file direttamente e risponde all'indirizzo delle Impostazioni (127.0.0.1:8000 di default). Le catture qui sotto vengono dalla finestra reale, su un computer senza alcun modello installato.",
+    s14_li=["Motore per i file .gguf: corbul (proprio, diretto) o colibri (nativo, con conversione). L'interruttore è nella finestra Modelli e nelle Impostazioni. I modelli che esegue solo colibri non cambiano.", 'Consigliati per il motore corbul: un catalogo di modelli adatti alla tua memoria. Quelli che ci stanno mostrano il pulsante Scarica nella cartella dei modelli; la cartella è quella delle Impostazioni.', 'Carica modelli da una cartella: Scegli cartella... apre il selettore di cartelle del sistema (oppure scrivi il percorso, o trascina una cartella sulla finestra) ed elenca i file .gguf al suo interno e nelle cartelle sotto.'],
+    s14_cap1="Finestra Modelli: l'interruttore del motore e le sezioni.",
+    s14_cap2='Consigliati per il motore corbul, con il pulsante di download.',
+    s14_cap3='Carica modelli da una cartella, con il pulsante di scelta.',
+    s14_cap4='Impostazioni: motore, cartella dei modelli e indirizzo del server.',
+    s14_note="L'avanzamento di un download e l'avviso sulla porta di corbul non sono stati catturati: per questo tutorial non è stato eseguito alcun download.",
     fig="Figura",
 )

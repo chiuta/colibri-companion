@@ -143,5 +143,13 @@ T = dict(
     ],
     s13_note="Disco: un SSD NVMe es mucho mejor que un disco duro para los modelos que leen expertos del disco. Tarjeta gráfica: la aplicación solo indica lo que puede detectar; la aceleración necesita los paquetes que nombra colibri y aquí no se probó con GPU reales.",
     foot="Colibri Companion es independiente y no oficial. Apache-2.0. Capturas: ventana real, motor sustituto.",
+    s14_h='14. El motor corbul, la carpeta de modelos y el selector de carpeta',
+    s14_p='Desde alpha.20 la aplicación puede ejecutar archivos .gguf con su propio motor, corbul, que inicia el archivo directamente y responde en la dirección de Ajustes (127.0.0.1:8000 por defecto). Las capturas siguientes son de la ventana real, en un ordenador sin ningún modelo instalado.',
+    s14_li=['Motor para archivos .gguf: corbul (propio, directo) o colibri (nativo, con conversión). El interruptor está en la ventana Modelos y en Ajustes. Los modelos que solo ejecuta colibri no cambian.', 'Recomendados para el motor corbul: un catálogo de modelos adecuados a tu memoria. Los que caben muestran el botón Descargar en la carpeta de modelos; la carpeta es la de Ajustes.', 'Cargar modelos desde una carpeta: Elegir carpeta... abre el selector de carpetas del sistema (o escribe la ruta, o arrastra una carpeta a la ventana) y lista los archivos .gguf que hay dentro y en las carpetas de debajo.'],
+    s14_cap1='Ventana Modelos: el interruptor de motor y las secciones.',
+    s14_cap2='Recomendados para el motor corbul, con el botón de descarga.',
+    s14_cap3='Cargar modelos desde una carpeta, con el botón del selector.',
+    s14_cap4='Ajustes: motor, carpeta de modelos y dirección del servidor.',
+    s14_note='El progreso de una descarga y el aviso sobre el puerto de corbul no se capturaron: para este tutorial no se hizo ninguna descarga.',
     fig="Figura",
 )

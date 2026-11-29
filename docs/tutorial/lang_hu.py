@@ -143,5 +143,13 @@ T = dict(
     ],
     s13_note="Meghajtó: azoknál a modelleknél, amelyek a szakértőket a meghajtóról olvassák, egy NVMe SSD sokkal jobb a merevlemeznél. Videókártya: az alkalmazás csak azt jelzi, amit észlelni tud; a gyorsításhoz a colibri által megnevezett csomagok kellenek, és itt valódi GPU-kon nem teszteltük.",
     foot="A Colibri Companion független és nem hivatalos. Apache-2.0. Képernyőképek: valódi ablak, helyettesítő motor.",
+    s14_h='14. A corbul motor, a modellmappa és a mappaválasztó',
+    s14_p='Az alpha.20 óta az alkalmazás saját motorjával, a corbullal is futtat .gguf fájlokat: a fájlt közvetlenül indítja el, és a Beállításokban megadott címen válaszol (alapból 127.0.0.1:8000). Az alábbi képek a valódi ablakról készültek, olyan számítógépen, amelyen nincs telepített modell.',
+    s14_li=['.gguf fájlok motorja: corbul (saját, közvetlen) vagy colibri (natív, előbb konvertál). A kapcsoló a Modellek ablakban és a Beállításokban van. Azok a modellek, amelyeket csak a colibri futtat, nem változnak.', 'Ajánlott a corbul motorhoz: a memóriádhoz illő modellek katalógusa. Amelyik elfér, annál megjelenik a Letöltés a modellmappába gomb; a mappa a Beállításokban megadott.', 'Modellek betöltése mappából: a Mappa kiválasztása... megnyitja a rendszer mappaválasztóját (vagy beírod az útvonalat, vagy ráhúzol egy mappát az ablakra), és kilistázza a benne és az alatta lévő mappákban talált .gguf fájlokat.'],
+    s14_cap1='Modellek ablak: a motorkapcsoló és a szakaszok.',
+    s14_cap2='Ajánlott a corbul motorhoz, a letöltés gombbal.',
+    s14_cap3='Modellek betöltése mappából, a mappaválasztó gombbal.',
+    s14_cap4='Beállítások: motor, modellmappa és szerver címe.',
+    s14_note='A letöltés előrehaladását és a corbul portjáról szóló értesítést nem rögzítettük: ehhez az útmutatóhoz nem futott le letöltés.',
     fig="Ábra",
 )
