@@ -81,6 +81,12 @@ pub enum Event {
         total: u64,
     },
     FetchUnpacking,
+    CorbulDlProgress {
+        done: u64,
+        total: u64,
+        file: String,
+    },
+    CorbulDlEnded(Result<(), String>),
     Online {
         what: crate::online_ui::OnlineWhat,
         kind: companion_core::connect::Kind,
@@ -350,6 +356,9 @@ pub struct CompanionApp {
     /// Bytes downloaded and expected while fetching colibri's ZIP; `unpacking` once it is whole.
     pub fetch_progress: Option<(u64, u64)>,
     pub fetch_unpacking: bool,
+    /// The corbul-catalogue download in progress (one at a time), and the last failure.
+    pub corbul_dl: Option<crate::corbul_ui::CorbulDl>,
+    pub corbul_dl_error: Option<(String, String)>,
     auto_fetch_tried: bool,
 
     // engine
@@ -507,6 +516,8 @@ impl CompanionApp {
             cloning: false,
             fetch_progress: None,
             fetch_unpacking: false,
+            corbul_dl: None,
+            corbul_dl_error: None,
             auto_fetch_tried: false,
             catalog: Loadable::Idle,
             hardware: Loadable::Idle,
@@ -1103,10 +1114,14 @@ impl CompanionApp {
         if self.phase() == Phase::Installing || self.install_spawning {
             return;
         }
-        if !path.is_file() || !is_first_gguf(&path) || !missing_gguf_parts(&path).is_empty() {
+        // a whole .gguf (or the first of a split one), or a safetensors model folder
+        let folder = path.is_dir() && path.join("config.json").is_file();
+        if !folder
+            && (!path.is_file() || !is_first_gguf(&path) || !missing_gguf_parts(&path).is_empty())
+        {
             self.toast(self.t(
-                "Alege un fișier .gguf întreg sau primul fișier al unui model în părți.",
-                "Pick a whole .gguf file, or the first file of a split model.",
+                "Alege un fișier .gguf întreg, primul fișier al unui model în părți sau un folder de model.",
+                "Pick a whole .gguf file, the first file of a split model, or a model folder.",
             ));
             return;
         }
@@ -1134,8 +1149,22 @@ impl CompanionApp {
             f16: self.s.packs_f16,
             compress: self.s.packs_compress,
         };
-        match companion_core::corbul::start(&bin, &path, &packs, &log, opts) {
+        // answer on the address from Settings (8000 by default) so CartaColibri and other
+        // programs find it; a busy port falls back to another one, said below
+        let wanted = companion_core::corbul::local_port(&self.s.server_url);
+        match companion_core::corbul::start(&bin, &path, &packs, &log, opts, &self.s.server_url) {
             Ok(r) => {
+                if let Some(w) = wanted.filter(|w| *w != r.port) {
+                    self.toast(
+                        self.t(
+                            "Portul {} e ocupat (alt program sau colibri încă oprit). corbul răspunde pe {}; programele care caută pe {} nu îl văd.",
+                            "Port {} is busy (another program, or colibri still stopping). corbul answers on {}; programs that look on {} will not see it.",
+                        )
+                        .replacen("{}", &w.to_string(), 1)
+                        .replacen("{}", &r.port.to_string(), 1)
+                        .replacen("{}", &w.to_string(), 1),
+                    );
+                }
                 self.corbul_name = path
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
@@ -2831,6 +2860,19 @@ impl CompanionApp {
                 self.fetch_progress = Some((done, total));
             }
             Event::FetchUnpacking => self.fetch_unpacking = true,
+            Event::CorbulDlProgress { done, total, file } => {
+                if let Some(d) = self.corbul_dl.as_mut() {
+                    // a "file started" report carries no byte counts: keep the bar where it is
+                    if total > 0 {
+                        d.done = done;
+                        d.total = total;
+                    }
+                    if !file.is_empty() {
+                        d.file = file;
+                    }
+                }
+            }
+            Event::CorbulDlEnded(r) => self.corbul_download_ended(r),
             Event::UpdateChecked {
                 colibri,
                 app,

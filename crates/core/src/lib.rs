@@ -37,6 +37,7 @@ pub mod platforms;
 pub mod proc;
 pub mod prompts;
 pub mod rag;
+pub mod repodl;
 pub mod resources;
 pub mod sheets;
 pub mod store;

@@ -8,6 +8,127 @@ use std::sync::OnceLock;
 
 static TABLE: &[(&str, [&str; 6])] = &[
     (
+        "Port {} is busy (another program, or colibri still stopping). corbul answers on {}; programs that look on {} will not see it.",
+        [
+            "Le port {} est occupé (autre programme, ou colibri s'arrête encore). corbul répond sur {} ; les programmes qui cherchent sur {} ne le verront pas.",
+            "La porta {} è occupata (un altro programma, o colibri si sta ancora fermando). corbul risponde su {}; i programmi che cercano su {} non lo vedranno.",
+            "El puerto {} está ocupado (otro programa, o colibri aún se está deteniendo). corbul responde en {}; los programas que buscan en {} no lo verán.",
+            "A porta {} está ocupada (outro programa, ou o colibri ainda está a parar). O corbul responde em {}; os programas que procuram em {} não o verão.",
+            "Port {} ist belegt (anderes Programm oder colibri wird noch beendet). corbul antwortet auf {}; Programme, die auf {} suchen, sehen es nicht.",
+            "A(z) {} port foglalt (másik program, vagy a colibri még leáll). A corbul a(z) {} porton válaszol; a(z) {} porton kereső programok nem látják.",
+        ],
+    ),
+    (
+        "Folder:",
+        [
+            "Dossier :",
+            "Cartella:",
+            "Carpeta:",
+            "Pasta:",
+            "Ordner:",
+            "Mappa:",
+        ],
+    ),
+    (
+        "Download to the models folder",
+        [
+            "Télécharger dans le dossier des modèles",
+            "Scarica nella cartella dei modelli",
+            "Descargar en la carpeta de modelos",
+            "Transferir para a pasta de modelos",
+            "In den Modellordner herunterladen",
+            "Letöltés a modellmappába",
+        ],
+    ),
+    (
+        "Downloaded",
+        [
+            "Téléchargé",
+            "Scaricato",
+            "Descargado",
+            "Transferido",
+            "Heruntergeladen",
+            "Letöltve",
+        ],
+    ),
+    (
+        "Stop the download",
+        [
+            "Arrêter le téléchargement",
+            "Interrompi il download",
+            "Detener la descarga",
+            "Parar a transferência",
+            "Download stoppen",
+            "Letöltés leállítása",
+        ],
+    ),
+    (
+        "The download was stopped. You can resume it; it continues where it left off.",
+        [
+            "Le téléchargement a été arrêté. Vous pouvez le reprendre ; il continue là où il s'est arrêté.",
+            "Il download è stato interrotto. Puoi riprenderlo: continua da dove si era fermato.",
+            "La descarga se detuvo. Puedes reanudarla; continúa donde se quedó.",
+            "A transferência foi interrompida. Pode retomá-la; continua onde parou.",
+            "Der Download wurde gestoppt. Sie können ihn fortsetzen; er macht dort weiter, wo er aufgehört hat.",
+            "A letöltés leállt. Folytathatod, ott folytatódik, ahol abbamaradt.",
+        ],
+    ),
+    (
+        "The model is downloaded. You can start it with corbul.",
+        [
+            "Le modèle est téléchargé. Vous pouvez le démarrer avec corbul.",
+            "Il modello è stato scaricato. Puoi avviarlo con corbul.",
+            "El modelo está descargado. Puedes iniciarlo con corbul.",
+            "O modelo foi transferido. Pode iniciá-lo com o corbul.",
+            "Das Modell ist heruntergeladen. Sie können es mit corbul starten.",
+            "A modell letöltve. Elindíthatod a corbullal.",
+        ],
+    ),
+    (
+        "Could not start the download",
+        [
+            "Impossible de démarrer le téléchargement",
+            "Impossibile avviare il download",
+            "No se pudo iniciar la descarga",
+            "Não foi possível iniciar a transferência",
+            "Der Download konnte nicht gestartet werden",
+            "A letöltést nem sikerült elindítani",
+        ],
+    ),
+    (
+        "Not enough room: the model is {} GB, the disk has {} GB free.",
+        [
+            "Pas assez de place : le modèle fait {} Go, le disque a {} Go libres.",
+            "Spazio insufficiente: il modello è di {} GB, il disco ha {} GB liberi.",
+            "No hay espacio suficiente: el modelo ocupa {} GB y el disco tiene {} GB libres.",
+            "Não há espaço suficiente: o modelo tem {} GB e o disco tem {} GB livres.",
+            "Nicht genug Platz: Das Modell hat {} GB, auf dem Datenträger sind {} GB frei.",
+            "Nincs elég hely: a modell {} GB, a lemezen {} GB szabad.",
+        ],
+    ),
+    (
+        "Downloading needs Python 3.10 or newer, which was not found.",
+        [
+            "Le téléchargement nécessite Python 3.10 ou plus récent, introuvable.",
+            "Il download richiede Python 3.10 o successivo, che non è stato trovato.",
+            "La descarga necesita Python 3.10 o posterior, que no se encontró.",
+            "A transferência precisa de Python 3.10 ou mais recente, que não foi encontrado.",
+            "Für den Download wird Python 3.10 oder neuer benötigt, das nicht gefunden wurde.",
+            "A letöltéshez Python 3.10 vagy újabb kell, de nem található.",
+        ],
+    ),
+    (
+        "I do not know which folder to download to: set “Models” in Settings.",
+        [
+            "Je ne sais pas dans quel dossier télécharger : définissez « Modèles » dans les Réglages.",
+            "Non so in quale cartella scaricare: imposta «Modelli» nelle Impostazioni.",
+            "No sé a qué carpeta descargar: indica «Modelos» en Ajustes.",
+            "Não sei para que pasta transferir: defina «Modelos» nas Definições.",
+            "Ich weiß nicht, in welchen Ordner ich laden soll: Legen Sie „Modelle“ in den Einstellungen fest.",
+            "Nem tudom, melyik mappába töltsek: add meg a „Modellek” mappát a Beállításokban.",
+        ],
+    ),
+    (
         "Close",
         [
             "Fermer",
@@ -14759,14 +14880,14 @@ static TABLE: &[(&str, [&str; 6])] = &[
         ],
     ),
     (
-        "Pick a whole .gguf file, or the first file of a split model.",
+        "Pick a whole .gguf file, the first file of a split model, or a model folder.",
         [
-            "Choisissez un fichier .gguf entier ou le premier fichier d'un modèle découpé.",
-            "Scegli un file .gguf intero o il primo file di un modello diviso.",
-            "Elige un archivo .gguf completo o el primer archivo de un modelo dividido.",
-            "Escolha um ficheiro .gguf inteiro ou o primeiro ficheiro de um modelo dividido.",
-            "Wähle eine ganze .gguf-Datei oder die erste Datei eines geteilten Modells.",
-            "Válassz egy egész .gguf fájlt, vagy egy részekre bontott modell első fájlját.",
+            "Choisissez un fichier .gguf entier, le premier fichier d'un modèle fractionné ou un dossier de modèle.",
+            "Scegli un file .gguf intero, il primo file di un modello diviso o una cartella di modello.",
+            "Elige un archivo .gguf completo, el primer archivo de un modelo dividido o una carpeta de modelo.",
+            "Escolha um ficheiro .gguf completo, o primeiro ficheiro de um modelo dividido ou uma pasta de modelo.",
+            "Wählen Sie eine ganze .gguf-Datei, die erste Datei eines geteilten Modells oder einen Modellordner.",
+            "Válassz egy teljes .gguf fájlt, egy felosztott modell első fájlját vagy egy modellmappát.",
         ],
     ),
     (
@@ -15012,14 +15133,14 @@ static TABLE: &[(&str, [&str; 6])] = &[
         ],
     ),
     (
-        "One model family that corbul runs, with a real file read from its page. Matched to this computer's memory; you download from the source.",
+        "One model family that corbul runs, with a real file read from its page. Matched to this computer's memory. The download button fetches the files straight from the repository into the models folder set in Settings.",
         [
-            "Une famille de modèles que corbul exécute, avec un vrai fichier lu sur sa page. Adapté à la mémoire de cet ordinateur ; le téléchargement se fait à la source.",
-            "Una famiglia di modelli che corbul esegue, con un file reale letto dalla sua pagina. Adattata alla memoria di questo computer; il download si fa dalla fonte.",
-            "Una familia de modelos que corbul ejecuta, con un archivo real leído de su página. Adaptada a la memoria de este equipo; la descarga se hace desde la fuente.",
-            "Uma família de modelos que o corbul executa, com um ficheiro real lido da sua página. Adaptada à memória deste computador; a transferência faz-se na fonte.",
-            "Eine Modellfamilie, die corbul ausführt, mit einer echten Datei, die von ihrer Seite gelesen wurde. Passend zum Speicher dieses Computers; der Download erfolgt bei der Quelle.",
-            "Egy modellcsalád, amelyet a corbul futtat, a lapjáról kiolvasott valódi fájllal. A számítógép memóriájához igazítva; a letöltés a forrásnál történik.",
+            "Une famille de modèles que corbul exécute, avec un vrai fichier lu sur sa page. Adaptée à la mémoire de cet ordinateur. Le bouton de téléchargement récupère les fichiers directement dans le dépôt, vers le dossier des modèles défini dans les Réglages.",
+            "Una famiglia di modelli che corbul esegue, con un file reale letto dalla sua pagina. Adatta alla memoria di questo computer. Il pulsante di download scarica i file direttamente dal repository nella cartella dei modelli impostata nelle Impostazioni.",
+            "Una familia de modelos que corbul ejecuta, con un archivo real leído de su página. Adaptada a la memoria de este equipo. El botón de descarga trae los archivos directamente del repositorio a la carpeta de modelos indicada en Ajustes.",
+            "Uma família de modelos que o corbul executa, com um ficheiro real lido na sua página. Adaptada à memória deste computador. O botão de transferência traz os ficheiros diretamente do repositório para a pasta de modelos definida nas Definições.",
+            "Eine Modellfamilie, die corbul ausführt, mit einer echten Datei von ihrer Seite. Passend zum Arbeitsspeicher dieses Computers. Die Schaltfläche zum Herunterladen holt die Dateien direkt aus dem Repository in den Modellordner aus den Einstellungen.",
+            "Egy modellcsalád, amelyet a corbul futtat, a lapjáról leolvasott valódi fájllal. A számítógép memóriájához igazítva. A letöltés gomb a fájlokat közvetlenül a tárolóból hozza a Beállításokban megadott modellmappába.",
         ],
     ),
     (
@@ -15144,14 +15265,14 @@ static TABLE: &[(&str, [&str; 6])] = &[
         ],
     ),
     (
-        "Nothing here was downloaded or run in corbul; sizes are the ones printed, rounded by the page.",
+        "Nothing in the catalogue was run in corbul on a real computer; sizes are the ones printed, rounded by the page. Files are downloaded only when you press the button.",
         [
-            "Rien ici n'a été téléchargé ni exécuté dans corbul ; les tailles sont celles affichées, arrondies par la page.",
-            "Nulla qui è stato scaricato o eseguito in corbul; le dimensioni sono quelle indicate, arrotondate dalla pagina.",
-            "Nada de aquí se descargó ni se ejecutó en corbul; los tamaños son los impresos, redondeados por la página.",
-            "Nada aqui foi transferido nem executado no corbul; os tamanhos são os indicados, arredondados pela página.",
-            "Nichts davon wurde heruntergeladen oder in corbul ausgeführt; die Größen sind die angezeigten, von der Seite gerundet.",
-            "Semmit sem töltöttünk le és futtattunk a corbulban; a méretek a feltüntetettek, az oldal kerekítésével.",
+            "Rien du catalogue n'a été exécuté dans corbul sur un vrai ordinateur ; les tailles sont celles affichées, arrondies par la page. Les fichiers ne sont téléchargés que lorsque vous appuyez sur le bouton.",
+            "Nulla del catalogo è stato eseguito in corbul su un computer reale; le dimensioni sono quelle stampate, arrotondate dalla pagina. I file vengono scaricati solo quando premi il pulsante.",
+            "Nada del catálogo se ha ejecutado en corbul en un equipo real; los tamaños son los impresos, redondeados por la página. Los archivos se descargan solo cuando pulsas el botón.",
+            "Nada do catálogo foi executado no corbul num computador real; os tamanhos são os impressos, arredondados pela página. Os ficheiros só são transferidos quando carrega no botão.",
+            "Nichts aus dem Katalog wurde in corbul auf einem echten Computer ausgeführt; die Größen sind die angezeigten, von der Seite gerundet. Dateien werden nur heruntergeladen, wenn Sie die Schaltfläche drücken.",
+            "A katalógusból semmit nem futtattak a corbulban valódi számítógépen; a méretek a kiírtak, az oldal kerekítésével. A fájlok csak a gomb megnyomásakor töltődnek le.",
         ],
     ),
 ];

@@ -42,6 +42,30 @@ pub fn free_port() -> io::Result<u16> {
     Ok(TcpListener::bind(("127.0.0.1", 0))?.local_addr()?.port())
 }
 
+/// The port other programs expect: the one in the server address when that is this computer
+/// (`http://127.0.0.1:8000`, `localhost`), if nothing listens there now, else any free port.
+/// CartaColibri and other clients look at the address in the settings, so a model started with
+/// corbul answers there whenever it can.
+pub fn pick_port(server_url: &str) -> io::Result<u16> {
+    if let Some(p) = local_port(server_url) {
+        if TcpListener::bind(("127.0.0.1", p)).is_ok() {
+            return Ok(p);
+        }
+    }
+    free_port()
+}
+
+/// The port of an `http://` address that points at this computer; None for anything else.
+pub fn local_port(url: &str) -> Option<u16> {
+    let rest = url.trim().strip_prefix("http://")?;
+    let auth = rest.split(['/', '?', '#']).next()?;
+    let (host, port) = auth.rsplit_once(':')?;
+    if !matches!(host, "127.0.0.1" | "localhost") {
+        return None;
+    }
+    port.parse::<u16>().ok().filter(|p| *p != 0)
+}
+
 /// How the shelf of context packs is kept (see `docs/CONTEXT-PACKS.md`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct PackOptions {
@@ -178,12 +202,13 @@ pub fn start(
     packs: &Path,
     log: &Path,
     opts: PackOptions,
+    server_url: &str,
 ) -> io::Result<Running> {
     if let Some(d) = log.parent() {
         fs::create_dir_all(d)?;
     }
     fs::create_dir_all(packs)?;
-    let port = free_port()?;
+    let port = pick_port(server_url)?;
     let out = fs::File::create(log)?;
     let err = out.try_clone()?;
     let mut c = Command::new(bin);
@@ -201,6 +226,34 @@ pub fn start(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_port_comes_from_the_server_address() {
+        assert_eq!(local_port("http://127.0.0.1:8000"), Some(8000));
+        assert_eq!(local_port(" http://localhost:8123/v1 "), Some(8123));
+        for other in [
+            "http://192.168.1.5:8000",
+            "https://127.0.0.1:8000",
+            "http://127.0.0.1",
+            "http://127.0.0.1:0",
+            "http://127.0.0.1:99999",
+            "",
+        ] {
+            assert_eq!(local_port(other), None, "{other}");
+        }
+        // a free preferred port is used; a busy one gives another free port, never an error
+        let free = free_port().unwrap();
+        assert_eq!(
+            pick_port(&format!("http://127.0.0.1:{free}")).unwrap(),
+            free
+        );
+        let held = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let busy = held.local_addr().unwrap().port();
+        let got = pick_port(&format!("http://127.0.0.1:{busy}")).unwrap();
+        assert_ne!(got, busy);
+        // an address that is not this computer is ignored
+        assert!(pick_port("http://example.com:8000").is_ok());
+    }
 
     #[test]
     fn finds_a_program_on_a_path_list() {
@@ -314,6 +367,7 @@ mod tests {
                 &d.join("packs"),
                 &d.join("l/log.txt"),
                 PackOptions::default(),
+                "http://127.0.0.1:8000",
             )
             .unwrap();
             let mut code = None;
@@ -338,6 +392,7 @@ mod tests {
                 &d.join("packs"),
                 &d.join("l/log2.txt"),
                 PackOptions::default(),
+                "http://127.0.0.1:8000",
             )
             .unwrap();
             drop(r);

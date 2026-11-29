@@ -1,14 +1,82 @@
 //! "Recommended for the corbul engine": one real, dated model per architecture family that
 //! corbul runs, matched to this computer's memory. The catalogue is
-//! `companion_core::corbul_catalog`; nothing here downloads or starts a model, it shows the
-//! facts, copies the repository name and links to the page the figures were read from.
+//! `companion_core::corbul_catalog`. Each entry shows the facts, links to the page the figures
+//! were read from and has a download button that fetches exactly the listed files from the
+//! repository into the models folder chosen in Settings (resumable, checked, cancellable);
+//! once it is there, one more button starts it with corbul.
 
 use crate::app::CompanionApp;
+use crate::app::Event;
 use crate::light_ui::tier_of;
 use crate::theme::Semibold;
 use crate::widgets::*;
 use companion_core::corbul_catalog as cc;
+use companion_core::{models, repodl};
 use egui::{RichText, Ui};
+use std::path::PathBuf;
+use std::process::Child;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+
+/// A catalogue download that is running.
+pub struct CorbulDl {
+    pub repo: &'static str,
+    pub file: String,
+    pub done: u64,
+    pub total: u64,
+    child: Arc<Mutex<Child>>,
+    cancelled: Arc<AtomicBool>,
+}
+
+/// What is on disk for a catalogue entry.
+#[derive(Clone, Debug, PartialEq)]
+pub enum OnDisk {
+    Nothing,
+    /// Some files, or a `.part`, are there: downloading again continues them.
+    Partial,
+    /// Every listed file is there. The path is what corbul is started with.
+    Complete(PathBuf),
+}
+
+/// The folder the catalogue entry goes to, or None when no models folder can be worked out.
+pub fn dest_of(root: Option<&std::path::Path>, m: &cc::CorbulModel) -> Option<PathBuf> {
+    let root = root?;
+    Some(repodl::dest_folder(root, m.repo))
+}
+
+/// Looks at the disk only: no network, nothing is changed.
+pub fn on_disk(dest: &std::path::Path, m: &cc::CorbulModel) -> OnDisk {
+    if !dest.is_dir() {
+        return OnDisk::Nothing;
+    }
+    let mut whole = 0usize;
+    let mut any = false;
+    for f in m.files {
+        let p = dest.join(f);
+        if p.is_file() {
+            whole += 1;
+            any = true;
+        }
+        let mut part = p.into_os_string();
+        part.push(".part");
+        if std::path::Path::new(&part).is_file() {
+            any = true;
+        }
+    }
+    if whole == m.files.len() && !m.files.is_empty() {
+        let run = if matches!(m.format, cc::Format::Gguf) {
+            dest.join(m.files[0])
+        } else {
+            dest.to_path_buf()
+        };
+        return OnDisk::Complete(run);
+    }
+    if any {
+        OnDisk::Partial
+    } else {
+        OnDisk::Nothing
+    }
+}
 
 fn format_label(f: cc::Format) -> &'static str {
     match f {
@@ -44,6 +112,272 @@ impl CompanionApp {
         .show(ui, |ui| self.corbul_models_body(ui));
     }
 
+    /// The models folder downloads go to: the one chosen in Settings, else colibri's default.
+    pub fn corbul_models_root(&self) -> Option<PathBuf> {
+        self.s
+            .models_dir
+            .clone()
+            .or_else(models::default_models_root)
+    }
+
+    /// Starts downloading `m` into the models folder. One download at a time.
+    pub fn corbul_download(&mut self, m: &'static cc::CorbulModel) {
+        if self.corbul_dl.is_some() {
+            return;
+        }
+        let Some(root) = self.corbul_models_root() else {
+            self.toast(self.t(
+                "Nu știu în ce folder să descarc: alege «Modele» în Setări.",
+                "I do not know which folder to download to: set “Models” in Settings.",
+            ));
+            return;
+        };
+        let python = match &self.python {
+            crate::app::Probe::Found(p) => p.clone(),
+            _ => {
+                self.toast(self.t(
+                    "Descărcarea are nevoie de Python 3.10 sau mai nou, care nu a fost găsit.",
+                    "Downloading needs Python 3.10 or newer, which was not found.",
+                ));
+                return;
+            }
+        };
+        // room first: what is still missing plus a little slack, on the disk that holds the folder
+        let need_gb = m.size_bytes as f64 / 1e9;
+        if let Some(free) = models::free_gb_at(&root) {
+            if free < need_gb + 0.5 {
+                self.toast(
+                    self.t(
+                        "Nu e loc: modelul are {} GB, pe disc sunt liberi {} GB.",
+                        "Not enough room: the model is {} GB, the disk has {} GB free.",
+                    )
+                    .replacen("{}", &format!("{need_gb:.1}"), 1)
+                    .replacen("{}", &format!("{free:.1}"), 1),
+                );
+                return;
+            }
+        }
+        let dest = repodl::dest_folder(&root, m.repo);
+        let job = repodl::Job {
+            repo: m.repo,
+            files: m.files,
+            dest: &dest,
+            total_hint: m.size_bytes,
+            with_config: !matches!(m.format, cc::Format::Gguf),
+        };
+        let mut child = match repodl::spawn(&python, &job) {
+            Ok(c) => c,
+            Err(e) => {
+                self.toast(format!(
+                    "{}: {e}",
+                    self.t(
+                        "Nu am putut porni descărcarea",
+                        "Could not start the download"
+                    )
+                ));
+                return;
+            }
+        };
+        let (stdout, stderr) = (child.stdout.take(), child.stderr.take());
+        let child = Arc::new(Mutex::new(child));
+        let cancelled = Arc::new(AtomicBool::new(false));
+        self.corbul_dl_error = None;
+        self.corbul_dl = Some(CorbulDl {
+            repo: m.repo,
+            file: String::new(),
+            done: 0,
+            total: m.size_bytes,
+            child: child.clone(),
+            cancelled,
+        });
+        self.spawn(move |tx| {
+            use std::io::{BufRead, BufReader, Read};
+            let err = std::thread::spawn(move || {
+                let mut text = String::new();
+                if let Some(mut e) = stderr {
+                    let _ = e.read_to_string(&mut text);
+                }
+                text
+            });
+            let mut finished = false;
+            if let Some(out) = stdout {
+                for line in BufReader::new(out).lines().map_while(Result::ok) {
+                    match repodl::parse_line(&line) {
+                        Some(repodl::Line::File(f)) => {
+                            let _ = tx.send(Event::CorbulDlProgress {
+                                done: 0,
+                                total: 0,
+                                file: f,
+                            });
+                        }
+                        Some(repodl::Line::Progress { done, total }) => {
+                            let _ = tx.send(Event::CorbulDlProgress {
+                                done,
+                                total,
+                                file: String::new(),
+                            });
+                        }
+                        Some(repodl::Line::Done) => finished = true,
+                        None => {}
+                    }
+                }
+            }
+            let ok = child
+                .lock()
+                .ok()
+                .and_then(|mut c| c.wait().ok())
+                .is_some_and(|s| s.success());
+            let text = err.join().unwrap_or_default();
+            let result = if ok && finished {
+                Ok(())
+            } else {
+                Err(text
+                    .lines()
+                    .rev()
+                    .find(|l| !l.trim().is_empty())
+                    .unwrap_or("the download stopped")
+                    .trim()
+                    .to_string())
+            };
+            let _ = tx.send(Event::CorbulDlEnded(result));
+        });
+    }
+
+    /// Stops the running download. Files already whole stay, the half-written one is kept so
+    /// the next try continues it.
+    pub fn corbul_cancel_download(&mut self) {
+        if let Some(d) = &self.corbul_dl {
+            d.cancelled.store(true, Ordering::SeqCst);
+            if let Ok(mut c) = d.child.lock() {
+                let _ = c.kill();
+            }
+        }
+    }
+
+    /// The download thread reported its end.
+    pub fn corbul_download_ended(&mut self, r: Result<(), String>) {
+        let Some(d) = self.corbul_dl.take() else {
+            return;
+        };
+        let cancelled = d.cancelled.load(Ordering::SeqCst);
+        match r {
+            Ok(()) => {
+                self.toast(self.t(
+                    "Modelul e descărcat. Îl poți porni cu corbul.",
+                    "The model is downloaded. You can start it with corbul.",
+                ));
+            }
+            Err(_) if cancelled => {
+                self.toast(self.t(
+                    "Descărcarea a fost oprită. O poți relua, continuă de unde a rămas.",
+                    "The download was stopped. You can resume it; it continues where it left off.",
+                ));
+            }
+            Err(e) => {
+                self.corbul_dl_error = Some((d.repo.to_string(), e));
+            }
+        }
+        // the new files show up in "Load models from a folder" and in the installed list
+        self.gguf_scanned = false;
+        self.installed_read = None;
+        self.scan_gguf();
+        self.refresh_installed();
+    }
+
+    fn corbul_download_ui(&mut self, ui: &mut Ui, m: &'static cc::CorbulModel) {
+        let p = self.p;
+        let root = self.corbul_models_root();
+        let dest = dest_of(root.as_deref(), m);
+        let running_here = self.corbul_dl.as_ref().is_some_and(|d| d.repo == m.repo);
+        if running_here {
+            let (done, total, file) = self
+                .corbul_dl
+                .as_ref()
+                .map(|d| (d.done, d.total, d.file.clone()))
+                .unwrap_or_default();
+            let frac = (total > 0).then(|| (done as f64 / total as f64).clamp(0.0, 1.0) as f32);
+            let label = format!(
+                "{} / {} GB{}",
+                gb1(done as f64 / 1e9),
+                gb1(total as f64 / 1e9),
+                if file.is_empty() {
+                    String::new()
+                } else {
+                    format!(" · {file}")
+                }
+            );
+            progress_bar(ui, &p, frac, &label);
+            if secondary_button(ui, self.t("Oprește descărcarea", "Stop the download")).clicked()
+            {
+                self.corbul_cancel_download();
+            }
+            return;
+        }
+        if let Some((repo, e)) = &self.corbul_dl_error {
+            if repo == m.repo {
+                ui.label(
+                    RichText::new(format!(
+                        "{}: {e}",
+                        self.t("Descărcarea a eșuat", "The download failed")
+                    ))
+                    .small()
+                    .color(p.bad),
+                );
+            }
+        }
+        let state = dest.as_deref().map_or(OnDisk::Nothing, |d| on_disk(d, m));
+        let other_running = self.corbul_dl.is_some();
+        let busy = self.phase() == crate::app::Phase::Installing || self.install_spawning;
+        ui.horizontal_wrapped(|ui| match &state {
+            OnDisk::Complete(run) => {
+                pill(ui, self.t("Descărcat", "Downloaded"), p.ok, p.accent_soft);
+                ui.add_enabled_ui(!busy && self.corbul_bin.is_some(), |ui| {
+                    if primary_button(ui, &p, self.t("Rulează cu corbul", "Run with corbul"))
+                        .clicked()
+                    {
+                        self.run_with_corbul(run.clone());
+                    }
+                });
+                if let Some(d) = &dest {
+                    if secondary_button(ui, self.t("Deschide folderul", "Open folder")).clicked() {
+                        companion_core::proc::open_externally(&d.display().to_string());
+                    }
+                }
+            }
+            OnDisk::Partial | OnDisk::Nothing => {
+                let label = if state == OnDisk::Partial {
+                    self.t("Continuă descărcarea", "Resume the download")
+                } else {
+                    self.t(
+                        "Descarcă în folderul de modele",
+                        "Download to the models folder",
+                    )
+                };
+                ui.add_enabled_ui(!other_running && dest.is_some(), |ui| {
+                    let r = primary_button(ui, &p, label);
+                    let r = match &dest {
+                        Some(d) => r.on_hover_text(format!(
+                            "{} {}",
+                            self.t("Se salvează în", "Saved to"),
+                            d.display()
+                        )),
+                        None => r,
+                    };
+                    if r.clicked() {
+                        self.corbul_download(m);
+                    }
+                });
+            }
+        });
+        if let Some(d) = &dest {
+            muted(
+                ui,
+                &p,
+                &format!("{} {}", self.t("Folder:", "Folder:"), d.display()),
+            );
+        }
+    }
+
     fn fit_text(&self, f: cc::Fit) -> &'static str {
         match f {
             cc::Fit::Comfortable => self.t("Încape confortabil", "Fits comfortably"),
@@ -60,8 +394,8 @@ impl CompanionApp {
             ui,
             &p,
             self.t(
-                "Câte o familie de modele pe care corbul o rulează, cu un fișier real citit de pe pagina lui. Se potrivește pe memoria calculatorului; descărcarea o faci de la sursă.",
-                "One model family that corbul runs, with a real file read from its page. Matched to this computer's memory; you download from the source.",
+                "Câte o familie de modele pe care corbul o rulează, cu un fișier real citit de pe pagina lui. Se potrivește pe memoria calculatorului. Butonul de descărcare aduce fișierele direct din depozit în folderul de modele din Setări.",
+                "One model family that corbul runs, with a real file read from its page. Matched to this computer's memory. The download button fetches the files straight from the repository into the models folder set in Settings.",
             ),
         );
         ui.label(format!(
@@ -162,6 +496,9 @@ impl CompanionApp {
                     }
                     ui.hyperlink_to(self.t("Sursa", "Source"), m.source_url);
                 });
+                if fit != cc::Fit::No {
+                    self.corbul_download_ui(ui, m);
+                }
             });
         }
         if shown == 0 {
@@ -205,8 +542,8 @@ impl CompanionApp {
             ui,
             &p,
             self.t(
-                "Nimic de aici nu a fost descărcat sau rulat în corbul; mărimile sunt cele tipărite, rotunjite de pagină.",
-                "Nothing here was downloaded or run in corbul; sizes are the ones printed, rounded by the page.",
+                "Nimic din catalog nu a fost rulat în corbul pe un calculator real; mărimile sunt cele tipărite, rotunjite de pagină. Fișierele se descarcă numai când apeși butonul.",
+                "Nothing in the catalogue was run in corbul on a real computer; sizes are the ones printed, rounded by the page. Files are downloaded only when you press the button.",
             ),
         );
     }
@@ -229,6 +566,37 @@ mod tests {
             Some("http://127.0.0.1:1".into()),
             false,
         )
+    }
+
+    #[test]
+    fn what_is_on_disk_tells_nothing_partial_and_complete_apart() {
+        let base = std::env::temp_dir().join(format!("cc-ondisk-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let gguf = cc::CORBUL_MODELS
+            .iter()
+            .find(|m| matches!(m.format, cc::Format::Gguf))
+            .unwrap();
+        let dest = dest_of(Some(&base), gguf).unwrap();
+        assert_eq!(on_disk(&dest, gguf), OnDisk::Nothing);
+        std::fs::create_dir_all(&dest).unwrap();
+        assert_eq!(on_disk(&dest, gguf), OnDisk::Nothing);
+        // a half-written file counts as partial, not as there
+        let first = dest.join(gguf.files[0]);
+        std::fs::create_dir_all(first.parent().unwrap()).unwrap();
+        std::fs::write(format!("{}.part", first.display()), b"x").unwrap();
+        assert_eq!(on_disk(&dest, gguf), OnDisk::Partial);
+        for f in gguf.files {
+            let p = dest.join(f);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, b"GGUF").unwrap();
+        }
+        // complete: a GGUF is started by its first file, a safetensors model by its folder
+        assert_eq!(
+            on_disk(&dest, gguf),
+            OnDisk::Complete(dest.join(gguf.files[0]))
+        );
+        assert_eq!(dest_of(None, gguf), None);
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
