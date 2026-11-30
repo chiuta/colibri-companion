@@ -280,6 +280,8 @@ fn lang_code(lang: crate::Lang) -> &'static str {
         Uk => "uk",
         Eo => "eo",
         La => "la",
+        Hy => "hy",
+        Yi => "yi",
     }
 }
 

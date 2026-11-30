@@ -250,6 +250,16 @@ pub fn install_fonts(ctx: &egui::Context, readable: bool) {
     );
     add(
         &mut f,
+        "noto-armenian",
+        include_bytes!("../assets/fonts/NotoSansArmenian-Regular.ttf"),
+    );
+    add(
+        &mut f,
+        "noto-hebrew",
+        include_bytes!("../assets/fonts/NotoSansHebrew-Regular.ttf"),
+    );
+    add(
+        &mut f,
         "jbmono",
         include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf"),
     );
@@ -266,6 +276,13 @@ pub fn install_fonts(ctx: &egui::Context, readable: bool) {
         .get_mut(&FontFamily::Monospace)
         .unwrap()
         .insert(0, "jbmono".into());
+    // Armenian and Hebrew letters, which Inter does not have: right after the main font
+    for (at, name) in [(1, "noto-armenian"), (2, "noto-hebrew")] {
+        f.families
+            .get_mut(&FontFamily::Proportional)
+            .unwrap()
+            .insert(at, name.into());
+    }
     let mut bold = vec![
         if readable {
             "atkinson"
@@ -274,6 +291,7 @@ pub fn install_fonts(ctx: &egui::Context, readable: bool) {
         }
         .to_owned(),
     ];
+    bold.extend(["noto-armenian".to_owned(), "noto-hebrew".to_owned()]);
     bold.extend(prop);
     f.families.insert(FontFamily::Name(SEMIBOLD.into()), bold);
     ctx.set_fonts(f);

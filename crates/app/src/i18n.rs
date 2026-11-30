@@ -15485,6 +15485,8 @@ static EXTRA_FILES: &[(Lang, &str)] = &[
     (Lang::Uk, include_str!("../i18n/uk.json")),
     (Lang::Eo, include_str!("../i18n/eo.json")),
     (Lang::La, include_str!("../i18n/la.json")),
+    (Lang::Hy, include_str!("../i18n/hy.json")),
+    (Lang::Yi, include_str!("../i18n/yi.json")),
 ];
 
 type ExtraMaps = Vec<(Lang, HashMap<String, String>)>;
@@ -15494,10 +15496,81 @@ fn extra(lang: Lang) -> Option<&'static HashMap<String, String>> {
     let maps = MAPS.get_or_init(|| {
         EXTRA_FILES
             .iter()
-            .map(|(l, json)| (*l, serde_json::from_str(json).unwrap_or_default()))
+            .map(|(l, json)| {
+                let mut m: HashMap<String, String> = serde_json::from_str(json).unwrap_or_default();
+                if l.is_rtl() {
+                    // egui lays text out left to right: right-to-left texts are put in display order
+                    for v in m.values_mut() {
+                        *v = visual_order(v);
+                    }
+                }
+                (*l, m)
+            })
             .collect()
     });
     maps.iter().find(|(l, _)| *l == lang).map(|(_, m)| m)
+}
+
+/// A right-to-left text (Yiddish) rearranged into the order it is drawn in by a left-to-right
+/// layout: runs of Hebrew letters are reversed, Latin words and numbers keep their letters and
+/// the runs swap places. Each line is treated alone. `{}` stands for a value filled in later and
+/// stays whole. This is a plain version of the Unicode bidirectional algorithm, enough for the
+/// short labels of an interface; a long paragraph that wraps is still shown in logical order.
+pub fn visual_order(text: &str) -> String {
+    const SLOT: char = '\u{E000}';
+    fn is_rtl(c: char) -> bool {
+        matches!(c as u32, 0x0590..=0x05FF | 0xFB1D..=0xFB4F)
+    }
+    fn is_ltr(c: char) -> bool {
+        c == SLOT || (c.is_alphanumeric() && !is_rtl(c))
+    }
+    fn mirror(c: char) -> char {
+        match c {
+            '(' => ')',
+            ')' => '(',
+            '[' => ']',
+            ']' => '[',
+            '«' => '»',
+            '»' => '«',
+            _ => c,
+        }
+    }
+    text.split('\n')
+        .map(|line| {
+            let chars: Vec<char> = line.replace("{}", &SLOT.to_string()).chars().collect();
+            if !chars.iter().any(|c| is_rtl(*c)) {
+                return line.to_owned();
+            }
+            // a run: (is_ltr, chars); neutral characters join the run of their right-to-left side
+            let mut runs: Vec<(bool, Vec<char>)> = Vec::new();
+            for (i, &c) in chars.iter().enumerate() {
+                let ltr = if is_ltr(c) {
+                    true
+                } else if is_rtl(c) {
+                    false
+                } else {
+                    // neutral: between two left-to-right characters it stays with them
+                    let before = chars[..i].iter().rev().find(|x| is_ltr(**x) || is_rtl(**x));
+                    let after = chars[i + 1..].iter().find(|x| is_ltr(**x) || is_rtl(**x));
+                    matches!((before, after), (Some(b), Some(a)) if is_ltr(*b) && is_ltr(*a))
+                };
+                match runs.last_mut() {
+                    Some((l, v)) if *l == ltr => v.push(c),
+                    _ => runs.push((ltr, vec![c])),
+                }
+            }
+            let mut out = String::new();
+            for (ltr, v) in runs.into_iter().rev() {
+                if ltr {
+                    out.extend(v);
+                } else {
+                    out.extend(v.into_iter().rev().map(mirror));
+                }
+            }
+            out.replace(SLOT, "{}")
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// The translation of an English interface text, if there is one for this language.
@@ -16414,6 +16487,17 @@ mod tests {
             listed, keys,
             "keys.json is out of date: run `cargo test -p colibri-companion dump_keys -- --ignored`"
         );
+    }
+
+    #[test]
+    fn right_to_left_text_is_put_in_display_order() {
+        // two Hebrew words: the second one is drawn on the left, each with its letters reversed
+        assert_eq!(visual_order("אב גד"), "דג בא");
+        // a Latin word keeps its letters and sits where it belongs in the reading order
+        assert_eq!(visual_order("אב corbul גד"), "דג corbul בא");
+        assert_eq!(visual_order("אב {}"), "{} בא");
+        assert_eq!(visual_order("plain text"), "plain text");
+        assert_eq!(visual_order("אב\nגד"), "בא\nדג");
     }
 
     #[test]

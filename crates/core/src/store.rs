@@ -95,6 +95,8 @@ pub enum Lang {
     Uk,
     Eo,
     La,
+    Hy,
+    Yi,
 }
 
 impl Lang {
@@ -112,7 +114,7 @@ impl Lang {
     /// The languages the interface can be shown in: the eight with complete translations, then
     /// the seventeen added later (their texts live in `crates/app/i18n/<code>.json`; a text with
     /// no translation there is shown in English).
-    pub const UI: [Lang; 25] = [
+    pub const UI: [Lang; 27] = [
         Lang::En,
         Lang::Ro,
         Lang::Fr,
@@ -138,9 +140,16 @@ impl Lang {
         Lang::Uk,
         Lang::Eo,
         Lang::La,
+        Lang::Hy,
+        Lang::Yi,
     ];
 
-    /// True for the seventeen languages whose texts come from the JSON files.
+    /// Written right to left.
+    pub fn is_rtl(self) -> bool {
+        self == Lang::Yi
+    }
+
+    /// True for the nineteen languages whose texts come from the JSON files.
     pub fn is_extra(self) -> bool {
         !Lang::ALL.contains(&self)
     }
@@ -173,6 +182,8 @@ impl Lang {
             Lang::Uk => "Українська",
             Lang::Eo => "Esperanto",
             Lang::La => "Latina",
+            Lang::Hy => "Հայերեն",
+            Lang::Yi => "ייִדיש",
         }
     }
 
@@ -203,6 +214,8 @@ impl Lang {
             Lang::Uk => "uk",
             Lang::Eo => "eo",
             Lang::La => "la",
+            Lang::Hy => "hy",
+            Lang::Yi => "yi",
         }
     }
 

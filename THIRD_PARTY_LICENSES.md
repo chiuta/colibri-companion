@@ -4,7 +4,7 @@ Colibri Companion is distributed under Apache-2.0 (see `LICENSE`). It is built f
 
 The bundled default fonts come from the `epaint_default_fonts` crate: Ubuntu Font Licence 1.0, SIL OFL 1.1, and the licences of the Hack and Noto Emoji fonts, as stated by that crate.
 
-Bundled fonts (embedded in the binary): **Inter** (© The Inter Project Authors) and **JetBrains Mono** (© The JetBrains Mono Project Authors), both under the SIL Open Font License 1.1; full texts in `licenses/OFL-Inter.txt` and `licenses/OFL-JetBrainsMono.txt`.
+Bundled fonts (embedded in the binary): **Inter** (© The Inter Project Authors) **JetBrains Mono** (© The JetBrains Mono Project Authors), **Noto Sans Armenian** and **Noto Sans Hebrew** (© The Noto Project Authors), all under the SIL Open Font License 1.1; full texts in `licenses/OFL-Inter.txt`, `licenses/OFL-JetBrainsMono.txt`, `licenses/OFL-NotoSansArmenian.txt` and `licenses/OFL-NotoSansHebrew.txt`.
 
 colibri itself is **not** bundled: it is a separate Apache-2.0 project (https://github.com/JustVugg/colibri) that this app drives as an external program. Models are downloaded by colibri from Hugging Face and keep their own licences, which the app shows before every download.
 

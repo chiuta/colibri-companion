@@ -86,6 +86,8 @@ pub fn ocr_lang(lang: Lang) -> &'static str {
         Lang::Uk => "ukr",
         Lang::Eo => "epo",
         Lang::La => "lat",
+        Lang::Hy => "hye",
+        Lang::Yi => "yid",
     }
 }
 

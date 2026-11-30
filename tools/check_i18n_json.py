@@ -3,7 +3,7 @@
 import json, re, sys, pathlib
 d = pathlib.Path(__file__).resolve().parent.parent / "crates/app/i18n"
 keys = json.load(open(d / "keys.json"))
-codes = sys.argv[1:] or "sq bg hr cs el mk pl rom ru rue sr sk crh tr uk eo la".split()
+codes = sys.argv[1:] or "sq bg hr cs el mk pl rom ru rue sr sk crh tr uk eo la hy yi".split()
 bad = 0
 for c in codes:
     t = json.load(open(d / f"{c}.json"))
