@@ -29,7 +29,7 @@ window.I18N=window.I18N||{};window.I18N["eo"]={
 "s3_t":"Komencu babili",
 "s3_d":"Kiam la elŝuto finiĝas, la babilo malfermiĝas mem. Demandu kion ajn — ĉio restas en via komputilo.",
 "videos_title":"Spektu kaj lernu",
-"videos_sub":"Dek mallongaj videoj kun subtekstoj en 8 lingvoj. Premu la butonon CC por elekti vian.",
+"videos_sub":"Dek mallongaj videoj kun subtekstoj en 27 lingvoj. Premu la butonon CC por elekti vian.",
 "v1_t":"1 · Instalu vian unuan modelon",
 "v2_t":"2 · Babilu kiel spertulo",
 "v3_t":"3 · Tenu viajn konversaciojn en ordo",
@@ -85,7 +85,7 @@ window.I18N=window.I18N||{};window.I18N["eo"]={
 "q5":"Kie estas miaj dosieroj, kaj kiel mi forigas ĉion?",
 "a5":"Agordoj kaj konversacioj troviĝas en unu datuma dosierujo, kaj la modeloj en la modela dosierujo, kiun vi elektis (implicite «colibri-models» en via hejma dosierujo). Forigu tiujn dosierujojn kaj la aplikaĵon mem, kaj nenio alia restas.",
 "q6":"Kiujn lingvojn ĝi parolas?",
-"a6":"English, Română, Français, Italiano, Español, Português, Deutsch kaj Magyar, plie la naciminoritataj lingvoj de Rumanio, Esperanto kaj la latina: 27 entute. Ĝi elektas la sistemlingvon ĉe la unua ekstarto; ŝanĝu ĝin kiam ajn en Agordoj. La tradukoj estis faritaj kun helpo de AI kaj ankoraŭ ne estis kontrolitaj de denaskaj parolantoj — korektoj estas tre bonvenaj. La teksto en la aplikaĵo, la lernilo kaj la subtekstoj de la videoj ekzistas en la unuaj ok; la aliaj 19 kovras ĉi tiun paĝon kaj la ĉefajn dokumentojn.",
+"a6":"English, Română, Français, Italiano, Español, Português, Deutsch kaj Magyar, plie la naciminoritataj lingvoj de Rumanio, Esperanto kaj la latina: 27 entute. Ĝi elektas la sistemlingvon ĉe la unua ekstarto; ŝanĝu ĝin kiam ajn en Agordoj. La tradukoj estis faritaj kun helpo de AI kaj ankoraŭ ne estis kontrolitaj de denaskaj parolantoj — korektoj estas tre bonvenaj. La propraj fenestroj kaj butonoj de la aplikaĵo ekzistas en la unuaj ok; ĉi tiu paĝo, la lernilo, la subtekstoj de la videoj kaj la dokumentoj disponeblas en ĉiuj 27.",
 "q7":"Io misas. Kie mi ricevu helpon?",
 "a7":"La aplikaĵo klarigas problemojn per simplaj vortoj kaj montras, kion fari poste. En Agordoj vi povas malfermi la protokolon. Se vi ankoraŭ blokiĝas, malfermu issue en GitHub kaj aldonu la protokolon — ni volonte helpos.",
 "issue":"Raporti problemon",
@@ -194,6 +194,6 @@ window.I18N=window.I18N||{};window.I18N["eo"]={
 "cb_4_d":"Citaĵoj markitaj per « » devas esti kopiitaj vorton post vorto el viaj fontoj, generado povas esti sigelita en kvitanco kaj ripetita, teksto povas esti markita per akvomarko, kaj planilo diras al vi antaŭ la ŝargo, ĉu modelo enpasos. Ankaŭ rumanaj tekstiloj, serĉo, kvantigo, kunfandado, stirado kaj loka retrovado.",
 "cb_5_t":"En la aplikaĵo: elŝuto, motora ŝaltilo, dosierujdialogo",
 "cb_5_d":"Ĉiu modelo rekomendita por corbul havas elŝutan butonon (bezonas Python 3.10 aŭ pli novan), kiu daŭrigas, kontrolas grandecojn kaj povas esti nuligita. Motora ŝaltilo elektas corbul aŭ colibri por .gguf. Sistema dosierujdialogo kaj skano de via arkiva dosierujo listigas viajn modelojn. corbul respondas ĉe la adreso el Agordoj (implicite http://127.0.0.1:8000), do CartaColibri vidas ĝin. Dosieroj HQQ view_as_float malfermiĝas. Ankoraŭ ne kontrolite: reala labortablo, elŝuto el Hugging Face mem, rapido en grafika karto.",
-"cb_note":"Rapidoj estas taksoj; nenio estis komparmezurita. La listo de komandoj kaj ĉiu limo estas en docs/engine (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); rulu corbul capabilities por la limoj de la programo, kiun vi havas. Tradukoj de tiuj paĝoj ankoraŭ estas preparataj.",
+"cb_note":"Rapidoj estas taksoj; nenio estis komparmezurita. La listo de komandoj kaj ĉiu limo estas en docs/engine (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); rulu corbul capabilities por la limoj de la programo, kiun vi havas.",
 "cb_link":"Legi la dokumentaron de la motoro"
 };

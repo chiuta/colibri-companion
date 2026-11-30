@@ -29,7 +29,7 @@ window.I18N=window.I18N||{};window.I18N["la"]={
 "s3_t":"Colloqui incipere",
 "s3_d":"Cum depositio finita est, colloquium sponte aperitur. Roga quidquid voles — omnia in computatro tuo manent.",
 "videos_title":"Specta et disce",
-"videos_sub":"Decem pellicula brevia cum subtitulis in 8 linguis. Preme tesseram CC ut tuam eligas.",
+"videos_sub":"Decem pellicula brevia cum subtitulis in 27 linguis. Preme tesseram CC ut tuam eligas.",
 "v1_t":"1 · Exemplar primum instituere",
 "v2_t":"2 · Colloqui sicut peritus",
 "v3_t":"3 · Colloquia tua ordinata servare",
@@ -85,7 +85,7 @@ window.I18N=window.I18N||{};window.I18N["la"]={
 "q5":"Ubi sunt fasciculi mei, et quomodo omnia removeo?",
 "a5":"Optiones et colloquia in una plica datorum habitant, exemplaria in plica exemplarium quam elegisti (ex defectu “colibri-models” in plica domestica tua). Has plicas et ipsum programma dele, et nihil aliud remanet.",
 "q6":"Quibus linguis loquitur?",
-"a6":"Anglice, Romanice (Română), Gallice, Italice, Hispanice, Lusitanice, Germanice et Hungarice, praeterea linguis minoritatum nationalium Romaniae, Esperanto et Latine: omnino 27. Linguam systematis tui primo initio eligit; quando voles in Optionibus muta. Translationes ope intellegentiae artificialis factae sunt et a locutoribus nativis nondum recognitae — correctiones gratissimae sunt. Textus intra programma, tutoria et subtituli pellicularum in primis octo exstant; reliquae 19 hanc paginam et documenta principalia complectuntur.",
+"a6":"Anglice, Romanice (Română), Gallice, Italice, Hispanice, Lusitanice, Germanice et Hungarice, praeterea linguis minoritatum nationalium Romaniae, Esperanto et Latine: omnino 27. Linguam systematis tui primo initio eligit; quando voles in Optionibus muta. Translationes ope intellegentiae artificialis factae sunt et a locutoribus nativis nondum recognitae — correctiones gratissimae sunt. Fenestrae et tesserae ipsius programmatis in primis octo exstant; haec pagina, tutoria, subtituli pellicularum et documenta in omnibus 27 praesto sunt.",
 "q7":"Aliquid male est. Ubi auxilium inveniam?",
 "a7":"Programma problemata verbis simplicibus explicat et quid deinde faciendum sit ostendit. In Optionibus diarium aperire potes. Si adhuc haeres, quaestionem in GitHub aperi et diarium adiunge — libenter adiuvabimus.",
 "issue":"Problema nuntiare",
@@ -194,6 +194,6 @@ window.I18N=window.I18N||{};window.I18N["la"]={
 "cb_4_d":"Citationes signis « » notatae verbatim ex fontibus tuis exscribendae sunt, generatio in apocha sigillari et repeti potest, textus aquasigno notari potest, et ordinator ante oneratum dicit num exemplar capiatur. Praeterea instrumenta textus Romanici, quaestio, quantisatio, coniunctio, gubernatio et recuperatio localis.",
 "cb_5_t":"In programmate: depositio, commutator machinae, dialogus plicae",
 "cb_5_d":"Quodque exemplar pro corbul commendatum tesseram depositionis habet (Python 3.10 vel recentior necessarius) quae resumit, magnitudines verificat et cancellari potest. Commutator machinae corbul vel colibri pro .gguf eligit. Dialogus plicae systematis et scansio plicae tabularii tui exemplaria recensent. corbul ad inscriptionem ex Optionibus respondet (ex defectu http://127.0.0.1:8000), ita ut CartaColibri eam videat. Fasciculi HQQ view_as_float aperiuntur. Nondum verificatum: scrinium verum, depositio ex ipsa Hugging Face, celeritas in charta graphica.",
-"cb_note":"Celeritates sunt aestimationes; nihil ad normam comparatum est. Index mandatorum et omnes limites in docs/engine sunt (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); corbul capabilities curre pro limitibus programmatis quod habes. Translationes illarum paginarum adhuc parantur.",
+"cb_note":"Celeritates sunt aestimationes; nihil ad normam comparatum est. Index mandatorum et omnes limites in docs/engine sunt (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); corbul capabilities curre pro limitibus programmatis quod habes.",
 "cb_link":"Documentationem machinae legere"
 };

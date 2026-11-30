@@ -29,7 +29,7 @@ window.I18N=window.I18N||{};window.I18N["tr"]={
 "s3_t":"Sohbete başlayın",
 "s3_d":"İndirme bitince sohbet kendiliğinden açılır. Her şeyi sorun — her şey bilgisayarınızda kalır.",
 "videos_title":"İzleyin ve öğrenin",
-"videos_sub":"8 dilde altyazılı on kısa video. Dilinizi seçmek için CC düğmesine basın.",
+"videos_sub":"27 dilde altyazılı on kısa video. Dilinizi seçmek için CC düğmesine basın.",
 "v1_t":"1 · İlk modelinizi kurun",
 "v2_t":"2 · Usta gibi sohbet edin",
 "v3_t":"3 · Sohbetlerinizi düzenli tutun",
@@ -85,7 +85,7 @@ window.I18N=window.I18N||{};window.I18N["tr"]={
 "q5":"Dosyalarım nerede ve her şeyi nasıl kaldırırım?",
 "a5":"Ayarlar ve sohbetler tek bir veri klasöründe, modeller ise seçtiğiniz model klasöründe durur (varsayılan olarak ana klasörünüzdeki “colibri-models”). Bu klasörleri ve uygulamanın kendisini silin; geriye başka hiçbir şey kalmaz.",
 "q6":"Hangi dilleri konuşuyor?",
-"a6":"English, Română, Français, Italiano, Español, Português, Deutsch ve Magyar; ayrıca Romanya'daki ulusal azınlıkların dilleri, Esperanto ve Latince: toplam 27. İlk açılışta sistem dilinizi seçer; istediğiniz zaman Ayarlar'dan değiştirebilirsiniz. Çeviriler yapay zekâ yardımıyla hazırlandı ve henüz anadili konuşanlarca denetlenmedi — düzeltmeler çok makbuldür. Uygulama içi metin, eğitim belgeleri ve video altyazıları ilk sekiz dilde bulunur; diğer 19 dil bu sayfayı ve ana belgeleri kapsar.",
+"a6":"English, Română, Français, Italiano, Español, Português, Deutsch ve Magyar; ayrıca Romanya'daki ulusal azınlıkların dilleri, Esperanto ve Latince: toplam 27. İlk açılışta sistem dilinizi seçer; istediğiniz zaman Ayarlar'dan değiştirebilirsiniz. Çeviriler yapay zekâ yardımıyla hazırlandı ve henüz anadili konuşanlarca denetlenmedi — düzeltmeler çok makbuldür. Uygulamanın kendi pencereleri ve düğmeleri ilk sekiz dilde bulunur; bu sayfa, eğitim belgeleri, video altyazıları ve belgeler 27 dilin tamamında kullanılabilir.",
 "q7":"Bir şey ters gidiyor. Nereden yardım alırım?",
 "a7":"Uygulama sorunları sade sözcüklerle açıklar ve sonra ne yapmanız gerektiğini gösterir. Ayarlar'dan günlüğü açabilirsiniz. Hâlâ çözemediyseniz GitHub'da bir sorun kaydı açın ve günlüğü ekleyin — memnuniyetle yardımcı oluruz.",
 "issue":"Sorun bildirin",
@@ -194,6 +194,6 @@ window.I18N=window.I18N||{};window.I18N["tr"]={
 "cb_4_d":"« » ile işaretli alıntılar kaynaklarınızdan sözcüğü sözcüğüne kopyalanmalıdır, bir üretim makbuza mühürlenip yeniden oynatılabilir, metne filigran eklenebilir ve bir planlayıcı, yüklemeden önce modelin sığıp sığmayacağını söyler. Ayrıca Romence metin araçları, arama, niceleme, birleştirme, yönlendirme ve yerel bilgi getirme.",
 "cb_5_t":"Uygulamada: indirme, motor anahtarı, klasör iletişim kutusu",
 "cb_5_d":"corbul için önerilen her modelin bir indirme düğmesi vardır (Python 3.10 veya daha yenisi gerekir); indirme sürdürülür, boyutlar denetlenir ve iptal edilebilir. Bir motor anahtarı, bir .gguf için corbul'u veya colibri'yi seçer. Bir sistem klasörü iletişim kutusu ve arşiv klasörünüzün taranması modellerinizi listeler. corbul, Ayarlar'daki adreste (varsayılan http://127.0.0.1:8000) yanıt verir; böylece CartaColibri onu görür. HQQ view_as_float dosyaları açılır. Henüz doğrulanmadı: gerçek bir masaüstü, Hugging Face'in kendisinden bir indirme, bir ekran kartında hız.",
-"cb_note":"Hızlar tahmindir; hiçbir şey kıyaslanmadı. Komut listesi ve tüm sınırlar docs/engine içindedir (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); elinizdeki programın sınırları için corbul capabilities komutunu çalıştırın. Bu sayfaların çevirileri hâlâ hazırlanıyor.",
+"cb_note":"Hızlar tahmindir; hiçbir şey kıyaslanmadı. Komut listesi ve tüm sınırlar docs/engine içindedir (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); elinizdeki programın sınırları için corbul capabilities komutunu çalıştırın.",
 "cb_link":"Motor belgelerini okuyun"
 };

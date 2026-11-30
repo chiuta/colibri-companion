@@ -29,7 +29,7 @@ window.I18N=window.I18N||{};window.I18N["sq"]={
 "s3_t":"Fillo të bisedosh",
 "s3_d":"Kur mbaron shkarkimi, biseda hapet vetë. Pyet çfarëdo — gjithçka mbetet në kompjuterin tënd.",
 "videos_title":"Shiko dhe mëso",
-"videos_sub":"Dhjetë video të shkurtra me titra në 8 gjuhë. Shtyp butonin CC për të zgjedhur tëndën.",
+"videos_sub":"Dhjetë video të shkurtra me titra në 27 gjuhë. Shtyp butonin CC për të zgjedhur tëndën.",
 "v1_t":"1 · Instalo modelin tënd të parë",
 "v2_t":"2 · Bisedo si profesionist",
 "v3_t":"3 · Mbaji bisedat e rregullta",
@@ -85,7 +85,7 @@ window.I18N=window.I18N||{};window.I18N["sq"]={
 "q5":"Ku janë skedarët e mi dhe si i heq të gjitha?",
 "a5":"Cilësimet dhe bisedat ndodhen në një dosje të vetme të dhënash, ndërsa modelet në dosjen e modeleve që ke zgjedhur (si parazgjedhje „colibri-models“ në dosjen tënde personale). Fshi ato dosje dhe vetë aplikacionin, dhe nuk mbetet asgjë tjetër.",
 "q6":"Cilat gjuhë flet?",
-"a6":"Anglisht, Română, Français, Italiano, Español, Português, Deutsch dhe Magyar, plus gjuhët e pakicave kombëtare të Rumanisë, Esperanto dhe Latinisht: gjithsej 27. Zgjedh gjuhën e sistemit tënd në nisjen e parë; ndrysho kur të duash te Cilësimet. Përkthimet u bënë me ndihmën e IA-së dhe ende nuk janë kontrolluar nga folës amtarë — korrigjimet mirëpriten shumë. Teksti i aplikacionit, tutorialet dhe titrat e videove ekzistojnë në tetë të parat; 19 të tjerat mbulojnë këtë faqe dhe dokumentet kryesore.",
+"a6":"Anglisht, Română, Français, Italiano, Español, Português, Deutsch dhe Magyar, plus gjuhët e pakicave kombëtare të Rumanisë, Esperanto dhe Latinisht: gjithsej 27. Zgjedh gjuhën e sistemit tënd në nisjen e parë; ndrysho kur të duash te Cilësimet. Përkthimet u bënë me ndihmën e IA-së dhe ende nuk janë kontrolluar nga folës amtarë — korrigjimet mirëpriten shumë. Dritaret dhe butonat e vetë aplikacionit ekzistojnë në tetë të parat; kjo faqe, tutorialet, titrat e videove dhe dokumentet janë të disponueshme në të 27.",
 "q7":"Diçka nuk shkon. Ku mund të marr ndihmë?",
 "a7":"Aplikacioni i shpjegon problemet me fjalë të thjeshta dhe tregon çfarë të bësh më pas. Te Cilësimet mund ta hapësh regjistrin. Nëse ende ke vështirësi, hap një issue në GitHub dhe bashkëngjit regjistrin — do të të ndihmojmë me kënaqësi.",
 "issue":"Raporto një problem",
@@ -194,6 +194,6 @@ window.I18N=window.I18N||{};window.I18N["sq"]={
 "cb_4_d":"Citatet e shënuara « » duhet të kopjohen fjalë për fjalë nga burimet e tua, një gjenerim mund të vuloset në një dëftesë dhe të riprodhohet, teksti mund të pajiset me filigran, dhe një planifikues të thotë para ngarkimit nëse një model do të hyjë. Gjithashtu mjete për tekst rumanisht, kërkim, kuantizim, bashkim, drejtim dhe nxjerrje lokale informacioni.",
 "cb_5_t":"Në aplikacion: shkarkim, çelës motori, dialog dosjesh",
 "cb_5_d":"Çdo model i rekomanduar për corbul ka një buton shkarkimi (kërkon Python 3.10 ose më të ri) që vazhdon, kontrollon madhësitë dhe mund të anulohet. Një çelës motori zgjedh corbul ose colibri për një .gguf. Një dialog dosjesh i sistemit dhe një skanim i dosjes së arkivit tënd listojnë modelet e tua. corbul përgjigjet në adresën nga Cilësimet (parazgjedhja http://127.0.0.1:8000), ndaj CartaColibri e sheh. Skedarët HQQ view_as_float hapen. Ende të pa verifikuara: një desktop real, një shkarkim nga vetë Hugging Face, shpejtësia në një kartë grafike.",
-"cb_note":"Shpejtësitë janë vlerësime; asgjë nuk u matur me benchmark. Lista e komandave dhe çdo kufi gjenden në docs/engine (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); ekzekuto corbul capabilities për kufijtë e programit që ke. Përkthimet e atyre faqeve ende po përgatiten.",
+"cb_note":"Shpejtësitë janë vlerësime; asgjë nuk u matur me benchmark. Lista e komandave dhe çdo kufi gjenden në docs/engine (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); ekzekuto corbul capabilities për kufijtë e programit që ke.",
 "cb_link":"Lexo dokumentacionin e motorit"
 };

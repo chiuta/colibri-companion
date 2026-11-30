@@ -29,7 +29,7 @@ window.I18N=window.I18N||{};window.I18N["cs"]={
 "s3_t":"Začněte chatovat",
 "s3_d":"Po dokončení stahování se chat otevře sám. Ptejte se na cokoli – všechno zůstává na vašem počítači.",
 "videos_title":"Dívejte se a učte se",
-"videos_sub":"Deset krátkých videí s titulky v 8 jazycích. Svůj jazyk vyberete tlačítkem CC.",
+"videos_sub":"Deset krátkých videí s titulky v 27 jazycích. Svůj jazyk vyberete tlačítkem CC.",
 "v1_t":"1 · Nainstalujte svůj první model",
 "v2_t":"2 · Chatujte jako profík",
 "v3_t":"3 · Udržujte své konverzace v pořádku",
@@ -85,7 +85,7 @@ window.I18N=window.I18N||{};window.I18N["cs"]={
 "q5":"Kde jsou moje soubory a jak všechno odstranit?",
 "a5":"Nastavení a konverzace jsou v jedné datové složce a modely ve složce modelů, kterou jste zvolili (ve výchozím nastavení „colibri-models“ ve vaší domovské složce). Smažte tyto složky a samotnou aplikaci a nic dalšího nezůstane.",
 "q6":"Jakými jazyky mluví?",
-"a6":"English, Română, Français, Italiano, Español, Português, Deutsch a Magyar, k tomu jazyky národnostních menšin v Rumunsku, esperanto a latina: celkem 27. Při prvním spuštění vybere jazyk vašeho systému; změnit ho můžete kdykoli v Nastavení. Překlady vznikly s pomocí AI a rodilí mluvčí je zatím nezkontrolovali – opravy jsou velmi vítány. Text v aplikaci, návody a titulky videí existují v prvních osmi jazycích; zbylých 19 pokrývá tuto stránku a hlavní dokumenty.",
+"a6":"English, Română, Français, Italiano, Español, Português, Deutsch a Magyar, k tomu jazyky národnostních menšin v Rumunsku, esperanto a latina: celkem 27. Při prvním spuštění vybere jazyk vašeho systému; změnit ho můžete kdykoli v Nastavení. Překlady vznikly s pomocí AI a rodilí mluvčí je zatím nezkontrolovali – opravy jsou velmi vítány. Okna a tlačítka samotné aplikace existují v prvních osmi jazycích; tato stránka, návody, titulky videí a dokumenty jsou dostupné ve všech 27.",
 "q7":"Něco nefunguje. Kde seženu pomoc?",
 "a7":"Aplikace vysvětluje problémy srozumitelně a ukazuje, co dělat dál. V Nastavení můžete otevřít protokol. Pokud si stále nevíte rady, založte na GitHubu issue a přiložte protokol – rádi vám pomůžeme.",
 "issue":"Nahlásit problém",
@@ -194,6 +194,6 @@ window.I18N=window.I18N||{};window.I18N["cs"]={
 "cb_4_d":"Citáty označené « » musí být opsány doslova z vašich zdrojů, generování lze zapečetit do potvrzení a přehrát, text lze opatřit vodoznakem a plánovač vám před načtením řekne, zda se model vejde. Také nástroje pro rumunský text, vyhledávání, kvantizace, slučování, řízení a lokální vyhledávání informací.",
 "cb_5_t":"V aplikaci: stahování, přepínač enginu, dialog složky",
 "cb_5_d":"Každý model doporučený pro corbul má tlačítko stažení (vyžaduje Python 3.10 nebo novější), které umí pokračovat, kontroluje velikosti a lze ho zrušit. Přepínač enginu vybere pro .gguf corbul nebo colibri. Systémový dialog složky a prohledání vaší archivní složky vypíšou vaše modely. corbul odpovídá na adrese z Nastavení (výchozí http://127.0.0.1:8000), takže ho vidí CartaColibri. Soubory HQQ view_as_float se otevřou. Zatím neověřeno: skutečný desktop, stažení přímo z Hugging Face, rychlost na grafické kartě.",
-"cb_note":"Rychlosti jsou odhady; nic nebylo měřeno srovnávacími testy. Seznam příkazů a všechna omezení jsou v docs/engine (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); omezení vámi používaného programu zjistíte příkazem corbul capabilities. Překlady těchto stránek se teprve připravují.",
+"cb_note":"Rychlosti jsou odhady; nic nebylo měřeno srovnávacími testy. Seznam příkazů a všechna omezení jsou v docs/engine (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); omezení vámi používaného programu zjistíte příkazem corbul capabilities.",
 "cb_link":"Přečíst dokumentaci enginu"
 };

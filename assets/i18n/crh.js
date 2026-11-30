@@ -29,7 +29,7 @@ window.I18N=window.I18N||{};window.I18N["crh"]={
 "s3_t":"Sohbetni başlañız",
 "s3_d":"Endirüv bitkende sohbet kendi-kendine açıla. İstegeniñizni soraşıñız — er şey kompüteriñizde qala.",
 "videos_title":"Baqıñız ve oğreniñiz",
-"videos_sub":"8 tilde subtitrli on qısqa video. Tiliñizni saylamaq içün CC düymesine basıñız.",
+"videos_sub":"27 tilde subtitrli on qısqa video. Tiliñizni saylamaq içün CC düymesine basıñız.",
 "v1_t":"1 · İlk modelni quruñız",
 "v2_t":"2 · Usta kibi sohbet etiñiz",
 "v3_t":"3 · Sohbetleriñizni tertipte tutuñız",
@@ -85,7 +85,7 @@ window.I18N=window.I18N||{};window.I18N["crh"]={
 "q5":"Fayllarım nerededir ve er şeyni nasıl silmek kerek?",
 "a5":"Settings ve sohbetler bir malümat papkasında, modeller ise saylağan models papkañızda (kendi ayarında ev papkañızdaki “colibri-models”). Bu papkalarnı ve programmanıñ özünü silseñiz, başqa hiç bir şey qalmay.",
 "q6":"Qaysı tillerde işley?",
-"a6":"English, Română, Français, Italiano, Español, Português, Deutsch ve Magyar; ğayrı Romaniyanıñ milliy azlıq tilleri, Esperanto ve Latin: bütün 27. İlk başlağanda sistema tiliñizni saylay; Settings’te istegen vaqıtta deñiştirebilirsiñiz. Tercimeler yapay zekâ yardımı ile yapıldı ve alâ ana tilde söyleşkenler tarafından teşkerilmedi — tüzetmeler pek memnuniyet ile qabul etile. Programma metini, ögretmeler ve video subtitrleri ilk sekiz tilde bar; qalğan 19 til bu sahifeni ve esas hüjjetlerni qapsay.",
+"a6":"English, Română, Français, Italiano, Español, Português, Deutsch ve Magyar; ğayrı Romaniyanıñ milliy azlıq tilleri, Esperanto ve Latin: bütün 27. İlk başlağanda sistema tiliñizni saylay; Settings’te istegen vaqıtta deñiştirebilirsiñiz. Tercimeler yapay zekâ yardımı ile yapıldı ve alâ ana tilde söyleşkenler tarafından teşkerilmedi — tüzetmeler pek memnuniyet ile qabul etile. Programmanıñ öz pencereleri ve düymeleri ilk sekiz tilde bar; bu sahife, ögretmeler, video subtitrleri ve hüjjetler bütün 27 tilde mevcut.",
 "q7":"Bir şey doğru degil. Yardımnı nereden alaman?",
 "a7":"Programma meselelerni adiy sözler ile añlata ve soñra ne yapmaq kerekligini köstere. Settings’te logni açabilirsiñiz. Yine de çözmeseñiz, GitHub’da issue açıñız ve logni qoşuñız — memnuniyet ile yardım etermiz.",
 "issue":"Mesele haber ber",
@@ -194,6 +194,6 @@ window.I18N=window.I18N||{};window.I18N["crh"]={
 "cb_4_d":"« » ile işaretlengen alıntılar menbalarıñızdan söz-sözge köçürilmek kerek, bir üretüv qabzğa mühürlenip tekrarlanabile, metinge su damğası qoyula bile ve planlayıcı yüklemezden evel modelniñ sığğanını ayta. Ayrıca Romen tili metin vastaları, izlev, kvantizatsiya, birleştirüv, yönelticilik ve yerli axtarış.",
 "cb_5_t":"Programmada: endirüv, motor şalteri, papka penceresi",
 "cb_5_d":"corbul içün tevsiye etilgen er modelniñ endirüv düymesi bar (Python 3.10 yaki yañısı kerek); ol devam ete, ölçülerni teşkere ve bekitile bile. Motor şalteri .gguf içün corbul yaki colibri saylay. Sistema papka penceresi ve arhiv papkañıznıñ taramasi modelleriñizni listeley. corbul Settings’teki adreste cevap bere (kendi ayarında http://127.0.0.1:8000), şuña CartaColibri onı kören. HQQ view_as_float fayllar açıla. Alâ teşkerilmedi: real masaüstü, Hugging Face’niñ özünden endirüv, grafik kartasında tezlik.",
-"cb_note":"Tezlikler taxmin; hiç bir şey ölçülmedi. Komanda listesi ve er sıñır docs/engine içinde (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); elinizdeki programmanıñ sıñırlarını körmek içün corbul capabilities çalıştırıñız. Bu sahifelerniñ tercimeleri alâ azırlana.",
+"cb_note":"Tezlikler taxmin; hiç bir şey ölçülmedi. Komanda listesi ve er sıñır docs/engine içinde (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); elinizdeki programmanıñ sıñırlarını körmek içün corbul capabilities çalıştırıñız.",
 "cb_link":"Motor hüjjetlerini oquñız"
 };
