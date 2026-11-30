@@ -1,0 +1,22 @@
+# Clean-room procesi
+
+[English](CLEANROOM.md) · [Română](CLEANROOM.ro.md) · [Français](CLEANROOM.fr.md) · [Italiano](CLEANROOM.it.md) · [Español](CLEANROOM.es.md) · [Português](CLEANROOM.pt.md) · [Deutsch](CLEANROOM.de.md) · [Magyar](CLEANROOM.hu.md) · **Romani**
+
+Jekh tikni, čačutni nota sar sas ramome o motori andar `crates/engine` thaj `crates/engine-cli`, thaj so “clean-room” si thaj so na si kote. Si jekh phenipen vaš o procesi, na jekh juridiko gindipen.
+
+## E regule so džalam pala lende
+
+1. **Izvora.** Publike specifikacije thaj ramipena: o layout le GGUF thaj le safetensors fišierengo, e pole le Hugging Face `config.json` thaj `tokenizer.json`, e publike dikhipena le layoutenge le block-kvantizacijako, e standarde le formatongere pala e dekoderi le imagengere thaj le glasoskere (RFC 1950/1951, i PNG specifikacija, ITU T.81, e dikhipena le BMP thaj Netpbm, RIFF/WAVE), thaj e ramipena pala sako tehnika (attention variantura, MoE routing, Mamba, RWKV, speculative decoding, H2O, StreamingLLM, SnapKV, TIES, DARE, green-list watermarking, HNSW, BM25, ViT, CLIP, SigLIP, Whisper…).
+2. **Ni kopiripen, ni dikhipen le source kodoskoro.** O source kodo le colibri, le llama.cpp thaj avere inference motorengo ni sas phundrado vaj kopirisardo kana ramosas o motori. Kana jekh layout ni sas ujo, i buči ačhili ko publiko dikhipen thaj o na-ujipen sas ramome ando kodo thaj ande dokumentura.
+3. **Oracle-a, na imitacija.** Sako sigo kernel si probimo pale jekh sado scalar versija so ramosas la angluno; sako kvantizeri pale blokurja kalkulime le vastenca thaj pale round-trip-urja; e drumurja so si phare ande kotora (mesh, streaming, cache-ija) pale o drom jekhe mašinako, bit pa bit kote kai e dokumentura phenen kada. Vaš o tokenizeri pale vi **fišierja le referencijako** (fišierja le lavengere thaj sekvence le tokenengere so ažukeren pe) so si publikisarde ando repozitorjo le llama.cpp thaj ladine sar sade data: kala si test-andre thaj ažukerde avri-datenca, na kodo, thaj o rezultati (46 andar 46 cazuri, 12 familije) ni phenel khanči vaš sasto modeli sar kerel buči.
+4. **Numa permisive licence.** I biblioteka depandil, kana startil, numa le `serde_json` thaj `memmap2`. I komanda-riga ni thol khanči maj but pala i biblioteka thaj `serde_json`. O GPU crate thol `wgpu` thaj `pollster` pale o feature `wgpu` (skindo implicito) thaj `naga` vaš testura. E licence sas verifikisarde le `cargo-deny` ko commit b496ba5; e pharuvipena pala kova ni sas verifikisarde pale dži akana, aleske i phenipen “numa permisive” si verifikisardi vaš kova commit thaj ažukerdi, na dokazisardi, vaš o akanutno kašt.
+5. **O dušmano input si normalo.** Baripena thaj offsetura genle andar fišierja si verifikisarde angla te del pe khanči memorija, pale o limiti so si pe: o čačo baripen le fišierosko kote o format mukhel (o parsing le GGUF lel o baripen le fišierosko), jekh dokumentisardo limiti aver vaxt (image `Limits`, limiturja le ladinipnaskere, bugeturja vaš buči le grammar thaj le quote-lock, limiturja pe kotora le tokenizereske, limiturja le receipturengere thaj le handshake-oske). Fuzz-style thaj adversarial testura del ande ćhinde thaj xalade fišierja thaj trebul te lel error, na jekh crash. Kada xarčil o risko; naj dokaz kaj khanči input ni šaj te kerel panic.
+
+## So kada ni phenel
+
+- Clean-room si jekh procesi, na jekh garancija. O modeli so ramosas o kodo, sar sako modeli, sas sikavdo pe publiko teksto so šaj te ovel le open-source kodosa, thaj ni šaj te na phenas kaj dikhlas e proiekturja opre. Ni konsultisardam len, thaj probisardam te kerdas o procesi te dikhel pe, rakhindoj oracle-a, testura thaj o izvori sakone formulako ando kodo.
+- Nekobor formule (Mamba, RWKV-6/7, MLA, Jamba/Bamba, imatrix thaj GGUF extras, blokurja vaš vision thaj audio) sas ramome andar publike dikhipena thaj andar o godi pe lende, thaj sas verifikisarde numa vaš e andralo jekhipen, sostar naj sas khoni čači checkpoint. Šaj te ovel len diferenci katar i referencija ande detalja; gindin len sar na-verifikisarde dži kaj khoni startil len pe čače modelja.
+- I kompatibilitate le fišierenca le averi motorengere si jekh cilji, na jekh verifikisardo fakto (dikh “Verifikisardo thaj na-verifikisardo” ande [ENGINE.md](ENGINE.rom.md)).
+- O phenipen si vaš o kodo, na vaš e modelja so tu startines: e modelja si le peskire licence.
+
+Te arakhes jekh than kai o motori kopirisarel le avere kodo but pašes, mangav tut te phundraves jekh issue; ramosa les pale.
