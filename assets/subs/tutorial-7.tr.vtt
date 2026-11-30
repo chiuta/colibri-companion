@@ -1,0 +1,17 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:18.800
+Model düelloları: iki modeli aynı soruda karşı karşıya getirin.
+
+2
+00:00:19.000 --> 00:00:34.800
+Bir soru yazın ve başlatın. İki yanıt da akarak gelir, yalnızca A ve B olarak etiketlenir.
+
+3
+00:00:35.000 --> 00:00:42.800
+Daha iyisine oy verin; düğmelerle ya da 1'den 4'e kadar tuşlarla. Kimin kim olduğunu ancak sonra görürsünüz.
+
+4
+00:00:43.000 --> 00:00:51.000
+Sıralama tablosu (Elo) bilgisayarınızda güncellenir ve CSV, Markdown ya da JSONL olarak dışa aktarılır.
