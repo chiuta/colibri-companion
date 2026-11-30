@@ -1,0 +1,22 @@
+# Proces clean-room
+
+[English](CLEANROOM.md) · [Română](CLEANROOM.ro.md) · [Français](CLEANROOM.fr.md) · [Italiano](CLEANROOM.it.md) · [Español](CLEANROOM.es.md) · [Português](CLEANROOM.pt.md) · [Deutsch](CLEANROOM.de.md) · [Magyar](CLEANROOM.hu.md) · [Українська](CLEANROOM.uk.md) · [Romani čhib](CLEANROOM.rmy.md) · [Türkçe](CLEANROOM.tr.md) · [Qırımtatarca](CLEANROOM.crh.md) · [Русский](CLEANROOM.ru.md) · [Српски](CLEANROOM.sr.md) · [Slovenčina](CLEANROOM.sk.md) · [Български](CLEANROOM.bg.md) · [Hrvatski](CLEANROOM.hr.md) · [Ελληνικά](CLEANROOM.el.md) · [ייִדיש](CLEANROOM.yi.md) · **Čeština** · [Polski](CLEANROOM.pl.md) · [Հայերեն](CLEANROOM.hy.md) · [Русиньскый язык](CLEANROOM.rue.md) · [Shqip](CLEANROOM.sq.md) · [Македонски](CLEANROOM.mk.md) · [Esperanto](CLEANROOM.eo.md) · [Latina](CLEANROOM.la.md)
+
+Krátká, upřímná poznámka o tom, jak vznikl engine v `crates/engine` a `crates/engine-cli`, a co „clean-room“ zde znamená a neznamená. Je to prohlášení o procesu, ne právní stanovisko.
+
+## Pravidla, kterými jsme se řídili
+
+1. **Zdroje.** Veřejné specifikace a články: rozvržení souborů GGUF a safetensors, pole `config.json` a `tokenizer.json` z Hugging Face, publikované popisy rozvržení blokové kvantizace, standardy formátů za dekodéry obrazu a zvuku (RFC 1950/1951, specifikace PNG, ITU T.81, popisy BMP a Netpbm, RIFF/WAVE) a články za každou technikou (varianty pozornosti, směrování MoE, Mamba, RWKV, spekulativní dekódování, H2O, StreamingLLM, SnapKV, TIES, DARE, vodoznak green-list, HNSW, BM25, ViT, CLIP, SigLIP, Whisper…).
+2. **Žádné kopírování, žádné nahlížení do zdrojového kódu.** Zdrojový kód colibri, llama.cpp a dalších inferenčních enginů nebyl při psaní enginu otevřen ani kopírován. Když bylo rozvržení nejasné, práce se zastavila u veřejného popisu a nejistota byla zapsána do kódu a dokumentace.
+3. **Orákula místo napodobování.** Každé rychlé jádro je testováno proti prosté skalární verzi napsané jako první; každý kvantizér proti ručně spočítaným blokům a zpáteční konverzi; rozdělené cesty (mesh, streamování, cache) proti cestě na jednom stroji, bit po bitu tam, kde to dokumentace slibuje. U tokenizéru porovnáváme také s **referenčními datovými soubory** (soubory slovní zásoby a očekávané posloupnosti tokenů) publikovanými v repozitáři llama.cpp a staženými jako prostá data: jsou to testovací vstupy a očekávané výstupy, ne kód, a výsledek (46 z 46 případů, 12 rodin) nevypovídá nic o chování celého modelu.
+4. **Jen liberální licence.** Knihovna za běhu závisí na `serde_json` a `memmap2`. Příkazová řádka nepřidává nic kromě knihovny a `serde_json`. Crate pro GPU přidává `wgpu` a `pollster` za funkcí `wgpu` (ve výchozím stavu vypnuta) a `naga` pro testy. Licence byly zkontrolovány pomocí `cargo-deny` u commitu b496ba5; pozdější změny dosud nebyly znovu zkontrolovány, takže tvrzení „jen liberální“ je ověřeno pro tento commit a očekávané, nikoli prokázané, pro současný strom.
+5. **Nepřátelský vstup je normální.** Velikosti a offsety čtené ze souborů se kontrolují dříve, než se cokoli alokuje, proti hranici, která platí: skutečná délka souboru, kde to formát dovoluje (parsování GGUF bere délku souboru), jinak zdokumentovaný strop (`Limits` obrázků, stropy stahování, rozpočty práce gramatiky a quote-lock, limity částí tokenizéru, limity potvrzení a handshake). Testy ve stylu fuzzingu a útočné testy podávají useknuté a poškozené soubory a musí dostat chybu, ne pád. To snižuje riziko; není to důkaz, že žádný vstup nemůže způsobit panic.
+
+## Co toto netvrdí
+
+- Clean-room je proces, ne záruka. Model, který kód napsal, byl jako každý model trénován na veřejném textu, který může zahrnovat open-source kód, a nemůžeme vyloučit, že výše uvedené projekty viděl. Nenahlíželi jsme do nich a snažili jsme se proces učinit viditelným tím, že v kódu uchováváme orákula, testy a zdroj každého vzorce.
+- Několik vzorců (Mamba, RWKV-6/7, MLA, Jamba/Bamba, imatrix a doplňky GGUF, bloky pro obraz a zvuk) bylo napsáno z publikovaných popisů a paměti na ně a ověřeno jen na vnitřní konzistenci, protože nebyl k dispozici žádný skutečný checkpoint. V detailech se mohou lišit od reference; považujte je za neověřené, dokud je někdo nespustí na skutečných modelech.
+- Kompatibilita se soubory jiných enginů je cíl, ne ověřený fakt (viz „Verified and unverified“ v [ENGINE.md](ENGINE.md)).
+- Prohlášení se týká kódu, ne modelů, které spouštíte: modely mají vlastní licence.
+
+Pokud najdete místo, kde engine reprodukuje cizí kód příliš věrně, otevřete prosím issue; přepíšeme ho.
