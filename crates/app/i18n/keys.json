@@ -79,7 +79,7 @@
   "quotation not found",
   "contradicted",
   "Light models for your memory",
-  "Small models that fit comfortably in this computer's memory. They run through a server such as Ollama; set its address in Settings.",
+  "Small models that fit comfortably in this computer's memory. Download them without Ollama and run them with corbul, or use a server such as Ollama (its address goes in Settings).",
   "Memory tier used:",
   "Only models with documented tool calling (for local agents)",
   "No light model in the catalogue fits this memory tier.",

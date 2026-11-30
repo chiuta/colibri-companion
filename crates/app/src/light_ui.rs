@@ -200,8 +200,8 @@ impl CompanionApp {
                 ui,
                 &p,
                 self.t(
-                    "Modele mici, care încap confortabil în memoria calculatorului. Rulează printr-un server precum Ollama; adresa lui se pune în Setări.",
-                    "Small models that fit comfortably in this computer's memory. They run through a server such as Ollama; set its address in Settings.",
+                    "Modele mici, care încap confortabil în memoria calculatorului. Le descarci fără Ollama și le rulezi cu corbul, sau folosești un server precum Ollama (adresa lui se pune în Setări).",
+                    "Small models that fit comfortably in this computer's memory. Download them without Ollama and run them with corbul, or use a server such as Ollama (its address goes in Settings).",
                 ),
             );
             muted(

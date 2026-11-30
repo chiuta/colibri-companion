@@ -888,14 +888,14 @@ static TABLE: &[(&str, [&str; 6])] = &[
         ],
     ),
     (
-        "Small models that fit comfortably in this computer's memory. They run through a server such as Ollama; set its address in Settings.",
+        "Small models that fit comfortably in this computer's memory. Download them without Ollama and run them with corbul, or use a server such as Ollama (its address goes in Settings).",
         [
-            "Petits modèles qui tiennent confortablement dans la mémoire de cet ordinateur. Ils tournent via un serveur comme Ollama ; indique son adresse dans les Réglages.",
-            "Modelli piccoli che stanno comodamente nella memoria di questo computer. Girano tramite un server come Ollama; imposta il suo indirizzo nelle Impostazioni.",
-            "Modelos pequeños que caben cómodamente en la memoria de este ordenador. Se ejecutan mediante un servidor como Ollama; indica su dirección en Ajustes.",
-            "Modelos pequenos que cabem confortavelmente na memória deste computador. Funcionam através de um servidor como o Ollama; indica o endereço dele nas Definições.",
-            "Kleine Modelle, die bequem in den Speicher dieses Computers passen. Sie laufen über einen Server wie Ollama; trage seine Adresse in den Einstellungen ein.",
-            "Kis modellek, amelyek kényelmesen elférnek ennek a számítógépnek a memóriájában. Egy Ollama-szerű szerveren futnak; a címét add meg a Beállításokban.",
+            "Petits modèles qui tiennent confortablement dans la mémoire de cet ordinateur. Télécharge-les sans Ollama et lance-les avec corbul, ou utilise un serveur comme Ollama (son adresse va dans les Réglages).",
+            "Modelli piccoli che stanno comodamente nella memoria di questo computer. Scaricali senza Ollama ed eseguili con corbul, oppure usa un server come Ollama (il suo indirizzo va nelle Impostazioni).",
+            "Modelos pequeños que caben cómodamente en la memoria de este ordenador. Descárgalos sin Ollama y ejecútalos con corbul, o usa un servidor como Ollama (su dirección se indica en Ajustes).",
+            "Modelos pequenos que cabem confortavelmente na memória deste computador. Transfere-os sem o Ollama e executa-os com o corbul, ou usa um servidor como o Ollama (o endereço dele indica-se nas Definições).",
+            "Kleine Modelle, die bequem in den Speicher dieses Computers passen. Lade sie ohne Ollama herunter und starte sie mit corbul, oder nutze einen Server wie Ollama (seine Adresse steht in den Einstellungen).",
+            "Kis modellek, amelyek kényelmesen elférnek ennek a számítógépnek a memóriájában. Töltsd le őket Ollama nélkül és futtasd corbullal, vagy használj Ollama-szerű szervert (a címét a Beállításokban add meg).",
         ],
     ),
     (
