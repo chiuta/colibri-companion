@@ -70,6 +70,22 @@ pub fn ocr_lang(lang: Lang) -> &'static str {
         Lang::Pt => "por",
         Lang::De => "deu",
         Lang::Hu => "hun",
+        Lang::Sq => "sqi",
+        Lang::Bg => "bul",
+        Lang::Hr => "hrv",
+        Lang::Cs => "ces",
+        Lang::El => "ell",
+        Lang::Mk => "mkd",
+        Lang::Pl => "pol",
+        // Tesseract has no Romani, Rusyn or Crimean Tatar: the closest written language
+        Lang::Rom => "ron",
+        Lang::Ru | Lang::Rue => "rus",
+        Lang::Sr => "srp",
+        Lang::Sk => "slk",
+        Lang::Crh | Lang::Tr => "tur",
+        Lang::Uk => "ukr",
+        Lang::Eo => "epo",
+        Lang::La => "lat",
     }
 }
 

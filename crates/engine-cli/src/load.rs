@@ -376,6 +376,7 @@ pub fn prepare(path: &Path, cfg: &LoadCfg) -> Result<Prepared, String> {
         "<|im_end|>",
         "<|eot_id|>",
         "<end_of_turn>",
+        "<turn|>",
         "<|endoftext|>",
         "<|end|>",
     ] {

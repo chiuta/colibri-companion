@@ -2241,11 +2241,32 @@ fn tool_fns(tools: &[serde_json::Value]) -> Vec<serde_json::Value> {
         .collect()
 }
 
+/// Gemma 4 writes its reasoning between `<|channel>` and `<channel|>`; an earlier answer is
+/// sent back without it, as the model's own template does.
+pub fn strip_gemma4_thinking(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(a) = rest.find("<|channel>") {
+        out.push_str(&rest[..a]);
+        match rest[a..].find("<channel|>") {
+            Some(b) => rest = &rest[a + b + "<channel|>".len()..],
+            None => {
+                rest = "";
+                break;
+            }
+        }
+    }
+    out.push_str(rest);
+    out.trim().to_string()
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Builtin {
     ChatMl,
     Llama3,
     Gemma,
+    /// Gemma 4: `<|turn>role` … `<turn|>`, a real system turn, and a thought channel.
+    Gemma4,
     Mistral,
     Plain,
 }
@@ -2256,6 +2277,7 @@ impl Builtin {
             Builtin::ChatMl => "chatml",
             Builtin::Llama3 => "llama3",
             Builtin::Gemma => "gemma",
+            Builtin::Gemma4 => "gemma4",
             Builtin::Mistral => "mistral",
             Builtin::Plain => "plain",
         }
@@ -2267,6 +2289,9 @@ impl Builtin {
             Builtin::Llama3
         } else if has_token("<|im_start|>") && has_token("<|im_end|>") {
             Builtin::ChatMl
+        } else if has_token("<|turn>") && has_token("<turn|>") {
+            // Gemma 4 has new turn tokens; the Gemma 3 text would be read as plain words
+            Builtin::Gemma4
         } else if has_token("<start_of_turn>") {
             Builtin::Gemma
         } else if has_token("[INST]")
@@ -2274,6 +2299,8 @@ impl Builtin {
             || family.starts_with("mixtral")
         {
             Builtin::Mistral
+        } else if family.starts_with("gemma4") || family.starts_with("gemma-4") {
+            Builtin::Gemma4
         } else if family.starts_with("gemma") {
             Builtin::Gemma
         } else if family.starts_with("qwen") {
@@ -2360,6 +2387,30 @@ impl Builtin {
                     o.push_str("<start_of_turn>model\n");
                 }
             }
+            Builtin::Gemma4 => {
+                o.push_str(bos);
+                let system: Vec<&str> = msgs
+                    .iter()
+                    .filter(|m| m.role == "system" || m.role == "developer")
+                    .map(|m| m.content.trim())
+                    .filter(|c| !c.is_empty())
+                    .collect();
+                if !system.is_empty() {
+                    o.push_str(&format!("<|turn>system\n{}<turn|>\n", system.join("\n\n")));
+                }
+                for m in msgs.iter().filter(|m| m.role != "system" && m.role != "developer") {
+                    let (role, c) = if m.role == "assistant" {
+                        ("model", strip_gemma4_thinking(&m.content))
+                    } else {
+                        ("user", m.content.trim().to_string())
+                    };
+                    o.push_str(&format!("<|turn>{role}\n{c}<turn|>\n"));
+                }
+                if add_generation_prompt {
+                    // thinking is off: the model starts with an empty thought channel
+                    o.push_str("<|turn>model\n<|channel>thought\n<channel|>");
+                }
+            }
             Builtin::Mistral => {
                 o.push_str(bos);
                 let mut system = String::new();
@@ -2441,7 +2492,7 @@ impl Builtin {
     ) -> String {
         let mut o = String::new();
         match self {
-            Builtin::ChatMl | Builtin::Gemma | Builtin::Plain => {
+            Builtin::ChatMl | Builtin::Gemma | Builtin::Gemma4 | Builtin::Plain => {
                 // Hermes layout for all three; Gemma/Plain only differ in the turn markers.
                 let hermes = hermes_block(tools);
                 let (sys, rest): (Option<&Message>, &[Message]) = match msgs.first() {
@@ -2466,6 +2517,15 @@ impl Builtin {
                             if role == "assistant" { "model" } else { "user" },
                             text.trim()
                         ),
+                        Builtin::Gemma4 => format!(
+                            "<|turn>{}\n{}<turn|>\n",
+                            match role {
+                                "assistant" => "model",
+                                "system" => "system",
+                                _ => "user",
+                            },
+                            text.trim()
+                        ),
                         _ => format!(
                             "{}: {text}\n",
                             match role {
@@ -2476,7 +2536,7 @@ impl Builtin {
                         ),
                     }
                 };
-                if self == Builtin::Gemma {
+                if matches!(self, Builtin::Gemma | Builtin::Gemma4) {
                     o.push_str(bos);
                 }
                 if !sys_text.is_empty() {
@@ -2524,6 +2584,7 @@ impl Builtin {
                     o.push_str(match self {
                         Builtin::ChatMl => "<|im_start|>assistant\n",
                         Builtin::Gemma => "<start_of_turn>model\n",
+                        Builtin::Gemma4 => "<|turn>model\n",
                         _ => "Assistant:",
                     });
                 }
@@ -2628,7 +2689,28 @@ impl ChatTemplate {
     pub fn from_source(src: Option<&str>, fallback: Builtin) -> (ChatTemplate, Option<String>) {
         match src.map(str::trim).filter(|s| !s.is_empty()) {
             Some(s) => match Template::parse(s) {
-                Ok(t) => (ChatTemplate::Jinja(t), None),
+                Ok(t) => {
+                    let jinja = ChatTemplate::Jinja(t);
+                    // A template this reader gets wrong would put the Gemma 3 words (or nothing) where
+                    // Gemma 4 expects its turn tokens, and the model then repeats the prompt: check
+                    // one message and fall back to the built-in layout when the result is not right.
+                    if fallback == Builtin::Gemma4 {
+                        let probe = [Message::new("user", "hi")];
+                        let ok = jinja
+                            .render(&probe, true, "<bos>", "<eos>")
+                            .is_ok_and(|r| r.contains("<|turn>user\nhi<turn|>") && r.contains("<|turn>model"));
+                        if !ok {
+                            return (
+                                ChatTemplate::Builtin(fallback),
+                                Some(
+                                    "the model's own chat template did not give the Gemma 4 layout; using the built-in `gemma4` template instead"
+                                        .to_string(),
+                                ),
+                            );
+                        }
+                    }
+                    (jinja, None)
+                }
                 Err(e) => (
                     ChatTemplate::Builtin(fallback),
                     Some(format!(
@@ -3333,6 +3415,26 @@ mod tests {
                 .unwrap(),
             "<s>[INST] hi [/INST]"
         );
+    }
+
+    #[test]
+    fn gemma4_has_its_own_turn_tokens_and_an_empty_thought_channel() {
+        let has = |t: &str| ["<|turn>", "<turn|>", "<start_of_turn>"].contains(&t);
+        assert_eq!(Builtin::detect("gemma4", &has), Builtin::Gemma4);
+        assert_eq!(Builtin::detect("gemma4", &|_| false), Builtin::Gemma4);
+        let msgs = vec![
+            Message::new("system", "Be brief."),
+            Message::new("user", "Hi"),
+            Message::new("assistant", "<|channel>thought\nhmm<channel|>Hello!"),
+            Message::new("user", "Bye"),
+        ];
+        let g = Builtin::Gemma4.render(&msgs, true, "<bos>", "<eos>");
+        assert_eq!(
+            g,
+            "<bos><|turn>system\nBe brief.<turn|>\n<|turn>user\nHi<turn|>\n<|turn>model\nHello!<turn|>\n<|turn>user\nBye<turn|>\n<|turn>model\n<|channel>thought\n<channel|>"
+        );
+        assert!(!g.contains("start_of_turn"));
+        assert_eq!(strip_gemma4_thinking("a<|channel>x"), "a");
     }
 
     #[test]

@@ -262,6 +262,24 @@ fn lang_code(lang: crate::Lang) -> &'static str {
         Pt => "pt",
         De => "de",
         Hu => "hu",
+        Sq => "sq",
+        Bg => "bg",
+        Hr => "hr",
+        Cs => "cs",
+        El => "el",
+        Mk => "mk",
+        Pl => "pl",
+        // no voice exists for Romani, Rusyn or Crimean Tatar: the nearest language is asked for
+        Rom => "ro",
+        Ru => "ru",
+        Rue => "uk",
+        Sr => "sr",
+        Sk => "sk",
+        Crh => "tr",
+        Tr => "tr",
+        Uk => "uk",
+        Eo => "eo",
+        La => "la",
     }
 }
 

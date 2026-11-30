@@ -78,6 +78,23 @@ pub enum Lang {
     Pt,
     De,
     Hu,
+    Sq,
+    Bg,
+    Hr,
+    Cs,
+    El,
+    Mk,
+    Pl,
+    Rom,
+    Ru,
+    Rue,
+    Sr,
+    Sk,
+    Crh,
+    Tr,
+    Uk,
+    Eo,
+    La,
 }
 
 impl Lang {
@@ -92,6 +109,42 @@ impl Lang {
         Lang::Hu,
     ];
 
+    /// The languages the interface can be shown in: the eight with complete translations, then
+    /// the seventeen added later (their texts live in `crates/app/i18n/<code>.json`; a text with
+    /// no translation there is shown in English).
+    pub const UI: [Lang; 25] = [
+        Lang::En,
+        Lang::Ro,
+        Lang::Fr,
+        Lang::It,
+        Lang::Es,
+        Lang::Pt,
+        Lang::De,
+        Lang::Hu,
+        Lang::Sq,
+        Lang::Bg,
+        Lang::Hr,
+        Lang::Cs,
+        Lang::El,
+        Lang::Mk,
+        Lang::Pl,
+        Lang::Rom,
+        Lang::Ru,
+        Lang::Rue,
+        Lang::Sr,
+        Lang::Sk,
+        Lang::Crh,
+        Lang::Tr,
+        Lang::Uk,
+        Lang::Eo,
+        Lang::La,
+    ];
+
+    /// True for the seventeen languages whose texts come from the JSON files.
+    pub fn is_extra(self) -> bool {
+        !Lang::ALL.contains(&self)
+    }
+
     /// Each language in its own name, as people look for it.
     pub fn native_name(self) -> &'static str {
         match self {
@@ -103,6 +156,23 @@ impl Lang {
             Lang::Pt => "Português",
             Lang::De => "Deutsch",
             Lang::Hu => "Magyar",
+            Lang::Sq => "Shqip",
+            Lang::Bg => "Български",
+            Lang::Hr => "Hrvatski",
+            Lang::Cs => "Čeština",
+            Lang::El => "Ελληνικά",
+            Lang::Mk => "Македонски",
+            Lang::Pl => "Polski",
+            Lang::Rom => "Romani čhib",
+            Lang::Ru => "Русский",
+            Lang::Rue => "Русиньскый",
+            Lang::Sr => "Српски",
+            Lang::Sk => "Slovenčina",
+            Lang::Crh => "Qırımtatarca",
+            Lang::Tr => "Türkçe",
+            Lang::Uk => "Українська",
+            Lang::Eo => "Esperanto",
+            Lang::La => "Latina",
         }
     }
 
@@ -116,13 +186,30 @@ impl Lang {
             Lang::Pt => "pt",
             Lang::De => "de",
             Lang::Hu => "hu",
+            Lang::Sq => "sq",
+            Lang::Bg => "bg",
+            Lang::Hr => "hr",
+            Lang::Cs => "cs",
+            Lang::El => "el",
+            Lang::Mk => "mk",
+            Lang::Pl => "pl",
+            Lang::Rom => "rom",
+            Lang::Ru => "ru",
+            Lang::Rue => "rue",
+            Lang::Sr => "sr",
+            Lang::Sk => "sk",
+            Lang::Crh => "crh",
+            Lang::Tr => "tr",
+            Lang::Uk => "uk",
+            Lang::Eo => "eo",
+            Lang::La => "la",
         }
     }
 
     /// `ro`, `fr_FR.UTF-8`, `pt-BR`… → the language, when it is one of the eight.
     pub fn from_code(code: &str) -> Option<Lang> {
         let c = code.trim().to_lowercase();
-        Lang::ALL.into_iter().find(|l| {
+        Lang::UI.into_iter().find(|l| {
             c == l.code()
                 || c.starts_with(&format!("{}_", l.code()))
                 || c.starts_with(&format!("{}-", l.code()))

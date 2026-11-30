@@ -73,7 +73,7 @@ impl CompanionApp {
                                 .width(110.0)
                                 .height(420.0)
                                 .show_ui(ui, |ui| {
-                                    for l in Lang::ALL {
+                                    for l in Lang::UI {
                                         ui.selectable_value(&mut self.s.lang, l, l.native_name());
                                     }
                                 })
@@ -434,7 +434,7 @@ impl CompanionApp {
             let p = self.p;
             ui.label(RichText::new(self.t("Limbă", "Language")).semibold());
             ui.horizontal_wrapped(|ui| {
-                for l in Lang::ALL {
+                for l in Lang::UI {
                     ui.selectable_value(&mut self.s.lang, l, l.native_name());
                 }
             });

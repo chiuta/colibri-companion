@@ -187,6 +187,8 @@ pub fn set_number_lang(l: companion_core::Lang) {
         Pt => 5,
         De => 6,
         Hu => 7,
+        // the seventeen added languages keep the plain English number form
+        _ => u8::MAX,
     };
     NUMBER_LANG.store(n, std::sync::atomic::Ordering::Relaxed);
 }

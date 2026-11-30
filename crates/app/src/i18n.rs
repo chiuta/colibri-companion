@@ -15417,14 +15417,56 @@ fn index(lang: Lang) -> Option<usize> {
         Lang::Pt => Some(3),
         Lang::De => Some(4),
         Lang::Hu => Some(5),
-        Lang::Ro | Lang::En => None,
+        _ => None,
     }
 }
+
+/// Texts of the seventeen languages added later: one JSON file each, English text → translation.
+/// A text missing from a file is shown in English.
+static EXTRA_FILES: &[(Lang, &str)] = &[
+    (Lang::Sq, include_str!("../i18n/sq.json")),
+    (Lang::Bg, include_str!("../i18n/bg.json")),
+    (Lang::Hr, include_str!("../i18n/hr.json")),
+    (Lang::Cs, include_str!("../i18n/cs.json")),
+    (Lang::El, include_str!("../i18n/el.json")),
+    (Lang::Mk, include_str!("../i18n/mk.json")),
+    (Lang::Pl, include_str!("../i18n/pl.json")),
+    (Lang::Rom, include_str!("../i18n/rom.json")),
+    (Lang::Ru, include_str!("../i18n/ru.json")),
+    (Lang::Rue, include_str!("../i18n/rue.json")),
+    (Lang::Sr, include_str!("../i18n/sr.json")),
+    (Lang::Sk, include_str!("../i18n/sk.json")),
+    (Lang::Crh, include_str!("../i18n/crh.json")),
+    (Lang::Tr, include_str!("../i18n/tr.json")),
+    (Lang::Uk, include_str!("../i18n/uk.json")),
+    (Lang::Eo, include_str!("../i18n/eo.json")),
+    (Lang::La, include_str!("../i18n/la.json")),
+];
+
+type ExtraMaps = Vec<(Lang, HashMap<String, String>)>;
+
+fn extra(lang: Lang) -> Option<&'static HashMap<String, String>> {
+    static MAPS: OnceLock<ExtraMaps> = OnceLock::new();
+    let maps = MAPS.get_or_init(|| {
+        EXTRA_FILES
+            .iter()
+            .map(|(l, json)| (*l, serde_json::from_str(json).unwrap_or_default()))
+            .collect()
+    });
+    maps.iter().find(|(l, _)| *l == lang).map(|(_, m)| m)
+}
+
 
 /// The translation of an English interface text, if there is one for this language.
 pub fn lookup(lang: Lang, english: &str) -> Option<&'static str> {
     static MAP: OnceLock<HashMap<&'static str, &'static [&'static str; 6]>> = OnceLock::new();
     let map = MAP.get_or_init(|| TABLE.iter().map(|(k, v)| (*k, v)).collect());
+    if lang.is_extra() {
+        return extra(lang)?
+            .get(english)
+            .map(String::as_str)
+            .filter(|t| !t.trim().is_empty());
+    }
     let i = index(lang)?;
     map.get(english).map(|row| row[i])
 }
@@ -16234,6 +16276,28 @@ fn capture<'a>(template: &str, text: &'a str) -> Option<Vec<&'a str>> {
 
 /// A text from colibri, in the interface language when it is a known one; otherwise unchanged.
 pub fn engine_text(lang: Lang, text: &str) -> String {
+    if lang.is_extra() {
+        let Some(map) = extra(lang) else {
+            return text.to_owned();
+        };
+        for (template, _) in ENGINE {
+            if let Some(values) = capture(template, text) {
+                let Some(row) = map.get(*template).filter(|r| !r.trim().is_empty()) else {
+                    return text.to_owned();
+                };
+                let mut out = String::new();
+                let mut values = values.into_iter();
+                for (i, piece) in row.split("{}").enumerate() {
+                    if i > 0 {
+                        out.push_str(values.next().unwrap_or(""));
+                    }
+                    out.push_str(piece);
+                }
+                return out;
+            }
+        }
+        return text.to_owned();
+    }
     let col = match lang {
         Lang::En => return text.to_owned(),
         Lang::Ro => 0,
@@ -16243,6 +16307,7 @@ pub fn engine_text(lang: Lang, text: &str) -> String {
         Lang::Pt => 4,
         Lang::De => 5,
         Lang::Hu => 6,
+        _ => return text.to_owned(),
     };
     for (template, rows) in ENGINE {
         if let Some(values) = capture(template, text) {
@@ -16283,6 +16348,16 @@ mod tests {
         }
         let mut seen = std::collections::HashSet::new();
         assert!(TABLE.iter().all(|(k, _)| seen.insert(*k)), "duplicate key");
+    }
+
+    /// Writes the English texts to translate: `cargo test -p colibri-companion dump_keys -- --ignored`.
+    #[test]
+    #[ignore]
+    fn dump_keys() {
+        let mut keys: Vec<&str> = TABLE.iter().map(|(k, _)| *k).collect();
+        keys.extend(ENGINE.iter().map(|(k, _)| *k));
+        let json = serde_json::to_string_pretty(&keys).unwrap();
+        std::fs::write(concat!(env!("CARGO_MANIFEST_DIR"), "/i18n/keys.json"), json).unwrap();
     }
 
     #[test]
