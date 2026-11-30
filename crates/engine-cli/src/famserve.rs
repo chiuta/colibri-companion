@@ -575,7 +575,7 @@ pub fn build(path: &Path, args: &Args) -> Result<Served, String> {
         bos,
         eos,
         arch,
-        max_tokens: args.num("max-tokens")?.unwrap_or(1024),
+        max_tokens: args.num("max-tokens")?.unwrap_or(4096),
         temperature: p.temperature,
         top_p: p.top_p,
         top_k: p.top_k,

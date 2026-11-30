@@ -71,11 +71,16 @@ if pick:
     found = {}
     for path, size in sizes.items():
         low = path.lower()
-        if "/" in path or not low.endswith(".gguf") or "mmproj" in low or "-of-" in low or not safe(path):
+        if "/" in path or not low.endswith(".gguf") or "-of-" in low or not safe(path):
+            continue
+        # vision parts, speculative-decoding drafters and the like are not the model itself
+        if any(w in low for w in ("mmproj", "mtp", "draft", "imatrix", "lora", "vocab", "embd")):
             continue
         for q in pick["prefs"]:
             if re.search(r"(^|[-_.])" + re.escape(q.lower()) + r"(\.gguf$|[-_.])", low):
-                found.setdefault(q, (path, size))
+                # two files of the same quantisation: the bigger one is the whole model
+                if q not in found or size > found[q][1]:
+                    found[q] = (path, size)
     chosen = None
     for q in pick["prefs"]:
         if q in found and 0 < found[q][1] <= int(pick["max"]):
@@ -86,6 +91,8 @@ if pick:
             sys.exit("no quantisation of this model fits the memory budget (the smallest is %.1f GB)" % (min(v[1] for v in found.values()) / 1e9))
         sys.exit("no GGUF file of the wanted kinds in this repository")
     files.append(chosen)
+if pick:
+    limit = max(limit, int(pick["max"]) + (1 << 30))
 wanted = [f for f in files if safe(f)]
 if len(wanted) != len(files):
     sys.exit("a file name is not valid")
@@ -375,7 +382,10 @@ pub(crate) fn spawn_from(python: &PythonCmd, job: &Job, base: &str) -> io::Resul
         return Err(bad("a file name is not valid"));
     }
     if let Some((prefs, _)) = job.pick
-        && (prefs.is_empty() || !prefs.iter().all(|q| q.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')))
+        && (prefs.is_empty()
+            || !prefs
+                .iter()
+                .all(|q| q.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')))
     {
         return Err(bad("the quantisation names are not valid"));
     }
@@ -966,6 +976,8 @@ mod tests {
             ("M-UD-Q4_K_XL.gguf".into(), gguf(900)),
             ("mmproj-F16.gguf".into(), gguf(300)),
             ("M-Q8_0-00001-of-00002.gguf".into(), gguf(100)),
+            ("M-MTP-Q8_0.gguf".into(), gguf(400)),
+            ("M-Q4_K_M-draft.gguf".into(), gguf(5000)),
         ]);
         let server = Arc::new(tiny_http::Server::http("127.0.0.1:0").unwrap());
         let base = format!(
@@ -1012,12 +1024,26 @@ mod tests {
             };
             let mut child = spawn_from(&py, &job, &base).unwrap();
             let mut out = String::new();
-            child.stdout.take().unwrap().read_to_string(&mut out).unwrap();
+            child
+                .stdout
+                .take()
+                .unwrap()
+                .read_to_string(&mut out)
+                .unwrap();
             let mut err = String::new();
-            child.stderr.take().unwrap().read_to_string(&mut err).unwrap();
+            child
+                .stderr
+                .take()
+                .unwrap()
+                .read_to_string(&mut err)
+                .unwrap();
             let ok = child.wait().unwrap().success();
             let mut got: Vec<String> = std::fs::read_dir(&dest)
-                .map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+                .map(|d| {
+                    d.flatten()
+                        .map(|e| e.file_name().to_string_lossy().into_owned())
+                        .collect()
+                })
                 .unwrap_or_default();
             got.sort();
             let _ = std::fs::remove_dir_all(&dest);
@@ -1030,7 +1056,10 @@ mod tests {
         let (ok, got, err) = run(1500, "c");
         assert!(ok && got == ["M-Q4_K_M.gguf"], "{got:?} {err}");
         let (ok, got, err) = run(500, "d");
-        assert!(!ok && got.is_empty() && err.contains("fits the memory budget"), "{got:?} {err}");
+        assert!(
+            !ok && got.is_empty() && err.contains("fits the memory budget"),
+            "{got:?} {err}"
+        );
         // a name list and a pick together, or neither, is refused
         let both = Job {
             repo: "u/m",

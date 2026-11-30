@@ -32,13 +32,21 @@ fn light_disk(dest: &std::path::Path) -> LightDisk {
         return LightDisk::Nothing;
     };
     let mut partial = false;
+    // the biggest whole file: after a download with another memory budget there may be two
+    let mut best: Option<(u64, std::path::PathBuf)> = None;
     for e in rd.flatten() {
         let name = e.file_name().to_string_lossy().to_lowercase();
         if name.ends_with(".gguf.part") {
             partial = true;
         } else if name.ends_with(".gguf") && !name.contains("mmproj") {
-            return LightDisk::Complete(e.path());
+            let len = e.metadata().map_or(0, |m| m.len());
+            if best.as_ref().is_none_or(|(l, _)| len > *l) {
+                best = Some((len, e.path()));
+            }
         }
+    }
+    if let Some((_, p)) = best {
+        return LightDisk::Complete(p);
     }
     if partial {
         LightDisk::Partial
@@ -50,7 +58,11 @@ fn light_disk(dest: &std::path::Path) -> LightDisk {
 impl CompanionApp {
     /// Starts the download of the best quantisation that fits this computer's memory.
     fn light_download(&mut self, m: &'static lm::LightModel, repo: &'static str) {
-        let ram = self.hardware.ready().map(|h| h.ram_total_gb).unwrap_or(16.0);
+        let ram = self
+            .hardware
+            .ready()
+            .map(|h| h.ram_total_gb)
+            .unwrap_or(16.0);
         // the file may take at most this much of the memory: the rest is for the context and the system
         let budget = (ram.max(4.0) * 0.45 * 1e9) as u64;
         self.start_repo_download(
@@ -76,10 +88,15 @@ impl CompanionApp {
                 "{} / {} GB{}",
                 gb1(done as f64 / 1e9),
                 gb1(total as f64 / 1e9),
-                if file.is_empty() { String::new() } else { format!(" · {file}") }
+                if file.is_empty() {
+                    String::new()
+                } else {
+                    format!(" · {file}")
+                }
             );
             progress_bar(ui, &p, frac, &label);
-            if secondary_button(ui, self.t("Oprește descărcarea", "Stop the download")).clicked() {
+            if secondary_button(ui, self.t("Oprește descărcarea", "Stop the download")).clicked()
+            {
                 self.corbul_cancel_download();
             }
             return;

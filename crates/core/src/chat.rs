@@ -183,32 +183,56 @@ pub fn parse_error_body(status: u16, body: &str) -> ChatError {
 
 // ------------------------------------------------------------------ <think> splitting
 
-/// Some servers put the reasoning inside the text, between `<think>` and `</think>`.
-/// This splits a stream of chunks (tags may be cut anywhere) into reasoning and answer.
+/// Some servers put the reasoning inside the text, between `<think>` and `</think>` (Gemma 4:
+/// `<|channel>thought` and `<channel|>`). This splits a stream of chunks (tags may be cut
+/// anywhere) into reasoning and answer.
 #[derive(Debug, Default)]
 pub struct ThinkSplitter {
-    inside: bool,
+    /// The tag pair that is open now, as an index into `PAIRS`.
+    inside: Option<usize>,
     pending: String,
 }
 
-const OPEN: &str = "<think>";
-const CLOSE: &str = "</think>";
+const PAIRS: [(&str, &str); 2] = [
+    ("<think>", "</think>"),
+    ("<|channel>thought\n", "<channel|>"),
+];
 
 impl ThinkSplitter {
     pub fn feed(&mut self, chunk: &str) -> Vec<StreamEvent> {
         self.pending.push_str(chunk);
         let mut out = Vec::new();
         loop {
-            let tag = if self.inside { CLOSE } else { OPEN };
-            if let Some(pos) = self.pending.find(tag) {
+            // the closing tag of the open pair, or whichever opening tag comes first
+            let found = match self.inside {
+                Some(i) => self
+                    .pending
+                    .find(PAIRS[i].1)
+                    .map(|p| (p, PAIRS[i].1.len(), None)),
+                None => PAIRS
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, (open, _))| {
+                        self.pending.find(open).map(|p| (p, open.len(), Some(i)))
+                    })
+                    .min_by_key(|(p, _, _)| *p),
+            };
+            if let Some((pos, len, opens)) = found {
                 let before: String = self.pending[..pos].to_string();
                 self.emit(&mut out, before);
-                self.pending = self.pending[pos + tag.len()..].to_string();
-                self.inside = !self.inside;
+                self.pending = self.pending[pos + len..].to_string();
+                self.inside = opens;
                 continue;
             }
             // Keep a possible partial tag at the end (e.g. "<thi") for the next chunk.
-            let keep = partial_suffix_len(&self.pending, tag);
+            let keep = match self.inside {
+                Some(i) => partial_suffix_len(&self.pending, PAIRS[i].1),
+                None => PAIRS
+                    .iter()
+                    .map(|(open, _)| partial_suffix_len(&self.pending, open))
+                    .max()
+                    .unwrap_or(0),
+            };
             let cut = self.pending.len() - keep;
             let ready: String = self.pending[..cut].to_string();
             self.emit(&mut out, ready);
@@ -230,7 +254,7 @@ impl ThinkSplitter {
         if text.is_empty() {
             return;
         }
-        out.push(if self.inside {
+        out.push(if self.inside.is_some() {
             StreamEvent::Reasoning(text)
         } else {
             StreamEvent::Content(text)
@@ -787,6 +811,55 @@ mod tests {
 
     fn sse(v: Value) -> String {
         format!("data: {}\n\n", v)
+    }
+
+    #[test]
+    fn gemma4_channels_are_split_like_think_tags() {
+        let mut sp = ThinkSplitter::default();
+        let mut got = Vec::new();
+        for chunk in [
+            "<|chan",
+            "nel>thought\nI should ",
+            "greet.<chan",
+            "nel|>Hello",
+            " there!",
+        ] {
+            got.extend(sp.feed(chunk));
+        }
+        got.extend(sp.finish());
+        let reasoning: String = got
+            .iter()
+            .filter_map(|e| {
+                if let StreamEvent::Reasoning(t) = e {
+                    Some(t.as_str())
+                } else {
+                    None
+                }
+            })
+            .collect();
+        let content: String = got
+            .iter()
+            .filter_map(|e| {
+                if let StreamEvent::Content(t) = e {
+                    Some(t.as_str())
+                } else {
+                    None
+                }
+            })
+            .collect();
+        assert_eq!(
+            (reasoning.as_str(), content.as_str()),
+            ("I should greet.", "Hello there!")
+        );
+        // the empty channel of a reply without thinking leaves only the answer
+        let mut sp = ThinkSplitter::default();
+        let mut all = sp.feed("<|channel>thought\n<channel|>Salut!");
+        all.extend(sp.finish());
+        assert!(
+            all.iter()
+                .all(|e| matches!(e, StreamEvent::Content(t) if t == "Salut!")),
+            "{all:?}"
+        );
     }
 
     #[test]

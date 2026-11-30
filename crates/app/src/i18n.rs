@@ -15489,7 +15489,6 @@ fn extra(lang: Lang) -> Option<&'static HashMap<String, String>> {
     maps.iter().find(|(l, _)| *l == lang).map(|(_, m)| m)
 }
 
-
 /// The translation of an English interface text, if there is one for this language.
 pub fn lookup(lang: Lang, english: &str) -> Option<&'static str> {
     static MAP: OnceLock<HashMap<&'static str, &'static [&'static str; 6]>> = OnceLock::new();

@@ -2330,12 +2330,26 @@ impl Builtin {
         bos: &str,
         eos: &str,
     ) -> String {
+        self.render_think(msgs, tools, add_generation_prompt, bos, eos, None)
+    }
+
+    /// `thinking`: what the request said about reasoning (`enable_thinking`); only Gemma 4 has a
+    /// different prompt for it.
+    pub fn render_think(
+        self,
+        msgs: &[Message],
+        tools: &[serde_json::Value],
+        add_generation_prompt: bool,
+        bos: &str,
+        eos: &str,
+        thinking: Option<bool>,
+    ) -> String {
         if !tools.is_empty()
             || msgs
                 .iter()
                 .any(|m| !m.tool_calls.is_empty() || m.role == "tool")
         {
-            return self.render_tools(msgs, tools, add_generation_prompt, bos, eos);
+            return self.render_tools(msgs, tools, add_generation_prompt, bos, eos, thinking);
         }
         let mut o = String::new();
         match self {
@@ -2395,10 +2409,19 @@ impl Builtin {
                     .map(|m| m.content.trim())
                     .filter(|c| !c.is_empty())
                     .collect();
-                if !system.is_empty() {
-                    o.push_str(&format!("<|turn>system\n{}<turn|>\n", system.join("\n\n")));
+                // "<|think|>" at the top of the system turn switches the reasoning on
+                let think = thinking == Some(true);
+                if !system.is_empty() || think {
+                    o.push_str(&format!(
+                        "<|turn>system\n{}{}<turn|>\n",
+                        if think { "<|think|>\n" } else { "" },
+                        system.join("\n\n")
+                    ));
                 }
-                for m in msgs.iter().filter(|m| m.role != "system" && m.role != "developer") {
+                for m in msgs
+                    .iter()
+                    .filter(|m| m.role != "system" && m.role != "developer")
+                {
                     let (role, c) = if m.role == "assistant" {
                         ("model", strip_gemma4_thinking(&m.content))
                     } else {
@@ -2407,8 +2430,11 @@ impl Builtin {
                     o.push_str(&format!("<|turn>{role}\n{c}<turn|>\n"));
                 }
                 if add_generation_prompt {
-                    // thinking is off: the model starts with an empty thought channel
-                    o.push_str("<|turn>model\n<|channel>thought\n<channel|>");
+                    o.push_str("<|turn>model\n");
+                    if !think {
+                        // thinking is off: the model starts with an empty thought channel
+                        o.push_str("<|channel>thought\n<channel|>");
+                    }
                 }
             }
             Builtin::Mistral => {
@@ -2489,6 +2515,7 @@ impl Builtin {
         add_generation_prompt: bool,
         bos: &str,
         eos: &str,
+        thinking: Option<bool>,
     ) -> String {
         let mut o = String::new();
         match self {
@@ -2539,6 +2566,9 @@ impl Builtin {
                 if matches!(self, Builtin::Gemma | Builtin::Gemma4) {
                     o.push_str(bos);
                 }
+                if self == Builtin::Gemma4 && thinking == Some(true) {
+                    sys_text = format!("<|think|>\n{sys_text}");
+                }
                 if !sys_text.is_empty() {
                     o.push_str(&if self == Builtin::Gemma {
                         turn("user", &sys_text)
@@ -2551,7 +2581,11 @@ impl Builtin {
                     let m = &rest[i];
                     match m.role.as_str() {
                         "assistant" => {
-                            let mut t = m.content.clone();
+                            let mut t = if self == Builtin::Gemma4 {
+                                strip_gemma4_thinking(&m.content)
+                            } else {
+                                m.content.clone()
+                            };
                             for c in &m.tool_calls {
                                 if !t.is_empty() {
                                     t.push('\n');
@@ -2584,7 +2618,8 @@ impl Builtin {
                     o.push_str(match self {
                         Builtin::ChatMl => "<|im_start|>assistant\n",
                         Builtin::Gemma => "<start_of_turn>model\n",
-                        Builtin::Gemma4 => "<|turn>model\n",
+                        Builtin::Gemma4 if thinking == Some(true) => "<|turn>model\n",
+                        Builtin::Gemma4 => "<|turn>model\n<|channel>thought\n<channel|>",
                         _ => "Assistant:",
                     });
                 }
@@ -2696,9 +2731,9 @@ impl ChatTemplate {
                     // one message and fall back to the built-in layout when the result is not right.
                     if fallback == Builtin::Gemma4 {
                         let probe = [Message::new("user", "hi")];
-                        let ok = jinja
-                            .render(&probe, true, "<bos>", "<eos>")
-                            .is_ok_and(|r| r.contains("<|turn>user\nhi<turn|>") && r.contains("<|turn>model"));
+                        let ok = jinja.render(&probe, true, "<bos>", "<eos>").is_ok_and(|r| {
+                            r.contains("<|turn>user\nhi<turn|>") && r.contains("<|turn>model")
+                        });
                         if !ok {
                             return (
                                 ChatTemplate::Builtin(fallback),
@@ -2742,9 +2777,22 @@ impl ChatTemplate {
         bos: &str,
         eos: &str,
     ) -> R<String> {
+        self.render_think(msgs, tools, add_generation_prompt, bos, eos, None)
+    }
+
+    /// Like `render_with`, with the request's `enable_thinking` (templates read it by that name).
+    pub fn render_think(
+        &self,
+        msgs: &[Message],
+        tools: &[serde_json::Value],
+        add_generation_prompt: bool,
+        bos: &str,
+        eos: &str,
+        thinking: Option<bool>,
+    ) -> R<String> {
         match self {
             ChatTemplate::Builtin(b) => {
-                Ok(b.render_with(msgs, tools, add_generation_prompt, bos, eos))
+                Ok(b.render_think(msgs, tools, add_generation_prompt, bos, eos, thinking))
             }
             ChatTemplate::Jinja(t) => {
                 let ms: Vec<V> = msgs.iter().map(Message::to_v).collect();
@@ -2757,6 +2805,9 @@ impl ChatTemplate {
                 .into_iter()
                 .map(|(k, v)| (k.to_string(), v))
                 .collect();
+                if let Some(t) = thinking {
+                    vars.insert("enable_thinking".into(), V::Bool(t));
+                }
                 if !tools.is_empty() {
                     vars.insert(
                         "tools".into(),
@@ -3435,6 +3486,41 @@ mod tests {
         );
         assert!(!g.contains("start_of_turn"));
         assert_eq!(strip_gemma4_thinking("a<|channel>x"), "a");
+    }
+
+    #[test]
+    fn gemma4_thinking_is_asked_for_in_the_system_turn() {
+        let msgs = vec![Message::new("user", "Hi")];
+        let on = Builtin::Gemma4.render_think(&msgs, &[], true, "<bos>", "", Some(true));
+        assert_eq!(
+            on,
+            "<bos><|turn>system\n<|think|>\n<turn|>\n<|turn>user\nHi<turn|>\n<|turn>model\n"
+        );
+        let off = Builtin::Gemma4.render_think(&msgs, &[], true, "<bos>", "", Some(false));
+        assert!(
+            off.ends_with("<|turn>model\n<|channel>thought\n<channel|>")
+                && !off.contains("<|think|>")
+        );
+        assert_eq!(
+            off,
+            Builtin::Gemma4.render_with(&msgs, &[], true, "<bos>", "")
+        );
+        // with tools too
+        let tools = vec![
+            serde_json::json!({"type":"function","function":{"name":"f","description":"d","parameters":{}}}),
+        ];
+        let t = Builtin::Gemma4.render_think(&msgs, &tools, true, "<bos>", "", Some(true));
+        assert!(
+            t.contains("<|turn>system\n<|think|>") && t.ends_with("<|turn>model\n"),
+            "{t}"
+        );
+        // a template that reads `enable_thinking` gets it
+        let t = Template::parse("{{ enable_thinking }}").unwrap();
+        let v: std::collections::BTreeMap<String, V> =
+            [("enable_thinking".to_string(), V::Bool(true))]
+                .into_iter()
+                .collect();
+        assert_eq!(t.render(&v).unwrap(), "True");
     }
 
     #[test]

@@ -564,7 +564,7 @@ pub(crate) fn generate_run(
     let sampler = runner::sampler_params(args, 0.7)?;
     let gcfg = GenCfg {
         sampler: sampler.clone(),
-        max_tokens: args.num("max-tokens")?.unwrap_or(512),
+        max_tokens: args.num("max-tokens")?.unwrap_or(4096),
         stop_ids: prep.stop_ids.clone(),
     };
     let cancel = AtomicBool::new(false);

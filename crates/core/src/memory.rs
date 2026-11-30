@@ -236,14 +236,19 @@ impl Index {
                 continue;
             }
             let mut score = 0.0;
+            let mut matched = 0usize;
             for t in &q {
                 if let Some(&f) = tf.get(t) {
+                    matched += 1;
                     let f = f64::from(f);
                     let norm = 1.0 - b + b * self.len[i] as f64 / self.avg.max(1.0);
                     score += self.idf(t) * (f * (k1 + 1.0)) / (f + k1 * norm);
                 }
             }
-            if score > 0.0 {
+            // One shared word is a coincidence ("stii" in an unrelated conversation), not a memory:
+            // a question of three words or more needs two of them in the fragment.
+            let need = if q.len() >= 3 { 2 } else { 1 };
+            if score > 0.0 && matched >= need {
                 hits.push(Hit { doc: i, score });
             }
         }
@@ -252,6 +257,10 @@ impl Index {
                 .total_cmp(&a.score)
                 .then(self.docs[b.doc].ts.cmp(&self.docs[a.doc].ts))
         });
+        // and what is far weaker than the best match is only noise next to it
+        if let Some(best) = hits.first().map(|h| h.score) {
+            hits.retain(|h| h.score >= best * 0.4);
+        }
         // One fragment per message is enough: the neighbours of a hit would repeat it.
         let mut seen = HashSet::new();
         hits.retain(|h| seen.insert((self.docs[h.doc].conv.clone(), self.docs[h.doc].msg)));
@@ -624,6 +633,31 @@ mod tests {
             })
             .collect();
         c
+    }
+
+    #[test]
+    fn one_shared_word_is_not_a_memory() {
+        let ix = Index::build(&[
+            conv(
+                "a",
+                "Nume",
+                &[("user", "Cum te chiama? ce limbaje de programare stii?")],
+            ),
+            conv(
+                "b",
+                "Română",
+                &[("user", "Vreau să vorbesc frumos limba romana la birou")],
+            ),
+        ]);
+        let none = |_: &Doc| false;
+        // "stii" alone connects the question to the first conversation: nothing is given
+        let hits = ix.search("Stii sa vorbesti frumos limba romana?", 5, &none);
+        assert!(
+            hits.iter().all(|h| ix.docs[h.doc].conv != "a"),
+            "an unrelated fragment was given"
+        );
+        // a short question can match on one word
+        assert!(!ix.search("programare", 5, &none).is_empty());
     }
 
     fn sample() -> Vec<Conversation> {

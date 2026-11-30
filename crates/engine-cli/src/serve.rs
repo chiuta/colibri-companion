@@ -89,7 +89,7 @@ impl Default for ServeConfig {
             keys: None,
             cors: None,
             max_connections: 64,
-            max_tokens: 512,
+            max_tokens: 4096,
             temperature: 0.7,
             top_p: 0.95,
             top_k: 40,
@@ -794,6 +794,8 @@ struct Req {
     quote_idx: Option<Arc<companion_engine::quotelock::QuoteIndex>>,
     /// Steer the reply with the lock (`quote_lock`, default on); off still checks the quotes afterwards.
     quote_lock: bool,
+    /// `enable_thinking` of the request (also under `chat_template_kwargs`): reasoning on, off, or the model's own default.
+    thinking: Option<bool>,
 }
 impl Req {
     fn tools_active(&self) -> bool {
@@ -877,6 +879,10 @@ fn parse_request(app: &App, slot: &Slot, body: &Value, kind: Kind) -> Result<Req
             .get("quote_lock")
             .and_then(Value::as_bool)
             .unwrap_or(true),
+        thinking: body
+            .get("enable_thinking")
+            .or_else(|| body.get("chat_template_kwargs")?.get("enable_thinking"))
+            .and_then(Value::as_bool),
     })
 }
 
@@ -913,11 +919,16 @@ fn chat_messages(slot: &Slot, rq: &Req) -> Vec<Message> {
 }
 
 /// The prompt text for a chat request (also what `/apply-template` returns).
-fn render_chat(slot: &Slot, msgs: &[Message], tools: &[Value]) -> Result<String, ApiError> {
+fn render_chat(
+    slot: &Slot,
+    msgs: &[Message],
+    tools: &[Value],
+    thinking: Option<bool>,
+) -> Result<String, ApiError> {
     let l = &slot.loaded;
     let text = l
         .template
-        .render_with(msgs, tools, true, &l.bos, &l.eos)
+        .render_think(msgs, tools, true, &l.bos, &l.eos, thinking)
         .map_err(|e| bad(e.to_string()))?;
     // a template that knows nothing about tools: describe them in the system prompt instead (Hermes layout)
     let first = tools::tool_names(tools);
@@ -935,7 +946,7 @@ fn render_chat(slot: &Slot, msgs: &[Message], tools: &[Value]) -> Result<String,
         }
         return l
             .template
-            .render_with(&m2, &[], true, &l.bos, &l.eos)
+            .render_think(&m2, &[], true, &l.bos, &l.eos, thinking)
             .map_err(|e| bad(e.to_string()));
     }
     Ok(text)
@@ -945,7 +956,12 @@ fn build_prompt(slot: &Slot, rq: &Req) -> Result<(Vec<usize>, String), ApiError>
     let l = &slot.loaded;
     let (ids, text) = if rq.kind.chat() {
         let msgs = chat_messages(slot, rq);
-        let text = render_chat(slot, &msgs, if rq.tools_active() { &rq.tools } else { &[] })?;
+        let text = render_chat(
+            slot,
+            &msgs,
+            if rq.tools_active() { &rq.tools } else { &[] },
+            rq.thinking,
+        )?;
         (l.tok.encode(&text, false), text)
     } else {
         (l.tok.encode(&rq.prompt, !rq.raw), rq.prompt.clone())
@@ -2099,8 +2115,9 @@ fn route(
                         spec: None,
                         quote_idx: None,
                         quote_lock: false,
+                        thinking: None,
                     };
-                    render_chat(&s, &chat_messages(&s, &rq), &rq.tools)
+                    render_chat(&s, &chat_messages(&s, &rq), &rq.tools, rq.thinking)
                 };
                 match go() {
                     Ok(p) => out.json(200, &json!({"prompt": p})),
