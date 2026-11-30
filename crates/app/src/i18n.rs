@@ -15521,8 +15521,11 @@ pub fn visual_order(text: &str) -> String {
     fn is_rtl(c: char) -> bool {
         matches!(c as u32, 0x0590..=0x05FF | 0xFB1D..=0xFB4F)
     }
+    fn is_slot(c: char) -> bool {
+        (SLOT..='\u{E0FF}').contains(&c)
+    }
     fn is_ltr(c: char) -> bool {
-        c == SLOT || (c.is_alphanumeric() && !is_rtl(c))
+        is_slot(c) || (c.is_alphanumeric() && !is_rtl(c))
     }
     fn mirror(c: char) -> char {
         match c {
@@ -15537,7 +15540,39 @@ pub fn visual_order(text: &str) -> String {
     }
     text.split('\n')
         .map(|line| {
-            let chars: Vec<char> = line.replace("{}", &SLOT.to_string()).chars().collect();
+            // `{}` and `[WORD]` are filled in later by exact match: each stays whole, as one
+            // left-to-right unit, and comes back unchanged
+            let mut tokens: Vec<String> = Vec::new();
+            let mut guarded = String::new();
+            let mut rest = line;
+            while let Some(at) = rest.find(['{', '[']) {
+                let tail = &rest[at..];
+                let len = if tail.starts_with("{}") {
+                    2
+                } else {
+                    tail.find(']')
+                        .filter(|&e| {
+                            e > 1
+                                && tail[1..e]
+                                    .chars()
+                                    .all(|c| c.is_ascii_uppercase() || c == '_')
+                        })
+                        .map_or(0, |e| e + 1)
+                };
+                guarded.push_str(&rest[..at]);
+                if len == 0 {
+                    guarded.push_str(&tail[..1]);
+                    rest = &tail[1..];
+                } else {
+                    tokens.push(tail[..len].to_owned());
+                    guarded.push(
+                        char::from_u32(SLOT as u32 + tokens.len() as u32 - 1).unwrap_or(SLOT),
+                    );
+                    rest = &tail[len..];
+                }
+            }
+            guarded.push_str(rest);
+            let chars: Vec<char> = guarded.chars().collect();
             if !chars.iter().any(|c| is_rtl(*c)) {
                 return line.to_owned();
             }
@@ -15567,7 +15602,14 @@ pub fn visual_order(text: &str) -> String {
                     out.extend(v.into_iter().rev().map(mirror));
                 }
             }
-            out.replace(SLOT, "{}")
+            out.chars()
+                .map(
+                    |c| match tokens.get((c as usize).wrapping_sub(SLOT as usize)) {
+                        Some(t) if is_slot(c) => t.clone(),
+                        _ => c.to_string(),
+                    },
+                )
+                .collect()
         })
         .collect::<Vec<_>>()
         .join("\n")
@@ -16508,6 +16550,9 @@ mod tests {
         // a Latin word keeps its letters and sits where it belongs in the reading order
         assert_eq!(visual_order("אב corbul גד"), "דג corbul בא");
         assert_eq!(visual_order("אב {}"), "{} בא");
+        // placeholders filled in later by exact match come back whole and unmirrored
+        assert_eq!(visual_order("אב [WORDS] גד"), "דג [WORDS] בא");
+        assert_eq!(visual_order("אב {} גד {}"), "{} דג {} בא");
         assert_eq!(visual_order("plain text"), "plain text");
         assert_eq!(visual_order("אב\nגד"), "בא\nדג");
     }
