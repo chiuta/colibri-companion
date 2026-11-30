@@ -108,6 +108,25 @@ pub struct LightModel {
     pub checked: &'static str,
 }
 
+/// The Hugging Face repository with ready-made GGUF files for this model, when one is known:
+/// the catalogue's own `hf_repo` when it is a GGUF repository, or a repository from unsloth that
+/// was found on Hugging Face (the vendor's own pages only list Ollama tags for these). With it the
+/// model can be downloaded without Ollama and run with corbul.
+pub fn gguf_repo(m: &LightModel) -> Option<&'static str> {
+    match m.id {
+        "qwen3.5-0.8b" => Some("unsloth/Qwen3.5-0.8B-GGUF"),
+        "qwen3.5-4b" => Some("unsloth/Qwen3.5-4B-GGUF"),
+        "qwen3.5-9b" => Some("unsloth/Qwen3.5-9B-GGUF"),
+        "gemma4-e4b" => Some("unsloth/gemma-4-E4B-it-GGUF"),
+        _ => m.hf_repo.filter(|r| r.ends_with("-GGUF")),
+    }
+}
+
+/// The quantisations taken from a GGUF repository, best first: the biggest one that fits the
+/// memory budget is used (8-bit when there is room, since smaller ones make more mistakes, above
+/// all in languages other than English).
+pub const GGUF_PREFERENCE: &[&str] = &["Q8_0", "Q6_K", "Q4_K_M"];
+
 pub const LIGHT_MODELS: &[LightModel] = &[
     LightModel {
         id: "gemma4-e2b",

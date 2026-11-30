@@ -140,6 +140,25 @@ impl CompanionApp {
 
     /// Starts downloading `m` into the models folder. One download at a time.
     pub fn corbul_download(&mut self, m: &'static cc::CorbulModel) {
+        self.start_repo_download(
+            m.repo,
+            m.files,
+            m.size_bytes,
+            !matches!(m.format, cc::Format::Gguf),
+            None,
+        );
+    }
+
+    /// The download itself: `files` named, or none and `pick` (quantisations in order of
+    /// preference, and the biggest file that is acceptable) to choose from the repository listing.
+    pub fn start_repo_download(
+        &mut self,
+        repo: &'static str,
+        files: &'static [&'static str],
+        size_bytes: u64,
+        with_config: bool,
+        pick: Option<(&'static [&'static str], u64)>,
+    ) {
         if self.corbul_dl.is_some() {
             return;
         }
@@ -168,9 +187,8 @@ impl CompanionApp {
             }
         };
         // room first: what is still missing plus a little slack, on the disk that holds the folder
-        let dest0 = repodl::dest_folder(&root, m.repo);
-        let present: u64 = m
-            .files
+        let dest0 = repodl::dest_folder(&root, repo);
+        let present: u64 = files
             .iter()
             .map(|f| {
                 let p = dest0.join(f);
@@ -182,7 +200,7 @@ impl CompanionApp {
                     .sum::<u64>()
             })
             .sum();
-        let need_gb = m.size_bytes.saturating_sub(present) as f64 / 1e9;
+        let need_gb = size_bytes.saturating_sub(present) as f64 / 1e9;
         if let Some(free) = models::free_gb_at(&root) {
             if free < need_gb + 0.5 {
                 self.toast(
@@ -196,13 +214,14 @@ impl CompanionApp {
                 return;
             }
         }
-        let dest = repodl::dest_folder(&root, m.repo);
+        let dest = repodl::dest_folder(&root, repo);
         let job = repodl::Job {
-            repo: m.repo,
-            files: m.files,
+            repo,
+            files,
             dest: &dest,
-            total_hint: m.size_bytes,
-            with_config: !matches!(m.format, cc::Format::Gguf),
+            total_hint: size_bytes,
+            with_config,
+            pick,
         };
         let mut child = match repodl::spawn(&python, &job) {
             Ok(c) => c,
@@ -223,10 +242,10 @@ impl CompanionApp {
         self.corbul_dl_error = None;
         self.corbul_disk.clear();
         self.corbul_dl = Some(CorbulDl {
-            repo: m.repo,
+            repo,
             file: String::new(),
             done: 0,
-            total: m.size_bytes,
+            total: size_bytes,
             child: child.clone(),
             cancelled,
         });

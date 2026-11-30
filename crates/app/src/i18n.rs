@@ -15418,6 +15418,28 @@ static TABLE: &[(&str, [&str; 6])] = &[
             ".gguf modellek archívuma, ott töltve be, ahol vannak (semmi sem másolódik)",
         ],
     ),
+    (
+        "Download without Ollama",
+        [
+            "Télécharger sans Ollama",
+            "Scarica senza Ollama",
+            "Descargar sin Ollama",
+            "Transferir sem o Ollama",
+            "Ohne Ollama herunterladen",
+            "Letöltés Ollama nélkül",
+        ],
+    ),
+    (
+        "Fetches the GGUF file straight from Hugging Face, in the best quantisation that fits this computer's memory (Q8_0, else Q6_K, else Q4_K_M), and runs it with corbul; Ollama is not needed.",
+        [
+            "Récupère le fichier GGUF directement sur Hugging Face, dans la meilleure quantification qui tient dans la mémoire de cet ordinateur (Q8_0, sinon Q6_K, sinon Q4_K_M), et le lance avec corbul ; Ollama n'est pas nécessaire.",
+            "Scarica il file GGUF direttamente da Hugging Face, nella migliore quantizzazione che entra nella memoria di questo computer (Q8_0, altrimenti Q6_K, altrimenti Q4_K_M), e lo avvia con corbul; Ollama non serve.",
+            "Descarga el archivo GGUF directamente de Hugging Face, con la mejor cuantización que cabe en la memoria de este ordenador (Q8_0, si no Q6_K, si no Q4_K_M), y lo ejecuta con corbul; no hace falta Ollama.",
+            "Transfere o ficheiro GGUF diretamente do Hugging Face, na melhor quantização que cabe na memória deste computador (Q8_0, senão Q6_K, senão Q4_K_M), e executa-o com o corbul; o Ollama não é necessário.",
+            "Lädt die GGUF-Datei direkt von Hugging Face, in der besten Quantisierung, die in den Speicher dieses Computers passt (Q8_0, sonst Q6_K, sonst Q4_K_M), und startet sie mit corbul; Ollama wird nicht gebraucht.",
+            "A GGUF fájlt közvetlenül a Hugging Face-ről tölti le, a legjobb olyan kvantálásban, amely elfér ennek a számítógépnek a memóriájában (Q8_0, különben Q6_K, különben Q4_K_M), és a corbullal futtatja; az Ollamára nincs szükség.",
+        ],
+    ),
 ];
 
 fn index(lang: Lang) -> Option<usize> {

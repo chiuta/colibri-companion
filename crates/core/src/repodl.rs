@@ -61,8 +61,33 @@ try:
 except Exception:
     pass  # sizes then come from the server while downloading
 
-wanted = [f for f in cfg["files"] if safe(f)]
-if len(wanted) != len(cfg["files"]):
+files = list(cfg["files"])
+pick = cfg.get("pick")
+if pick:
+    # no file is named: take the best quantisation of the preferred list whose file fits the budget
+    # (Q8_0 first, then smaller ones). Parts of a split model and vision files are never chosen.
+    if not sizes:
+        sys.exit("the repository's file list could not be read")
+    found = {}
+    for path, size in sizes.items():
+        low = path.lower()
+        if "/" in path or not low.endswith(".gguf") or "mmproj" in low or "-of-" in low or not safe(path):
+            continue
+        for q in pick["prefs"]:
+            if re.search(r"(^|[-_.])" + re.escape(q.lower()) + r"(\.gguf$|[-_.])", low):
+                found.setdefault(q, (path, size))
+    chosen = None
+    for q in pick["prefs"]:
+        if q in found and 0 < found[q][1] <= int(pick["max"]):
+            chosen = found[q][0]
+            break
+    if chosen is None:
+        if found:
+            sys.exit("no quantisation of this model fits the memory budget (the smallest is %.1f GB)" % (min(v[1] for v in found.values()) / 1e9))
+        sys.exit("no GGUF file of the wanted kinds in this repository")
+    files.append(chosen)
+wanted = [f for f in files if safe(f)]
+if len(wanted) != len(files):
     sys.exit("a file name is not valid")
 if extras:
     # what a safetensors model needs beside its weights: configuration and tokenizer, never big
@@ -284,6 +309,9 @@ pub struct Job<'a> {
     pub total_hint: u64,
     /// Also fetch the small configuration and tokenizer files (safetensors models need them).
     pub with_config: bool,
+    /// No file is named: the best quantisation from this list (in order of preference, e.g.
+    /// `Q8_0`, `Q6_K`) whose file is at most this many bytes is chosen from the repository listing.
+    pub pick: Option<(&'a [&'a str], u64)>,
 }
 
 /// Stops the download and anything it started. The half-written file stays, so a later
@@ -343,8 +371,13 @@ pub(crate) fn spawn_from(python: &PythonCmd, job: &Job, base: &str) -> io::Resul
     if !valid_repo(job.repo) {
         return Err(bad("the repository name is not valid"));
     }
-    if job.files.is_empty() || !job.files.iter().all(|f| valid_file(f)) {
+    if job.pick.is_some() == !job.files.is_empty() || !job.files.iter().all(|f| valid_file(f)) {
         return Err(bad("a file name is not valid"));
+    }
+    if let Some((prefs, _)) = job.pick
+        && (prefs.is_empty() || !prefs.iter().all(|q| q.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')))
+    {
+        return Err(bad("the quantisation names are not valid"));
     }
     // only the real host (the tests of this crate use a local server)
     if base != HOST && !(cfg!(test) && base.starts_with("http://127.0.0.1")) {
@@ -363,6 +396,7 @@ pub(crate) fn spawn_from(python: &PythonCmd, job: &Job, base: &str) -> io::Resul
         "extras": job.with_config,
         "limit": limit,
         "total": job.total_hint,
+        "pick": job.pick.map(|(prefs, max)| serde_json::json!({ "prefs": prefs, "max": max })),
     });
     let mut c = python.command();
     c.args(["-I", "-c", SCRIPT, &cfg.to_string()]);
@@ -449,6 +483,7 @@ mod tests {
             dest: &dest,
             total_hint: 1,
             with_config: false,
+            pick: None,
         };
         assert!(spawn_from(&py, &job, "https://example.com").is_err());
         assert!(spawn_from(&py, &job, "http://evil.example").is_err());
@@ -582,6 +617,7 @@ mod tests {
             dest: &dest,
             total_hint: 100_004,
             with_config: false,
+            pick: None,
         };
         let (ok, err) = run_job(&py, &job, &base);
         stop.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -630,6 +666,7 @@ mod tests {
             dest: &dest,
             total_hint: 60_004,
             with_config: false,
+            pick: None,
         };
         let (ok, err) = run_job(&py, &job, &base);
         stop.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -664,6 +701,7 @@ mod tests {
             dest: &dest,
             total_hint: 15,
             with_config: false,
+            pick: None,
         };
         let (ok, err) = run_job(&py, &job, &base);
         stop.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -693,6 +731,7 @@ mod tests {
             dest: &dest,
             total_hint: 10,
             with_config: false,
+            pick: None,
         };
         let (ok, err) = run_job(&py, &job, "http://127.0.0.1:9");
         assert!(!ok && err.contains("link"), "{err}");
@@ -855,6 +894,7 @@ mod tests {
             dest: &dest,
             total_hint: weights.len() as u64,
             with_config: true,
+            pick: None,
         };
         let run = |job: &Job| {
             let mut child = spawn_from(&py, job, &base).unwrap();
@@ -904,5 +944,104 @@ mod tests {
         stop.store(true, std::sync::atomic::Ordering::SeqCst);
         let _ = handle.join();
         let _ = std::fs::remove_dir_all(&dest);
+    }
+
+    /// No file is named: the best quantisation that fits the budget is taken from the listing.
+    #[cfg(not(windows))]
+    #[test]
+    fn the_best_quantisation_that_fits_is_picked() {
+        use std::sync::Arc;
+        let Some(py) = crate::locate::find_python() else {
+            return;
+        };
+        let gguf = |n: usize| {
+            let mut v = b"GGUF".to_vec();
+            v.resize(n, 7);
+            v
+        };
+        let files: Arc<Vec<(String, Vec<u8>)>> = Arc::new(vec![
+            ("M-Q8_0.gguf".into(), gguf(3000)),
+            ("M-Q6_K.gguf".into(), gguf(2000)),
+            ("M-Q4_K_M.gguf".into(), gguf(1000)),
+            ("M-UD-Q4_K_XL.gguf".into(), gguf(900)),
+            ("mmproj-F16.gguf".into(), gguf(300)),
+            ("M-Q8_0-00001-of-00002.gguf".into(), gguf(100)),
+        ]);
+        let server = Arc::new(tiny_http::Server::http("127.0.0.1:0").unwrap());
+        let base = format!(
+            "http://127.0.0.1:{}",
+            server.server_addr().to_ip().unwrap().port()
+        );
+        let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let (srv, fl, st) = (server.clone(), files.clone(), stop.clone());
+        let handle = std::thread::spawn(move || {
+            while !st.load(std::sync::atomic::Ordering::SeqCst) {
+                let Ok(Some(req)) = srv.recv_timeout(std::time::Duration::from_millis(100)) else {
+                    continue;
+                };
+                let url = req.url().to_string();
+                if url.starts_with("/api/models/u/m/tree/main") {
+                    let list: Vec<_> = fl
+                        .iter()
+                        .map(|(n, b)| serde_json::json!({"type":"file","path":n,"size":b.len()}))
+                        .collect();
+                    let _ = req.respond(tiny_http::Response::from_string(
+                        serde_json::to_string(&list).unwrap(),
+                    ));
+                } else if let Some((_, b)) = url
+                    .strip_prefix("/u/m/resolve/main/")
+                    .and_then(|n| fl.iter().find(|(f, _)| f == n))
+                {
+                    let _ = req.respond(tiny_http::Response::from_data(b.clone()));
+                } else {
+                    let _ = req.respond(tiny_http::Response::empty(404));
+                }
+            }
+        });
+        let prefs: &[&str] = &["Q8_0", "Q6_K", "Q4_K_M"];
+        let run = |max: u64, tag: &str| {
+            let dest = std::env::temp_dir().join(format!("cc-pick-{}-{tag}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dest);
+            let job = Job {
+                repo: "u/m",
+                files: &[],
+                dest: &dest,
+                total_hint: max,
+                with_config: false,
+                pick: Some((prefs, max)),
+            };
+            let mut child = spawn_from(&py, &job, &base).unwrap();
+            let mut out = String::new();
+            child.stdout.take().unwrap().read_to_string(&mut out).unwrap();
+            let mut err = String::new();
+            child.stderr.take().unwrap().read_to_string(&mut err).unwrap();
+            let ok = child.wait().unwrap().success();
+            let mut got: Vec<String> = std::fs::read_dir(&dest)
+                .map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+                .unwrap_or_default();
+            got.sort();
+            let _ = std::fs::remove_dir_all(&dest);
+            (ok, got, err)
+        };
+        let (ok, got, err) = run(5000, "a");
+        assert!(ok && got == ["M-Q8_0.gguf"], "{got:?} {err}");
+        let (ok, got, err) = run(2500, "b");
+        assert!(ok && got == ["M-Q6_K.gguf"], "{got:?} {err}");
+        let (ok, got, err) = run(1500, "c");
+        assert!(ok && got == ["M-Q4_K_M.gguf"], "{got:?} {err}");
+        let (ok, got, err) = run(500, "d");
+        assert!(!ok && got.is_empty() && err.contains("fits the memory budget"), "{got:?} {err}");
+        // a name list and a pick together, or neither, is refused
+        let both = Job {
+            repo: "u/m",
+            files: &["x.gguf"],
+            dest: &std::env::temp_dir().join("never-made-2"),
+            total_hint: 1,
+            with_config: false,
+            pick: Some((prefs, 1)),
+        };
+        assert!(spawn_from(&py, &both, &base).is_err());
+        stop.store(true, std::sync::atomic::Ordering::SeqCst);
+        let _ = handle.join();
     }
 }

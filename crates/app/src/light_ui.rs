@@ -19,7 +19,126 @@ pub(crate) fn tier_of(ram_gb: f64) -> u32 {
         .unwrap_or(0)
 }
 
+/// What a light model's folder holds: a whole GGUF file, half of one, or nothing.
+#[derive(Clone, PartialEq, Debug)]
+enum LightDisk {
+    Nothing,
+    Partial,
+    Complete(std::path::PathBuf),
+}
+
+fn light_disk(dest: &std::path::Path) -> LightDisk {
+    let Ok(rd) = std::fs::read_dir(dest) else {
+        return LightDisk::Nothing;
+    };
+    let mut partial = false;
+    for e in rd.flatten() {
+        let name = e.file_name().to_string_lossy().to_lowercase();
+        if name.ends_with(".gguf.part") {
+            partial = true;
+        } else if name.ends_with(".gguf") && !name.contains("mmproj") {
+            return LightDisk::Complete(e.path());
+        }
+    }
+    if partial {
+        LightDisk::Partial
+    } else {
+        LightDisk::Nothing
+    }
+}
+
 impl CompanionApp {
+    /// Starts the download of the best quantisation that fits this computer's memory.
+    fn light_download(&mut self, m: &'static lm::LightModel, repo: &'static str) {
+        let ram = self.hardware.ready().map(|h| h.ram_total_gb).unwrap_or(16.0);
+        // the file may take at most this much of the memory: the rest is for the context and the system
+        let budget = (ram.max(4.0) * 0.45 * 1e9) as u64;
+        self.start_repo_download(
+            repo,
+            &[],
+            (m.size_gb * 1e9) as u64,
+            false,
+            Some((lm::GGUF_PREFERENCE, budget)),
+        );
+    }
+
+    /// Download without Ollama: the button, the progress, and "Run with corbul" afterwards.
+    fn light_download_ui(&mut self, ui: &mut Ui, m: &'static lm::LightModel, repo: &'static str) {
+        let p = self.p;
+        if self.corbul_dl.as_ref().is_some_and(|d| d.repo == repo) {
+            let (done, total, file) = self
+                .corbul_dl
+                .as_ref()
+                .map(|d| (d.done, d.total, d.file.clone()))
+                .unwrap_or_default();
+            let frac = (total > 0).then(|| (done as f64 / total as f64).clamp(0.0, 1.0) as f32);
+            let label = format!(
+                "{} / {} GB{}",
+                gb1(done as f64 / 1e9),
+                gb1(total as f64 / 1e9),
+                if file.is_empty() { String::new() } else { format!(" · {file}") }
+            );
+            progress_bar(ui, &p, frac, &label);
+            if secondary_button(ui, self.t("Oprește descărcarea", "Stop the download")).clicked() {
+                self.corbul_cancel_download();
+            }
+            return;
+        }
+        if let Some((r, e)) = &self.corbul_dl_error
+            && r == repo
+        {
+            ui.label(
+                RichText::new(format!(
+                    "{}: {e}",
+                    self.t("Descărcarea a eșuat", "The download failed")
+                ))
+                .small()
+                .color(p.bad),
+            );
+        }
+        let root = self.corbul_models_root();
+        let dest = root
+            .as_deref()
+            .map(|r| companion_core::repodl::dest_folder(r, repo));
+        let state = dest.as_deref().map_or(LightDisk::Nothing, light_disk);
+        let busy = self.phase() == crate::app::Phase::Installing || self.install_spawning;
+        ui.horizontal_wrapped(|ui| match &state {
+            LightDisk::Complete(file) => {
+                pill(ui, self.t("Descărcat", "Downloaded"), p.ok, p.accent_soft);
+                ui.add_enabled_ui(!busy && self.corbul_bin.is_some(), |ui| {
+                    if primary_button(ui, &p, self.t("Rulează cu corbul", "Run with corbul"))
+                        .clicked()
+                    {
+                        self.run_with_corbul(file.clone());
+                    }
+                });
+            }
+            LightDisk::Partial | LightDisk::Nothing => {
+                let label = if state == LightDisk::Partial {
+                    self.t("Continuă descărcarea", "Resume the download")
+                } else {
+                    self.t("Descarcă fără Ollama", "Download without Ollama")
+                };
+                let other = self.corbul_dl.is_some();
+                ui.add_enabled_ui(!other && dest.is_some(), |ui| {
+                    if primary_button(ui, &p, label).clicked() {
+                        self.light_download(m, repo);
+                    }
+                });
+            }
+        });
+        if state == LightDisk::Nothing {
+            muted(
+                ui,
+                &p,
+                self.t(
+                    "Aduce direct de pe Hugging Face fișierul GGUF cu cea mai bună cuantizare care încape în memoria acestui calculator (Q8_0, altfel Q6_K, altfel Q4_K_M) și îl rulează cu corbul; Ollama nu e necesar.",
+                    "Fetches the GGUF file straight from Hugging Face, in the best quantisation that fits this computer's memory (Q8_0, else Q6_K, else Q4_K_M), and runs it with corbul; Ollama is not needed.",
+                ),
+            );
+        }
+    }
+
     /// What the model's own pages document for local agents, in the interface language. The
     /// catalogue's free-text note stays as the vendor printed it (English).
     fn agent_line(&self, m: &lm::LightModel) -> String {
@@ -134,7 +253,7 @@ impl CompanionApp {
                                 "Runs with colibri after a conversion step; see its README.",
                             ),
                         );
-                    } else if lm::ollama_command(m).is_none() {
+                    } else if lm::ollama_command(m).is_none() && lm::gguf_repo(m).is_none() {
                         muted(
                             ui,
                             &p,
@@ -152,6 +271,9 @@ impl CompanionApp {
                             ))
                             .color(p.bad),
                         );
+                    }
+                    if let Some(repo) = lm::gguf_repo(m) {
+                        self.light_download_ui(ui, m, repo);
                     }
                     ui.horizontal(|ui| {
                         if let Some(cmd) = lm::ollama_command(m)
@@ -295,7 +417,7 @@ mod tests {
         for m in lm::for_ram(16) {
             if m.engine == lm::Engine::Colibri {
                 assert!(text.contains("conversion step"), "{}", m.id);
-            } else if lm::ollama_command(m).is_none() {
+            } else if lm::ollama_command(m).is_none() && lm::gguf_repo(m).is_none() {
                 assert!(text.contains("No start command here"), "{}", m.id);
             }
         }
