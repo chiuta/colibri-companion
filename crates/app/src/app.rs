@@ -2761,7 +2761,13 @@ impl CompanionApp {
                     }
                 }
             }
+            let mut guard = companion_core::chat::LoopGuard::default();
             let result = client.stream_chat(&req, &cancel, |ev| {
+                // a model stuck repeating itself is stopped; what was written stays
+                let (StreamEvent::Content(t) | StreamEvent::Reasoning(t)) = &ev;
+                if guard.feed(t) {
+                    cancel.cancel();
+                }
                 let _ = tx.send(Event::ChatDelta { turn, ev });
                 // At most about 30 redraws a second while text streams in: a fast model sends
                 // hundreds of pieces a second and nobody can read faster than the screen refreshes.

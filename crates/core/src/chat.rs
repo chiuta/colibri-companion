@@ -262,6 +262,46 @@ impl ThinkSplitter {
     }
 }
 
+/// Notices a model that has fallen into a loop (the same stretch of text over and over, as small
+/// quantised models sometimes do) so the answer can be stopped instead of running to the limit.
+#[derive(Debug, Default)]
+pub struct LoopGuard {
+    tail: String,
+    since_check: usize,
+}
+
+impl LoopGuard {
+    const KEEP: usize = 8000;
+    const NEEDLE: usize = 240;
+    const REPEATS: usize = 6;
+
+    /// Adds a piece; true once the last stretch of text has come back at least `REPEATS` times.
+    pub fn feed(&mut self, piece: &str) -> bool {
+        self.tail.push_str(piece);
+        self.since_check += piece.len();
+        if self.tail.len() > Self::KEEP * 2 {
+            let mut cut = self.tail.len() - Self::KEEP;
+            while !self.tail.is_char_boundary(cut) {
+                cut += 1;
+            }
+            self.tail.drain(..cut);
+        }
+        if self.since_check < 64 || self.tail.len() < Self::NEEDLE * Self::REPEATS {
+            return false;
+        }
+        self.since_check = 0;
+        let mut start = self.tail.len() - Self::NEEDLE;
+        while !self.tail.is_char_boundary(start) {
+            start += 1;
+        }
+        let needle = &self.tail[start..];
+        if needle.trim().is_empty() {
+            return false;
+        }
+        self.tail.matches(needle).count() >= Self::REPEATS
+    }
+}
+
 /// Longest suffix of `text` that is a proper prefix of `tag`.
 fn partial_suffix_len(text: &str, tag: &str) -> usize {
     (1..tag.len())
@@ -613,6 +653,28 @@ fn unreachable(e: std::io::Error) -> ChatError {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_model_repeating_itself_is_noticed_but_ordinary_text_is_not() {
+        let mut g = LoopGuard::default();
+        let phrase =
+            "Ingredientele sunt: aluat, sos de roșii, mozzarella, busuioc. Apoi se coace. ";
+        let mut hit = false;
+        for _ in 0..40 {
+            hit |= g.feed(phrase);
+        }
+        assert!(hit, "a text repeated forty times is a loop");
+        let mut g = LoopGuard::default();
+        let mut hit = false;
+        for i in 0..400 {
+            hit |= g.feed(&format!(
+                "Propoziția numărul {i} spune ceva diferit despre subiect. "
+            ));
+        }
+        assert!(!hit, "numbered, changing text is not a loop");
+        let mut g = LoopGuard::default();
+        assert!(!g.feed(&" ".repeat(5000)), "plain whitespace is not judged");
+    }
+
     use super::*;
 
     fn one_shot(reply: &'static str) -> String {
