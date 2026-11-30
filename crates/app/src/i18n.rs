@@ -16477,6 +16477,18 @@ mod tests {
     }
 
     #[test]
+    fn every_extra_language_translates_every_key() {
+        let file = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/i18n/keys.json"))
+            .unwrap();
+        let keys: Vec<String> = serde_json::from_str(&file).unwrap();
+        for lang in Lang::UI.into_iter().filter(|l| l.is_extra()) {
+            let map = extra(lang).unwrap();
+            let missing = keys.iter().filter(|k| !map.contains_key(*k)).count();
+            assert_eq!(missing, 0, "{lang:?} lacks {missing} texts");
+        }
+    }
+
+    #[test]
     fn keys_json_lists_every_text_to_translate() {
         let mut keys: Vec<&str> = TABLE.iter().map(|(k, _)| *k).collect();
         keys.extend(ENGINE.iter().map(|(k, _)| *k));
