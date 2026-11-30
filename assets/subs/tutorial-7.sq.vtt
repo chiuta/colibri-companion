@@ -1,0 +1,17 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:18.800
+Duele modelesh: vë dy modele ballë për ballë me të njëjtën pyetje.
+
+2
+00:00:19.000 --> 00:00:34.800
+Shkruaj një pyetje dhe nise. Të dyja përgjigjet vijnë me rrjedhë, të shënuara vetëm A dhe B.
+
+3
+00:00:35.000 --> 00:00:42.800
+Voto për më të mirën, me butonat ose me tastet 1 deri në 4. Vetëm pastaj sheh kush ishte kush.
+
+4
+00:00:43.000 --> 00:00:51.000
+Renditja (Elo) përditësohet në kompjuterin tënd dhe eksportohet në CSV, Markdown ose JSONL.
