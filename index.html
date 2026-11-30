@@ -1233,7 +1233,7 @@ var vid=document.getElementById("vid"), curV=1;
 function loadV(n,keepTime){
   curV=n;
   vid.poster="assets/videos/tutorial-"+n+".jpg";
-  vid.innerHTML='<source src="assets/videos/tutorial-'+n+'.mp4" type="video/mp4">'+BASE.map(function(l){return '<track kind="subtitles" src="assets/subs/tutorial-'+n+'.'+l+'.vtt" srclang="'+l+'" label="'+LABEL[l]+'"'+(l===cur?' default':'')+'>'}).join("");
+  vid.innerHTML='<source src="assets/videos/tutorial-'+n+'.mp4" type="video/mp4">'+LANGS.map(function(l){return '<track kind="subtitles" src="assets/subs/tutorial-'+n+'.'+l+'.vtt" srclang="'+l+'" label="'+LABEL[l]+'"'+(l===cur?' default':'')+'>'}).join("");
   vid.load(); subs();
 }
 function subs(){
@@ -1249,7 +1249,7 @@ document.querySelector('a[href="#videos"].ghost').addEventListener("click",funct
 
 /* tutorial PDF follows the language */
 var tl=document.getElementById("tutLink");
-function tutHref(){tl.href="docs/tutorial/Tutorial-Colibri-Companion."+(BASE.indexOf(cur)>=0?cur:"en")+".pdf"}
+function tutHref(){tl.href="docs/tutorial/Tutorial-Colibri-Companion."+cur+".pdf"}
 document.getElementById("lang").addEventListener("change",tutHref);
 new MutationObserver(tutHref).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
 
