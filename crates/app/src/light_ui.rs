@@ -38,7 +38,11 @@ fn light_disk(dest: &std::path::Path) -> LightDisk {
         let name = e.file_name().to_string_lossy().to_lowercase();
         if name.ends_with(".gguf.part") {
             partial = true;
-        } else if name.ends_with(".gguf") && !name.contains("mmproj") {
+        } else if name.ends_with(".gguf")
+            && !["mmproj", "mtp", "draft", "imatrix", "lora", "vocab", "embd"]
+                .iter()
+                .any(|w| name.contains(w))
+        {
             let len = e.metadata().map_or(0, |m| m.len());
             if best.as_ref().is_none_or(|(l, _)| len > *l) {
                 best = Some((len, e.path()));
