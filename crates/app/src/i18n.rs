@@ -16543,7 +16543,7 @@ mod tests {
         }
     }
 
-    /// Every document in `docs/` exists in all eight languages, with the same headings, table
+    /// Every document in `docs/` exists in all 27 languages, with the same headings, table
     /// rows and code blocks (so a translation cannot silently lose a section).
     #[test]
     fn every_document_exists_in_eight_languages() {
@@ -16563,12 +16563,18 @@ mod tests {
             let Some(stem) = name.strip_suffix(".md") else {
                 continue;
             };
-            if stem.rsplit_once('.').is_some_and(|(_, l)| l.len() == 2) {
+            if stem
+                .rsplit_once('.')
+                .is_some_and(|(_, l)| (2..=3).contains(&l.len()))
+            {
                 continue; // a translation, checked from its English original
             }
             found += 1;
             let want = shape(&e.path());
-            for l in ["ro", "fr", "it", "es", "pt", "de", "hu"] {
+            for l in [
+                "ro", "fr", "it", "es", "pt", "de", "hu", "sq", "hy", "bg", "hr", "cs", "el", "yi",
+                "mk", "pl", "rom", "ru", "rue", "sr", "sk", "crh", "tr", "uk", "eo", "la",
+            ] {
                 let p = dir.join(format!("{stem}.{l}.md"));
                 assert_eq!(
                     shape(&p),
