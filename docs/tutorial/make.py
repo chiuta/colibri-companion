@@ -23,7 +23,11 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-LANGS = ["en", "ro", "fr", "it", "es", "pt", "de", "hu"]
+BASE_LANGS = ["en", "ro", "fr", "it", "es", "pt", "de", "hu"]
+# the other 19 have their own text; the screenshots stay the English ones (the window itself is not translated)
+EXTRA_LANGS = ["sq", "hy", "bg", "hr", "cs", "el", "yi", "mk", "pl", "rom", "ru", "rue", "sr", "sk", "crh", "tr", "uk", "eo", "la"]
+RTL = {"yi"}
+LANGS = BASE_LANGS + [l for l in EXTRA_LANGS if (HERE / f"lang_{l}.py").exists()]
 e = html.escape
 
 CSS = """
@@ -81,7 +85,7 @@ def version():
 
 def img(lang, key, cap, num):
     name, crop, en_only = IMG[key]
-    d = lang if not en_only else "en"
+    d = lang if not en_only and lang in BASE_LANGS else "en"
     p = HERE / "img" / d / f"{name}.webp"
     if not p.exists():
         raise SystemExit(f"missing image {p}")
@@ -121,7 +125,7 @@ def page(lang, ver):
 
     heads = [T[k] for k in ("honest_h", "s1_h", "s2_h", "s3_h", "s4_h", "s5_h", "s6_h", "s7_h", "s8_h", "s9_h", "s10_h", "s11_h", "s12_h", "s13_h", "s14_h")]
     toc = "".join(f"<li>{e(h)}</li>" for h in heads)
-    o = [f'<!doctype html><html lang="{T["html_lang"]}"><head><meta charset="utf-8"><title>{e(T["title"])} ({ver})</title><style>{CSS}</style></head><body>']
+    o = [f'<!doctype html><html lang="{T["html_lang"]}"{' dir="rtl"' if lang in RTL else ""}><head><meta charset="utf-8"><title>{e(T["title"])} ({ver})</title><style>{CSS}</style></head><body>']
     o.append(f'<h1>{e(T["title"])}</h1><div class="sub">{e(T["sub"])}</div><div class="ver">{e(T["ver"].replace("{VERSION}", ver))}</div>')
     o.append(f'<h3>{e(T["toc"])}</h3><ul class="toc">{toc}</ul>')
     o.append(f'<h2>{e(T["honest_h"])}</h2><div class="attn"><p>{e(T["honest_p"])}</p>{bullets(T["honest_li"])}</div>')
@@ -156,7 +160,7 @@ def chrome():
 def prepare(src):
     from PIL import Image
     src = pathlib.Path(src)
-    for lang in LANGS:
+    for lang in BASE_LANGS:
         out = HERE / "img" / lang
         out.mkdir(parents=True, exist_ok=True)
         need = {v[0] for v in IMG.values()}
