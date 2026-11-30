@@ -541,6 +541,8 @@ struct Params {
     stream: bool,
     include_usage: bool,
     n: usize,
+    /// The caller named no reply length: the server's default applies and may give way to a budget.
+    max_defaulted: bool,
 }
 
 fn num(v: Option<&Value>) -> Option<f64> {
@@ -635,6 +637,7 @@ fn params(
     let stream_default = kind.ollama();
     let t = get("temperature").map_or(app.cfg.temperature, |t| t.clamp(0.0, 5.0) as f32);
     Ok(Params {
+        max_defaulted: asked.is_none(),
         sp: GenParams {
             max_tokens: max.min(ctx),
             temperature: t,
@@ -1045,10 +1048,23 @@ fn generate(
         )));
     }
     // the KV cache grows with prompt + reply, once per choice: refuse what would not fit the configured budget
-    let want = prompt
-        .len()
-        .saturating_add(rq.p.sp.max_tokens.min(ctx - prompt.len())) as u64;
-    let need = kv_bytes_for(&slot.loaded, want).saturating_mul(rq.p.n as u64);
+    let mut reply_cap = rq.p.sp.max_tokens.min(ctx - prompt.len());
+    let mut want = prompt.len().saturating_add(reply_cap) as u64;
+    let mut need = kv_bytes_for(&slot.loaded, want).saturating_mul(rq.p.n as u64);
+    // The reply length nobody asked for (the server's own default) gives way to the budget; a
+    // length the caller chose is respected, and refused below if it does not fit.
+    if need > app.cfg.max_kv_bytes && rq.p.max_defaulted {
+        let per_token = kv_bytes_for(&slot.loaded, 1)
+            .saturating_mul(rq.p.n as u64)
+            .max(1);
+        let room = (app.cfg.max_kv_bytes / per_token) as usize;
+        let fit = room.saturating_sub(prompt.len());
+        if fit >= 1 {
+            reply_cap = reply_cap.min(fit);
+            want = prompt.len().saturating_add(reply_cap) as u64;
+            need = kv_bytes_for(&slot.loaded, want).saturating_mul(rq.p.n as u64);
+        }
+    }
     if need > app.cfg.max_kv_bytes {
         return Err(bad(format!(
             "this request needs about {} MiB of KV cache (limit {} MiB): shorten the prompt, lower max_tokens or n",
@@ -1115,7 +1131,7 @@ fn generate(
         None
     };
     let mut sp = rq.p.sp.clone();
-    sp.max_tokens = sp.max_tokens.min(ctx - prompt.len());
+    sp.max_tokens = sp.max_tokens.min(ctx - prompt.len()).min(reply_cap);
     let names = if rq.tools_active() {
         Some(tools::tool_names(&rq.tools))
     } else {
@@ -5031,6 +5047,24 @@ mod tests {
             "",
         );
         assert_eq!(eight.status, 400, "{}", eight.text());
+        h.stop();
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_default_reply_length_gives_way_to_the_kv_budget_but_a_chosen_one_does_not() {
+        // room for the prompt and a few tokens, not for a reply as long as the window
+        let (h, d) = start(None, |c| {
+            c.max_kv_bytes = 6_500;
+            c.max_tokens = 4096;
+        });
+        let plain = CHAT.replacen(",\"max_tokens\":6", "", 1);
+        assert!(!plain.contains("max_tokens"));
+        let r = post(h.addr, "/v1/chat/completions", &plain, "");
+        assert_eq!(r.status, 200, "{}", r.text());
+        let chosen = CHAT.replacen("\"max_tokens\":6", "\"max_tokens\":4000", 1);
+        let r = post(h.addr, "/v1/chat/completions", &chosen, "");
+        assert_eq!(r.status, 400, "{}", r.text());
         h.stop();
         std::fs::remove_dir_all(d).unwrap();
     }
