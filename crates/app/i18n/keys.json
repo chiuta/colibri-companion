@@ -1429,6 +1429,7 @@
   "Figures were read from the Hugging Face pages on",
   "Nothing in the catalogue was run in corbul on a real computer; sizes are the ones printed, rounded by the page. Files are downloaded only when you press the button.",
   "Archive of .gguf models, loaded from where they are (nothing is copied)",
+  "Tip: for small models prefer the Q8_0 or Q6_K quantisation. Q4 files are smaller but lose noticeably more quality.",
   "Download without Ollama",
   "Fetches the GGUF file straight from Hugging Face, in the best quantisation that fits this computer's memory (Q8_0, else Q6_K, else Q4_K_M), and runs it with corbul; Ollama is not needed.",
   "no {} engine for {}/{}",

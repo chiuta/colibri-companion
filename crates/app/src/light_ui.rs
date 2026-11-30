@@ -204,6 +204,14 @@ impl CompanionApp {
                     "Small models that fit comfortably in this computer's memory. They run through a server such as Ollama; set its address in Settings.",
                 ),
             );
+            muted(
+                ui,
+                &p,
+                self.t(
+                    "Sfat: la modelele mici alege cuantizarea Q8_0 sau Q6_K. Fișierele Q4 sunt mai mici, dar pierd vizibil mai multă calitate.",
+                    "Tip: for small models prefer the Q8_0 or Q6_K quantisation. Q4 files are smaller but lose noticeably more quality.",
+                ),
+            );
             ui.label(format!(
                 "{} {} GB",
                 self.t("Treapta de memorie folosită:", "Memory tier used:"),

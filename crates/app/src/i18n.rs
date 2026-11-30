@@ -15419,6 +15419,17 @@ static TABLE: &[(&str, [&str; 6])] = &[
         ],
     ),
     (
+        "Tip: for small models prefer the Q8_0 or Q6_K quantisation. Q4 files are smaller but lose noticeably more quality.",
+        [
+            "Conseil : pour les petits modèles, préférez la quantification Q8_0 ou Q6_K. Les fichiers Q4 sont plus petits mais perdent nettement plus de qualité.",
+            "Consiglio: per i modelli piccoli preferisci la quantizzazione Q8_0 o Q6_K. I file Q4 sono più piccoli ma perdono molta più qualità.",
+            "Consejo: para los modelos pequeños, prefiere la cuantización Q8_0 o Q6_K. Los archivos Q4 son más pequeños pero pierden bastante más calidad.",
+            "Dica: para modelos pequenos, prefira a quantização Q8_0 ou Q6_K. Os ficheiros Q4 são mais pequenos mas perdem bastante mais qualidade.",
+            "Tipp: Bei kleinen Modellen lieber die Quantisierung Q8_0 oder Q6_K wählen. Q4-Dateien sind kleiner, verlieren aber deutlich mehr Qualität.",
+            "Tipp: kis modelleknél a Q8_0 vagy Q6_K kvantálást válaszd. A Q4 fájlok kisebbek, de érezhetően több minőséget veszítenek.",
+        ],
+    ),
+    (
         "Download without Ollama",
         [
             "Télécharger sans Ollama",
