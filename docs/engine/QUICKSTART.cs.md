@@ -1,0 +1,156 @@
+# Rychlý start: `corbul`
+
+[English](QUICKSTART.md) · [Română](QUICKSTART.ro.md) · [Français](QUICKSTART.fr.md) · [Italiano](QUICKSTART.it.md) · [Español](QUICKSTART.es.md) · [Português](QUICKSTART.pt.md) · [Deutsch](QUICKSTART.de.md) · [Magyar](QUICKSTART.hu.md) · **Čeština**
+
+`corbul` je příkazový řádek clean-room enginu ([ENGINE.md](ENGINE.cs.md)). Každý příkaz a přepínač na této stránce existuje v `crates/engine-cli` a vypisuje ho `corbul help`; skript (`tools/check_engine_docs.py`) selže, pokud kód obsahuje přepínač, podpříkaz nebo proměnnou prostředí, které tato stránka nezmiňuje. Poslední slovo má `corbul help`.
+
+**Upřímné varování:** `corbul` byl vyzkoušen jen na drobných syntetických modelech a referenčních souborech tokenizéru. Autoři nespustili žádný skutečný stažený model. Počítejte s nedokonalostmi a prosíme, hlaste je. `corbul capabilities` vypíše, co funguje a co ne.
+
+## Sestavení
+
+```bash
+cargo build --release -p colibri-rs-cli     # produces target/release/corbul
+```
+
+Model je složka s `config.json` + `*.safetensors` + `tokenizer.json`, nebo jeden soubor `.gguf`.
+
+## Podívat se, stáhnout, spustit
+
+```bash
+corbul inspect  ./my-model                  # or file.gguf or owner/repo[@rev]: architecture, size, support
+corbul download owner/repo --quant Q4_K_M --dest ./models     # --format gguf|safetensors
+corbul generate ./my-model --prompt "Hello" --max-tokens 64
+corbul generate ./my-model --prompt-file question.txt --raw   # --raw: no chat template
+corbul chat     ./my-model --system "You are concise."
+corbul run      ./my-model --prompt "Hello"                   # `run` is `generate`
+corbul serve    ./my-model --port 8080                        # bound to 127.0.0.1 by default
+```
+
+Pro chráněné repozitáře nastavte `HF_TOKEN` (nebo `HUGGING_FACE_HUB_TOKEN`) a pro zrcadlo `HF_ENDPOINT`. Stahování potřebuje `curl` (anonymní `wget` je záložní řešení).
+
+Společné volby pro `generate`, `chat` a `serve`: `--max-tokens N`, `--temperature T`, `--top-p P`, `--top-k K`, `--seed S`, `--kv f32|f16|q8`, `--no-mmap`, `--model-name NAME`, `--threads N` (také `COLIBRI_THREADS`), `--ctx N`, `--quiet`, `--ram-budget SIZE`, `--lora PATH[:S]` (lze opakovat; složka PEFT nebo adaptér GGUF s měřítkem).
+
+Další volby vzorkovače pro `generate` a `chat`:
+
+```bash
+corbul generate M --prompt "…" --min-p 0.05 --typical-p 0.9 --repeat-penalty 1.1 \
+  --presence-penalty 0.2 --frequency-penalty 0.2 --mirostat 2 --mirostat-tau 5 --mirostat-eta 0.1 \
+  --dry-multiplier 0.8 --xtc-probability 0.1
+corbul generate M --prompt "…" --sampler-json '{"top_k": 20}'   # any sampler field, applied before the flags above
+```
+
+Modely state-space a hybridní (Mamba, RWKV, Jamba, Bamba) běží přes `generate` a `chat` jako pokračování prostého textu: bez šablony chatu, bez strukturovaného výstupu, bez `serve`.
+
+## Poběží to na tomto počítači?
+
+```bash
+corbul doctor                # CPU instruction sets, chosen kernel, RAM, disk, sensors, GPU probe
+corbul plan ./my-model --context 8192          # verdict (fits / tight / streams / too slow / won't run), speed, advice
+corbul plan ./my-model --ram-budget 8g --calibrate   # pretend you have 8 GB; time this machine for about a second first
+corbul capabilities [--json]                   # what this build can and cannot do (alias: corbul features)
+```
+
+Rychlosti jsou odhady, ne měření vašeho modelu. `ENGINE_SIMD` vynutí jádro (kernel), `ENGINE_REPRODUCIBLE=1` zapne reprodukovatelný režim, `ENGINE_BACKEND=cpu|gpu|auto` čte knihovna (`corbul` počítá vždy na procesoru).
+
+## Větší než RAM
+
+```bash
+corbul generate ./big-moe --ram-budget 16g --prompt "…"     # MoE: routed experts stream from disk
+corbul generate ./big-dense --stream-layers --ram-budget 16g --stream-window 4 --disk-mbps 800 --prompt "…"   # dense: layers stream; speed is bounded by the disk; --disk-mbps (default 500) only feeds the speed estimate it prints
+```
+
+## Více počítačů (mesh v LAN)
+
+```bash
+# on every helper machine (the key needs 8+ characters; or set CORBUL_MESH_KEY)
+corbul worker ./my-model --key MESHKEY12345 --bind 0.0.0.0:7471
+corbul worker ./my-model --key-file mesh.key --discovery            # also answer UDP discovery probes (opt-in); --discovery-port N; --no-discovery forces it off
+# on the main machine
+corbul generate ./my-model --workers 192.168.1.20:7471,192.168.1.21:7471 --key MESHKEY12345 --prompt "…"
+corbul generate ./my-model --discover --key MESHKEY12345 --prompt "…"      # broadcast a probe, use workers that hold the same model
+corbul generate ./my-model --workers h:7471 --key MESHKEY12345 --wire-f16 --local-speed 2.5 --prompt "…"
+```
+
+`--wire-f16` snižuje provoz skrytého stavu na polovinu (a vzdává se shody bit po bitu); `--local-speed` říká dělicímu algoritmu, jak rychlý je tento počítač oproti workerům; `--discover-target HOST:PORT` a `--discover-wait-ms N` mění adresu dotazu (výchozí `255.255.255.255:47813`) a čekání (výchozí 2000 ms). Provoz je ověřený, ale **není šifrovaný**: použijte důvěryhodnou síť nebo VPN. Vyzkoušeno jen na loopbacku.
+
+## Strukturovaný výstup, citace, adaptéry
+
+```bash
+corbul generate M --json --prompt "…"                       # valid JSON
+corbul generate M --json-schema schema.json --prompt "…"    # a file or inline JSON
+corbul generate M --regex '[A-Z]{3}-[0-9]{4}' --prompt "…"  # regular expression
+corbul generate M --grammar rules.gbnf --prompt "…"         # GBNF grammar; use only one of the four
+corbul generate M --sources notes.txt --sources paper.txt --prompt "Answer with quotes" --citations report.json   # quote-locked
+corbul generate M --sources notes.txt --no-lock --prompt "…"   # only check the quotes afterwards
+corbul generate M --lora ./adapter:0.8
+```
+
+Server přijímá v požadavcích `response_format`, `grammar` a `sources` a nabízí `POST /v1/quotes/verify`.
+
+## Dlouhé chaty, relace, reprodukovatelnost
+
+```bash
+corbul generate M --session ./sessions --session-cap 2g --prompt "…"   # reuse the longest saved prompt prefix; --compress shrinks saved files (not with --kv-policy)
+corbul generate M --kv-policy h2o --kv-budget 2048 --kv-sinks 4 --prompt "…"   # streaming | h2o | snapkv; lossy by design
+corbul generate M --governor --verbose --prompt "…"            # adapt to temperature, memory and battery (Linux); --no-governor turns it off
+corbul generate M --lang ro --prompt "…"                         # forbid tokens of foreign scripts; Romanian: no ş ţ
+corbul generate M --reproducible --temperature 0 --prompt "hi" --receipt r.json --receipt-key-file receipt.key
+corbul verify-receipt r.json --key-file receipt.key --model M      # checks the seal (and the weights if --model is given)
+corbul replay r.json --model M --key-file receipt.key              # re-runs the generation and compares
+corbul replay r.json --model M --key-file receipt.key --prompt "…" --raw     # when the receipt keeps no prompt text; or --prompt-tokens FILE
+```
+
+Stvrzenky fungují s obyčejnou generační smyčkou, ne s modely MoE ani state-space. Volitelně: `--receipt-key K` (viditelné v seznamu procesů; raději použijte `--receipt-key-file`), `--receipt-topk N`, `--keep-steps`, `--leaves`.
+
+## Rychlejší dekódování
+
+```bash
+corbul generate M --draft ./small-model --draft-len 4 --prompt "…"      # a draft model proposes, M verifies
+corbul generate M --lookahead --ngram-min 1 --ngram-max 4 --prompt "…"   # prompt-lookup, no extra model
+corbul generate M --self-spec --skip-layers auto --prompt "…"            # M drafts with a subset of its layers; or --skip-layers 4,6,8-11
+```
+
+Stejná greedy odpověď a stejné rozdělení vzorkování; text se objeví na konci. Platí jen `--temperature`, `--top-k`, `--top-p`; ne se strukturovaným výstupem, stvrzenkami, relacemi ani meshem.
+
+## Hledání, kvantizace, slučování, řízení, vyhledávání, vodoznak, jazyk
+
+```bash
+corbul search M --prompt "Q" --method beam --width 4 --all --explain --json     # also --length-penalty L
+corbul search M --prompt "2+2?" --method best-of-n --samples 5
+corbul search M --prompt "2+2?" --method vote --samples 5 --answer number       # or text
+corbul autoquant ./model --budget 4.5bpw --recipe recipe.json --report report.txt   # 4.5bpw, 6g or Q4_K; --candidates Q4_K,Q6_K --base Q8_0 --imatrix I --sample-rows 256 --json
+corbul quantize ./model out.gguf --type Q4_K_M --imatrix imatrix.dat    # or --recipe recipe.json; --name NAME
+corbul merge merge.json --out merged.safetensors --dry-run              # --model PATH (repeatable) --max-memory 8g --overwrite --verbose
+corbul steer train M --positive polite.txt --negative rude.txt --out polite.cvec --method mean-diff   # or pca
+corbul steer apply M --vector polite.cvec --strength 1 --layers 8-20 --positions last --prompt "…" --no-attention
+corbul steer lens M --prompt "The capital of France is"
+corbul rag add ./lib notes.txt paper.txt --chunk-chars 800 --overlap 120 --embed-model ./embedder
+corbul rag search ./lib --query "refund policy" --k 5 --json
+corbul rag ask ./lib M --question "What is the refund period?"             # answers with quote-locked citations
+corbul lang detect "Aceasta este o propoziție."                          # or --file text.txt
+corbul lang normalize --file text.txt                                    # ș/ț, mojibake, quotes
+corbul generate M --prompt "…" --watermark SECRETKEY --wm-gamma 0.25 --wm-delta 2 --wm-context 4
+corbul watermark detect M --key SECRETKEY --file answer.txt --no-dedup   # or --text "…"
+corbul embed ./bge-small "first text" "second text" --pool cls --json    # a BERT-family folder; or --file lines.txt, --no-normalize
+corbul rerank ./ms-marco-minilm --query "refund policy" "doc one" "doc two" --top 3 --json   # needs a cross-encoder
+```
+
+Ne každá kombinace přepínačů funguje; když nefunguje, každý příkaz vypíše jednořádkovou chybu použití. Nic z toho nebylo spuštěno na skutečném checkpointu.
+
+## Provoz serveru
+
+```bash
+corbul serve --models-dir ./models --host 127.0.0.1 --port 8080 --token-file token.txt --default-model qwen
+corbul serve --models-dir ./models --alias fast=qwen-0.5b --max-loaded 2 --sleep-idle-seconds 600
+corbul serve --models-dir ./models --keys-file keys.json --allow-admin --max-kv 8g --max-heavy 4
+corbul serve --models-dir ./models --cors "https://app.example" --log-prompts --drain-seconds 10 --config-dir ./cfg
+corbul serve --encoder ./bge-small --port 8081                                  # embeddings (and /v1/rerank for a cross-encoder) without a decoder
+```
+
+Webové rozhraní otevřete na `http://127.0.0.1:8080/` (také `/ui`). Stránka je veřejná; každé volání, které provádí, vyžaduje token. `--token T` je totéž co `CORBUL_TOKEN` (viditelné v seznamu procesů, proto raději použijte `--token-file`). `--keys-file` obsahuje klíče API se seznamy modelů a limity četnosti pro každý klíč. `--allow-admin` umožňuje držitelům klíčů používat `/api/create`, `/api/delete`, `/models/load` a `/models/unload`; ve výchozím stavu smí jen hlavní token. `--max-kv` odmítne požadavky, jejichž cache KV by překročila danou velikost (výchozí 8g); `--max-heavy` omezuje souběžné požadavky na tokenizaci, šablony a ověření (výchozí 4). `--no-log` ztiší protokol požadavků. `GET /v1/capabilities` vypíše, co funguje. Cesty pro embeddingy fungují (`/v1/embeddings`, `/api/embed`); rerank potřebuje `--encoder`.
+
+## V `corbul` zatím není k dispozici
+
+- Modely s multi-head latent attention (ve stylu DeepSeek), RWKV ve formě GGUF, Zamba/Zamba2, ostatní i-kvanty (IQ1–IQ3), modely RoBERTa/XLM-R.
+- Vstupy obrazu a zvuku (knihovna má bloky), back end pro GPU.
+- Shoda bit po bitu u běžného kvantizovaného prefillu (viz ENGINE.md, „Přesnost“).
