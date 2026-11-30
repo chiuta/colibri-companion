@@ -528,6 +528,33 @@ impl CompanionApp {
                     }
                 });
             });
+            // The archive of .gguf models loaded from where they already are (nothing is copied).
+            ui.add_space(4.0);
+            ui.label(self.t("Arhivă de modele .gguf, încărcate de unde sunt (nu se copiază)", "Archive of .gguf models, loaded from where they are (nothing is copied)"));
+            let mut remove = None;
+            for (i, d) in self.s.extra_model_dirs.iter().enumerate() {
+                ui.horizontal(|ui| {
+                    ui.label(d.display().to_string());
+                    if ui.button(self.t("Scoate", "Remove")).clicked() {
+                        remove = Some(i);
+                    }
+                });
+            }
+            if let Some(i) = remove {
+                self.remove_model_folder(i);
+            }
+            ui.horizontal(|ui| {
+                ui.add(egui::TextEdit::singleline(&mut self.folder_input).desired_width(300.0).hint_text("D:\\gguf"));
+                if ui.button(self.t("Adaugă", "Add")).clicked() && !self.folder_input.trim().is_empty() {
+                    let dir = std::path::PathBuf::from(self.folder_input.trim());
+                    self.add_model_folder(dir);
+                }
+                ui.add_enabled_ui(!self.folder_picking, |ui| {
+                    if ui.button(self.t("Alege…", "Choose…")).clicked() {
+                        self.pick_folder_for(crate::app::FolderFor::Archive);
+                    }
+                });
+            });
             ui.horizontal(|ui| {
                 if ui.button(self.t("Deschide folderul conversațiilor", "Open the conversations folder")).clicked() {
                     let dir = paths::conversations_dir();

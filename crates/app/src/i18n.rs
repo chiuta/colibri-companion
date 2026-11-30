@@ -15407,6 +15407,17 @@ static TABLE: &[(&str, [&str; 6])] = &[
             "A katalógusból semmit nem futtattak a corbulban valódi számítógépen; a méretek a kiírtak, az oldal kerekítésével. A fájlok csak a gomb megnyomásakor töltődnek le.",
         ],
     ),
+    (
+        "Archive of .gguf models, loaded from where they are (nothing is copied)",
+        [
+            "Archive de modèles .gguf, chargés là où ils se trouvent (rien n'est copié)",
+            "Archivio di modelli .gguf, caricati da dove si trovano (nulla viene copiato)",
+            "Archivo de modelos .gguf, cargados desde donde están (no se copia nada)",
+            "Arquivo de modelos .gguf, carregados de onde estão (nada é copiado)",
+            "Archiv mit .gguf-Modellen, von ihrem Ort geladen (nichts wird kopiert)",
+            ".gguf modellek archívuma, ott töltve be, ahol vannak (semmi sem másolódik)",
+        ],
+    ),
 ];
 
 fn index(lang: Lang) -> Option<usize> {
