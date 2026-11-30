@@ -16393,6 +16393,19 @@ mod tests {
     }
 
     #[test]
+    fn keys_json_lists_every_text_to_translate() {
+        let mut keys: Vec<&str> = TABLE.iter().map(|(k, _)| *k).collect();
+        keys.extend(ENGINE.iter().map(|(k, _)| *k));
+        let file = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/i18n/keys.json"))
+            .unwrap();
+        let listed: Vec<String> = serde_json::from_str(&file).unwrap();
+        assert_eq!(
+            listed, keys,
+            "keys.json is out of date: run `cargo test -p colibri-companion dump_keys -- --ignored`"
+        );
+    }
+
+    #[test]
     fn lookup_works_and_falls_back() {
         assert_eq!(lookup(Lang::De, "Send"), Some("Senden"));
         assert_eq!(lookup(Lang::Hu, "Settings"), Some("Beállítások"));
