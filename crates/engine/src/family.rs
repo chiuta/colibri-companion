@@ -822,10 +822,10 @@ pub fn generate<M: LanguageModel + ?Sized>(
 }
 
 /// The first piece of a prompt read by [`generate_with_progress`]; later pieces are sized to take
-/// about [`PREFILL_PIECE_SECS`] each (at least 4 and at most 512 tokens), so that a slow reading
+/// about [`PREFILL_PIECE_SECS`] each (at least 32 and at most 512 tokens), so that a slow reading
 /// can still be stopped within seconds and a fast one is not cut into many small batches.
-pub const PREFILL_CHUNK: usize = 16;
-const PREFILL_PIECE_SECS: f64 = 2.0;
+pub const PREFILL_CHUNK: usize = 32;
+const PREFILL_PIECE_SECS: f64 = 3.0;
 
 /// [`generate`] that reads the prompt in pieces of [`PREFILL_CHUNK`] tokens and calls
 /// `progress(read, total)` after each one; a `false` from it stops the reading (the result then
@@ -864,7 +864,7 @@ pub fn generate_with_progress<M: LanguageModel + ?Sized>(
                     return Ok(stats);
                 }
                 let rate = chunk.len() as f64 / t.elapsed().as_secs_f64().max(1e-6);
-                size = ((rate * PREFILL_PIECE_SECS) as usize).clamp(4, 512);
+                size = ((rate * PREFILL_PIECE_SECS) as usize).clamp(32, 512);
             }
             last
         }

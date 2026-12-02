@@ -583,6 +583,9 @@ impl Gemma4State {
 pub use crate::accel::AttachReport;
 use crate::accel::{Accel, Item, LruCache, Resident, key_of, mv_res, weight_bytes};
 
+/// Tokens read together in one pass over the weights (bounds the scratch memory).
+const PREFILL_PIECE: usize = 256;
+
 impl Gemma4Model {
     /// `out = W · x`: on the device when the matrix was uploaded and the device still works,
     /// otherwise (and after the first device error, for good) on the CPU.
@@ -910,6 +913,245 @@ impl Gemma4Model {
         Ok(logits)
     }
 
+    /// `out[t] = W · x[t]` for `b` token vectors (`out` is `b × rows`). A matrix that lives on the
+    /// device is applied token by token there (it is read from the card's own memory); every other
+    /// matrix is read once for the whole batch, which is what makes prefill faster than `b` steps.
+    #[allow(clippy::too_many_arguments)]
+    fn mm(
+        &self,
+        w: &Weight,
+        cols: usize,
+        rows: usize,
+        x: &[f32],
+        b: usize,
+        out: &mut [f32],
+        yt: &mut Vec<f32>,
+    ) -> Result<(), ModelError> {
+        if let Some(a) = &self.accel {
+            let head = self.head.as_ref().unwrap_or(&self.embed);
+            if a.try_matvec(
+                key_of(w),
+                std::ptr::eq(w, head),
+                cols,
+                &x[..cols],
+                &mut out[..rows],
+            ) {
+                for t in 1..b {
+                    self.mv(
+                        w,
+                        cols,
+                        &x[t * cols..(t + 1) * cols],
+                        &mut out[t * rows..(t + 1) * rows],
+                    )?;
+                }
+                return Ok(());
+            }
+        }
+        w.matmat(cols, x, b, out, yt)
+    }
+
+    /// Dense feed-forward block for `b` tokens at once (`x` is `b × hidden`).
+    fn mlp_batch(
+        &self,
+        l: &Layer,
+        x: &[f32],
+        b: usize,
+        yt: &mut Vec<f32>,
+    ) -> Result<Vec<f32>, ModelError> {
+        let h = self.cfg.hidden;
+        let (mut g, mut u, mut o) = (vec![0.0; b * l.ff], vec![0.0; b * l.ff], vec![0.0; b * h]);
+        self.mm(&l.gate, h, l.ff, x, b, &mut g, yt)?;
+        self.mm(&l.up, h, l.ff, x, b, &mut u, yt)?;
+        for (a, c) in g.iter_mut().zip(&u) {
+            *a = activate(Act::GeluTanh, *a) * c;
+        }
+        self.mm(&l.down, l.ff, h, &g, b, &mut o, yt)?;
+        Ok(o)
+    }
+
+    /// Several tokens through every layer together: each weight matrix is read once for the whole
+    /// piece instead of once per token. Gives the same answer as `step` called token by token (up to
+    /// rounding). Returns the logits of the last token when `want`.
+    fn step_batch(
+        &self,
+        st: &mut Gemma4State,
+        tokens: &[usize],
+        want: bool,
+    ) -> Result<Vec<f32>, ModelError> {
+        let c = &self.cfg;
+        let (h, eps, b, pos0) = (c.hidden, c.eps, tokens.len(), st.pos);
+        if pos0 + b > c.context {
+            return Err(ModelError::ContextFull(c.context));
+        }
+        let mut xs = vec![0.0f32; b * h];
+        let mut ples = Vec::with_capacity(b);
+        for (t, &tok) in tokens.iter().enumerate() {
+            let x = self.embed_row(tok)?;
+            ples.push(self.ple_inputs(tok, &x)?);
+            xs[t * h..(t + 1) * h].copy_from_slice(&x);
+        }
+        let mut yt = Vec::new();
+        for (i, l) in self.layers.iter().enumerate() {
+            let (hd, nh, nkv) = (l.hd, l.nh, l.nkv);
+            let qd = nh * hd;
+            let mut xn = vec![0.0f32; b * h];
+            for t in 0..b {
+                let n = rms_vec(&xs[t * h..(t + 1) * h], Some(&l.attn_norm), eps);
+                xn[t * h..(t + 1) * h].copy_from_slice(&n);
+            }
+            let mut q = vec![0.0f32; b * qd];
+            self.mm(&l.wq, h, qd, &xn, b, &mut q, &mut yt)?;
+            for t in 0..b {
+                for hq in q[t * qd..(t + 1) * qd].chunks_mut(hd) {
+                    let n = rms_vec(hq, Some(&l.q_norm), eps);
+                    hq.copy_from_slice(&n);
+                    rope(hq, pos0 + t, &l.inv);
+                }
+            }
+            if let Some(wk) = &l.wk {
+                let kd = nkv * hd;
+                let mut k = vec![0.0f32; b * kd];
+                self.mm(wk, h, kd, &xn, b, &mut k, &mut yt)?;
+                let mut v = vec![0.0f32; b * kd];
+                match &l.wv {
+                    Some(wv) => self.mm(wv, h, kd, &xn, b, &mut v, &mut yt)?,
+                    None => v.copy_from_slice(&k),
+                }
+                let kn = l.k_norm.as_deref();
+                for t in 0..b {
+                    let (ks, vs) = (
+                        k[t * kd..(t + 1) * kd].chunks_mut(hd),
+                        v[t * kd..(t + 1) * kd].chunks_mut(hd),
+                    );
+                    for (hk, hv) in ks.zip(vs) {
+                        let n = rms_vec(hk, kn, eps);
+                        hk.copy_from_slice(&n);
+                        rope(hk, pos0 + t, &l.inv);
+                        let n = rms_vec(hv, None, eps);
+                        hv.copy_from_slice(&n);
+                    }
+                }
+                let cache = &mut st.caches[i];
+                if cache.k.is_empty() {
+                    cache.first = pos0;
+                }
+                // the sliding caches are trimmed after the whole piece: early tokens of the
+                // piece still need entries a later token would let go of
+                cache.k.extend_from_slice(&k);
+                cache.v.extend_from_slice(&v);
+            }
+            let cache = &st.caches[l.kv_src];
+            let group = nh / nkv;
+            let mut att = vec![0.0f32; b * qd];
+            for t in 0..b {
+                let pos = pos0 + t;
+                let from = if l.sliding {
+                    (pos + 1).saturating_sub(c.window).max(cache.first)
+                } else {
+                    cache.first
+                };
+                let (lo, hi) = (from - cache.first, pos + 1 - cache.first);
+                let mut sc = vec![0.0f32; hi - lo];
+                for head in 0..nh {
+                    let kvh = head / group;
+                    let qh = &q[t * qd + head * hd..t * qd + (head + 1) * hd];
+                    for (u, s) in (lo..hi).zip(sc.iter_mut()) {
+                        let k = &cache.k[(u * nkv + kvh) * hd..(u * nkv + kvh + 1) * hd];
+                        *s = qh.iter().zip(k).map(|(a, b)| a * b).sum();
+                    }
+                    let m = sc.iter().cloned().fold(f32::NEG_INFINITY, f32::max);
+                    let mut z = 0.0;
+                    for s in sc.iter_mut() {
+                        *s = (*s - m).exp();
+                        z += *s;
+                    }
+                    let o = &mut att[t * qd + head * hd..t * qd + (head + 1) * hd];
+                    for (u, s) in (lo..hi).zip(&sc) {
+                        let v = &cache.v[(u * nkv + kvh) * hd..(u * nkv + kvh + 1) * hd];
+                        let w = s / z;
+                        o.iter_mut().zip(v).for_each(|(o, v)| *o += w * v);
+                    }
+                }
+            }
+            let mut proj = vec![0.0f32; b * h];
+            self.mm(&l.wo, qd, h, &att, b, &mut proj, &mut yt)?;
+            for t in 0..b {
+                let p = rms_vec(&proj[t * h..(t + 1) * h], Some(&l.post_attn), eps);
+                xs[t * h..(t + 1) * h]
+                    .iter_mut()
+                    .zip(&p)
+                    .for_each(|(a, b)| *a += b);
+            }
+            // feed-forward
+            let mut xm = vec![0.0f32; b * h];
+            for t in 0..b {
+                let n = rms_vec(&xs[t * h..(t + 1) * h], Some(&l.ffn_norm), eps);
+                xm[t * h..(t + 1) * h].copy_from_slice(&n);
+            }
+            let dense = self.mlp_batch(l, &xm, b, &mut yt)?;
+            for t in 0..b {
+                let x = &xs[t * h..(t + 1) * h];
+                let d = &dense[t * h..(t + 1) * h];
+                let f = if let Some(m) = &l.moe {
+                    let d = rms_vec(d, Some(&m.post1), eps);
+                    let x2 = rms_vec(x, Some(&m.pre2), eps);
+                    let routed = rms_vec(&self.moe(m, x, &x2)?, Some(&m.post2), eps);
+                    d.iter().zip(&routed).map(|(a, b)| a + b).collect()
+                } else {
+                    d.to_vec()
+                };
+                let f = rms_vec(&f, Some(&l.post_ffn), eps);
+                let x = &mut xs[t * h..(t + 1) * h];
+                x.iter_mut().zip(&f).for_each(|(a, b)| *a += b);
+                if let (Some(p), Some(inp)) = (&l.ple, ples[t].get(i)) {
+                    let mut g = vec![0.0; c.ple];
+                    self.mv(&p.gate, h, x, &mut g)?;
+                    for (a, b) in g.iter_mut().zip(inp) {
+                        *a = activate(Act::GeluTanh, *a) * b;
+                    }
+                    let mut o = vec![0.0; h];
+                    self.mv(&p.proj, c.ple, &g, &mut o)?;
+                    let o = rms_vec(&o, Some(&p.post), eps);
+                    x.iter_mut().zip(&o).for_each(|(a, b)| *a += b);
+                }
+                if l.out_scale != 1.0 {
+                    x.iter_mut().for_each(|v| *v *= l.out_scale);
+                }
+            }
+        }
+        for (i, l) in self.layers.iter().enumerate() {
+            if l.wk.is_some() && l.sliding {
+                let cache = &mut st.caches[i];
+                let per = l.nkv * l.hd;
+                let stored = cache.k.len() / per;
+                if stored > 2 * c.window {
+                    let drop = stored - c.window;
+                    cache.k.drain(..drop * per);
+                    cache.v.drain(..drop * per);
+                    cache.first += drop;
+                }
+            }
+        }
+        st.pos += b;
+        if !want {
+            return Ok(vec![]);
+        }
+        let xn = rms_vec(&xs[(b - 1) * h..], Some(&self.final_norm), eps);
+        let mut logits = vec![0.0; self.vocab];
+        self.mv(
+            self.head.as_ref().unwrap_or(&self.embed),
+            h,
+            &xn,
+            &mut logits,
+        )?;
+        if c.softcap > 0.0 {
+            logits
+                .iter_mut()
+                .for_each(|v| *v = c.softcap * (*v / c.softcap).tanh());
+        }
+        Ok(logits)
+    }
+
     /// Feed `tokens`, return the logits of the last one. After an `Err` the state must be discarded.
     pub fn forward_batch(
         &self,
@@ -926,8 +1168,18 @@ impl Gemma4Model {
             return Err(ModelError::ContextFull(self.cfg.context));
         }
         let mut last = vec![];
-        for (i, &t) in tokens.iter().enumerate() {
-            last = self.step(st, t, i + 1 == tokens.len())?;
+        let n = tokens.len();
+        let mut done = 0;
+        while done < n {
+            let take = (n - done).min(PREFILL_PIECE);
+            let piece = &tokens[done..done + take];
+            let want = done + take == n;
+            last = if take == 1 {
+                self.step(st, piece[0], want)?
+            } else {
+                self.step_batch(st, piece, want)?
+            };
+            done += take;
         }
         Ok(last)
     }
@@ -1261,6 +1513,37 @@ mod tests {
         g.forward_batch(&mut st, &toks[..6]).unwrap();
         assert_eq!(whole, g.forward_batch(&mut st, &toks[6..]).unwrap());
         assert_eq!(st.pos, 15);
+    }
+
+    #[test]
+    fn reading_a_long_prompt_in_one_pass_matches_token_by_token() {
+        // longer than the window, in float and in quantised form, with the cache trimmed mid-way
+        for quant in [false, true] {
+            let o = Opt {
+                quant,
+                ..Opt::full()
+            };
+            let (m, _) = open(&o, !quant);
+            let g = g4(&m);
+            let toks: Vec<usize> = (0..37).map(|i| (i * 7 + 3) % V).collect();
+            let mut one = g.new_state();
+            let mut a = vec![];
+            for t in &toks {
+                a = g.forward_batch(&mut one, &[*t]).unwrap();
+            }
+            let next = g.forward_batch(&mut one, &[2]).unwrap();
+            for cut in [37, 20, 5] {
+                let mut st = g.new_state();
+                let mut b = vec![];
+                for part in toks.chunks(cut) {
+                    b = g.forward_batch(&mut st, part).unwrap();
+                }
+                close(&a, &b, 1e-3);
+                assert_eq!(st.pos, 37);
+                // the cache left behind agrees too: the next token gives the same answer
+                close(&next, &g.forward_batch(&mut st, &[2]).unwrap(), 1e-3);
+            }
+        }
     }
 
     #[test]
