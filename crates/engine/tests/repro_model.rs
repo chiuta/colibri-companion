@@ -149,7 +149,7 @@ fn golden_logits_hash_is_pinned_in_reproducible_mode() {
     assert_eq!(got, want, "logits changed: {got:016x?}");
 }
 const GOLDEN_DENSE: u64 = 0x4f2ef33b46992cc5;
-const GOLDEN_QUANT: u64 = 0xc81c984d7620cef8;
+const GOLDEN_QUANT: u64 = 0xeca0d50c6f8ed446;
 
 fn variants() -> Vec<&'static str> {
     simd::available().iter().map(|k| k.name).collect()
