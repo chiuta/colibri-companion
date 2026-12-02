@@ -86,6 +86,7 @@ Um motor local de inferência para modelos de linguagem, escrito de raiz em Rust
 | `CORBUL_MESH_KEY` | Chave da malha para `worker` e `--workers`/`--discover` (igual a `--key`) |
 | `CORBUL_CONFIG_DIR` | Onde ficam guardados os Modelfiles criados por `POST /api/create` (igual a `--config-dir`; por defeito `~/.config/corbul`) |
 | `CORBUL_STATE_DIR` | Pasta dos pontos de controlo das perguntas guardados em disco (igual a `--state-dir`; a aplicação define-a como a pasta `state` dos seus dados; limite de tamanho `--state-max`, 2 GB por omissão). Só o Gemma 4 guarda o seu estado |
+| `CORBUL_PREFILL_DEVICE` | `gpu` ou `cpu`: quem lê um prompt longo (por omissão: os primeiros blocos são cronometrados em ambos e fica o mais rápido; o registo diz qual) |
 | `NUMBER_OF_PROCESSORS`, `PROCESSOR_IDENTIFIER` | A sonda de hardware lê-as no Windows; tu não as defines |
 | `ENGINE_VOCAB_DIR`, `ENGINE_VOCAB_ONLY`, `ENGINE_REQUIRE_VOCAB`, `ENGINE_REQUIRE_TOOLS`, `ENGINE_PRINT_GOLDEN`, `ADVERSARIAL_N` | Controlos da bateria de testes: pasta de vocabulários, restringir famílias, fazer falhar um teste ignorado, fazer falhar a ausência de `curl`/`wget`, regenerar os hashes de referência, tamanho da execução adversarial |
 

@@ -86,6 +86,7 @@
 | `CORBUL_MESH_KEY` | Ключ mesh для `worker` и `--workers`/`--discover` (то же, что `--key`) |
 | `CORBUL_CONFIG_DIR` | Где хранятся Modelfile, созданные через `POST /api/create` (то же, что `--config-dir`; по умолчанию `~/.config/corbul`) |
 | `CORBUL_STATE_DIR` | Папка контрольных точек вопросов, хранимых на диске (как `--state-dir`; приложение задаёт её как папку `state` своих данных; предел размера `--state-max`, по умолчанию 2 ГБ). Своё состояние сохраняет только Gemma 4 |
+| `CORBUL_PREFILL_DEVICE` | `gpu` или `cpu`: кто читает длинный промпт (по умолчанию: первые части засекаются на обоих и остаётся более быстрая сторона; журнал говорит, какая) |
 | `NUMBER_OF_PROCESSORS`, `PROCESSOR_IDENTIFIER` | Читаются в Windows зондом оборудования; вы их не задаёте |
 | `ENGINE_VOCAB_DIR`, `ENGINE_VOCAB_ONLY`, `ENGINE_REQUIRE_VOCAB`, `ENGINE_REQUIRE_TOOLS`, `ENGINE_PRINT_GOLDEN`, `ADVERSARIAL_N` | Управление набором тестов: папка словарей, ограничение семейств, превращение пропущенного теста в проваленный, превращение отсутствия `curl`/`wget` в сбой, пересоздание эталонных хэшей, размер состязательного прогона |
 

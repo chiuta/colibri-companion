@@ -86,6 +86,7 @@ Colibri Companion masaüstü uygulamasından ayrıdır ve onun yerini almaz; uyg
 | `CORBUL_MESH_KEY` | `worker` ve `--workers`/`--discover` için mesh anahtarı (`--key` ile aynı) |
 | `CORBUL_CONFIG_DIR` | `POST /api/create` ile oluşturulan Modelfile'ların tutulduğu yer (`--config-dir` ile aynı; varsayılan `~/.config/corbul`) |
 | `CORBUL_STATE_DIR` | Diskte tutulan soru denetim noktalarının klasörü (`--state-dir` ile aynı; uygulama bunu verilerindeki `state` klasörüne ayarlar; boyut sınırı `--state-max`, varsayılan 2 GB). Durumunu yalnızca Gemma 4 kaydeder |
+| `CORBUL_PREFILL_DEVICE` | `gpu` veya `cpu`: uzun bir istemi kimin okuyacağı (varsayılan: ilk parçalar ikisinde de ölçülür ve hızlı olan kalır; günlük hangisi olduğunu söyler) |
 | `NUMBER_OF_PROCESSORS`, `PROCESSOR_IDENTIFIER` | Windows'ta donanım yoklaması tarafından okunur; siz ayarlamazsınız |
 | `ENGINE_VOCAB_DIR`, `ENGINE_VOCAB_ONLY`, `ENGINE_REQUIRE_VOCAB`, `ENGINE_REQUIRE_TOOLS`, `ENGINE_PRINT_GOLDEN`, `ADVERSARIAL_N` | Test paketi denetimleri: sözcük dağarcığı klasörü, aileleri kısıtlama, atlanan bir testi başarısız saydırma, eksik `curl`/`wget`'i başarısız saydırma, altın karmaları yeniden üretme, düşmanca çalıştırmanın boyutu |
 

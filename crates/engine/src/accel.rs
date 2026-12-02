@@ -9,7 +9,7 @@ use crate::model::{ModelError, Weight};
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, AtomicUsize, Ordering};
 
 /// Device memory left for matrices uploaded while the model runs (routed experts).
 struct Budget {
@@ -206,6 +206,10 @@ pub struct Accel {
     why: Mutex<Option<String>>,
     owner: usize,
     budget: Arc<Budget>,
+    /// Who reads a piece of a long prompt: 0 = not decided yet (measure), 1 = the device, 2 = the
+    /// processor (see [`Accel::batch_mode`]).
+    bmode: AtomicU8,
+    bsamples: Mutex<(f64, f64, u32)>,
 }
 
 /// Bytes a matrix takes on a device, or `None` when it cannot be offered.
@@ -226,6 +230,14 @@ fn weight_ref<'a>(w: &'a Weight, cols: usize, be: Option<&dyn Backend>) -> Optio
         )),
         _ => None,
     }
+}
+
+/// How a piece of a long prompt is multiplied (see [`Accel::batch_mode`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Batch {
+    Device,
+    Host,
+    Measure,
 }
 
 /// Tokens sent to the device together (see [`Accel::try_matmat`]).
@@ -374,6 +386,52 @@ impl Accel {
         self.finish(self.run(&r.h, cols, x, out), out)
     }
 
+    /// Who should do the products for a piece of a long prompt. A graphics card is made for one token
+    /// at a time here (each token reads the whole matrix again), while the processor reads a decoded
+    /// row once for the whole piece, so on some computers the processor is faster for reading and the
+    /// card only for writing. The first few pieces are done both ways and timed ([`Batch::Measure`]),
+    /// then the faster way is kept; `CORBUL_PREFILL_DEVICE=gpu|cpu` forces one.
+    pub fn batch_mode(&self) -> Batch {
+        match self.bmode.load(Ordering::Relaxed) {
+            1 => Batch::Device,
+            2 => Batch::Host,
+            _ => Batch::Measure,
+        }
+    }
+
+    /// One measurement: seconds on the device and seconds on the processor for the same product. After
+    /// a few of them the faster side is kept for good.
+    pub fn batch_sample(&self, device: f64, host: f64) {
+        const NEEDED: u32 = 7;
+        let Ok(mut g) = self.bsamples.lock() else {
+            return;
+        };
+        if g.2 == 0 {
+            // the first product on the card pays for compiling its programs: not counted
+            g.2 = 1;
+            return;
+        }
+        g.0 += device;
+        g.1 += host;
+        g.2 += 1;
+        if g.2 >= NEEDED && self.bmode.load(Ordering::Relaxed) == 0 {
+            let host_wins = g.1 < g.0;
+            self.bmode
+                .store(if host_wins { 2 } else { 1 }, Ordering::Relaxed);
+            eprintln!(
+                "[corbul] reading a long prompt: {} is faster here ({:.0} ms on the card, {:.0} ms on the processor for {} sample products)",
+                if host_wins {
+                    "the processor"
+                } else {
+                    "the card"
+                },
+                g.0 * 1e3,
+                g.1 * 1e3,
+                g.2 - 1
+            );
+        }
+    }
+
     /// [`Accel::try_resident`] for `b` token vectors at once.
     pub fn try_resident_matmat(
         &self,
@@ -472,6 +530,12 @@ impl Accel {
                 free: Mutex::new(None),
                 used: AtomicU64::new(0),
             }),
+            bmode: AtomicU8::new(match std::env::var("CORBUL_PREFILL_DEVICE").as_deref() {
+                Ok("gpu") | Ok("device") => 1,
+                Ok("cpu") => 2,
+                _ => 0,
+            }),
+            bsamples: Mutex::default(),
         };
         let mut checked = false;
         for it in items {
@@ -703,5 +767,32 @@ mod batch_tests {
         let mut short = vec![0.0f32; 3];
         assert!(!acc.try_matmat(key_of(&w), false, cols, &[0.0; 5], 2, &mut short));
         assert!(acc.failure().is_some());
+    }
+
+    /// Which side reads a long prompt is decided from timings after a few samples, and kept.
+    #[test]
+    fn the_faster_side_is_kept_for_reading_a_long_prompt() {
+        let w = Weight::Dense(vec![0.5f32; 16 * 8]);
+        let (acc, _) = Accel::build(Arc::new(CpuBackend::new()), &[Item::new(&w, 8, false)]);
+        let acc = acc.unwrap();
+        if acc.batch_mode() != Batch::Measure {
+            return; // forced by the environment of this run
+        }
+        for _ in 0..5 {
+            acc.batch_sample(9.0, 1.0);
+        }
+        assert_eq!(
+            acc.batch_mode(),
+            Batch::Measure,
+            "the warm-up sample and five more are not enough"
+        );
+        acc.batch_sample(9.0, 1.0);
+        acc.batch_sample(9.0, 1.0);
+        assert_eq!(acc.batch_mode(), Batch::Host);
+        // once decided, later samples change nothing
+        for _ in 0..20 {
+            acc.batch_sample(1.0, 9.0);
+        }
+        assert_eq!(acc.batch_mode(), Batch::Host);
     }
 }

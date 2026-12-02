@@ -931,13 +931,54 @@ impl Gemma4Model {
         debug_assert_eq!(out.len(), b * rows);
         if let Some(a) = &self.accel {
             let head = self.head.as_ref().unwrap_or(&self.embed);
-            // a matrix on the device takes the whole piece in a few dispatches; if the device
-            // fails (it is then switched off for good) the CPU does it below
-            if a.try_matmat(key_of(w), std::ptr::eq(w, head), cols, x, b, out) {
-                return Ok(());
-            }
+            let (key, is_head) = (key_of(w), std::ptr::eq(w, head));
+            return self.batched(
+                a,
+                b,
+                out,
+                &mut |o| a.try_matmat(key, is_head, cols, x, b, o),
+                &mut |o| w.matmat(cols, x, b, o, yt),
+            );
         }
         w.matmat(cols, x, b, out, yt)
+    }
+
+    /// One product of a piece: on the card, on the processor, or timed both ways until it is known
+    /// which is faster here (see [`Accel::batch_mode`]). A card that fails is left to the processor.
+    fn batched(
+        &self,
+        a: &Accel,
+        b: usize,
+        out: &mut [f32],
+        dev: &mut dyn FnMut(&mut [f32]) -> bool,
+        host: &mut dyn FnMut(&mut [f32]) -> Result<(), ModelError>,
+    ) -> Result<(), ModelError> {
+        use crate::accel::Batch;
+        match a.batch_mode() {
+            Batch::Host => host(out),
+            Batch::Device => {
+                if dev(out) {
+                    Ok(())
+                } else {
+                    host(out)
+                }
+            }
+            Batch::Measure => {
+                let t = std::time::Instant::now();
+                if !dev(out) {
+                    return host(out);
+                }
+                let td = t.elapsed().as_secs_f64();
+                // short pieces say little about a long prompt
+                if b >= 16 {
+                    let mut other = vec![0.0f32; out.len()];
+                    let t = std::time::Instant::now();
+                    host(&mut other)?;
+                    a.batch_sample(td, t.elapsed().as_secs_f64());
+                }
+                Ok(())
+            }
+        }
     }
 
     /// Like [`Gemma4Model::mm`] for an expert's matrix, which may have its own copy on the device.
@@ -954,10 +995,14 @@ impl Gemma4Model {
         yt: &mut Vec<f32>,
     ) -> Result<(), ModelError> {
         debug_assert_eq!(out.len(), n * rows);
-        if let (Some(a), Some(r)) = (&self.accel, dev)
-            && a.try_resident_matmat(r, cols, x, n, out)
-        {
-            return Ok(());
+        if let (Some(a), Some(r)) = (&self.accel, dev) {
+            return self.batched(
+                a,
+                n,
+                out,
+                &mut |o| a.try_resident_matmat(r, cols, x, n, o),
+                &mut |o| w.matmat(cols, x, n, o, yt),
+            );
         }
         w.matmat(cols, x, n, out, yt)
     }

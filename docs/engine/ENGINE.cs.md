@@ -86,6 +86,7 @@ Je oddělený od desktopové aplikace Colibri Companion, která stále ovládá 
 | `CORBUL_MESH_KEY` | Klíč meshe pro `worker` a `--workers`/`--discover` (totéž co `--key`) |
 | `CORBUL_CONFIG_DIR` | Kde se uchovávají Modelfiles vytvořené přes `POST /api/create` (totéž co `--config-dir`; výchozí `~/.config/corbul`) |
 | `CORBUL_STATE_DIR` | Složka s kontrolními body otázek uloženými na disku (stejné jako `--state-dir`; aplikace ji nastaví na složku `state` ve svých datech; limit velikosti `--state-max`, výchozí 2 GB). Svůj stav ukládá jen Gemma 4 |
+| `CORBUL_PREFILL_DEVICE` | `gpu` nebo `cpu`: kdo čte dlouhý prompt (výchozí: první části se změří na obou a zůstane rychlejší strana; protokol řekne, která) |
 | `NUMBER_OF_PROCESSORS`, `PROCESSOR_IDENTIFIER` | Čte je na Windows sonda hardwaru; nenastavujete je |
 | `ENGINE_VOCAB_DIR`, `ENGINE_VOCAB_ONLY`, `ENGINE_REQUIRE_VOCAB`, `ENGINE_REQUIRE_TOOLS`, `ENGINE_PRINT_GOLDEN`, `ADVERSARIAL_N` | Ovládání testovací sady: složka slovníků, omezení na rodiny, selhání přeskočeného testu, selhání při chybějícím `curl`/`wget`, znovuvytvoření zlatých hashů, velikost nepřátelského běhu |
 

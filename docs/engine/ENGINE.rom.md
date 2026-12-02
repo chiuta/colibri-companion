@@ -86,6 +86,7 @@ Si pašol, thaj ni thol ando than, i desktop aplikacija Colibri Companion, so vi
 | `CORBUL_MESH_KEY` | O mesh kluči vaš `worker` thaj `--workers`/`--discover` (sar `--key`) |
 | `CORBUL_CONFIG_DIR` | Kai ačhen e Modelfile kerde le `POST /api/create` (sar `--config-dir`; implicito `~/.config/corbul`) |
 | `CORBUL_STATE_DIR` | O dosie le kontrolnone punktenge le puchipnengere rakhle pe disko (sar `--state-dir`; i aplikatsia thovel les pe dosie `state` anglo peskere datenge; limit baripnasko `--state-max`, vi 2 GB). Numa Gemma 4 rakhel po than |
+| `CORBUL_PREFILL_DEVICE` | `gpu` vaj `cpu`: kon cinel jekh dugo prompt (vi: o ichale kotora marenpe pe duj thaj ristil o maj sigo; o lekhipen phenel savo) |
 | `NUMBER_OF_PROCESSORS`, `PROCESSOR_IDENTIFIER` | Genle pe Windows le hardware probe; tu ni čhives len |
 | `ENGINE_VOCAB_DIR`, `ENGINE_VOCAB_ONLY`, `ENGINE_REQUIRE_VOCAB`, `ENGINE_REQUIRE_TOOLS`, `ENGINE_PRINT_GOLDEN`, `ADVERSARIAL_N` | Kontrole le test-suiteske: foldero le vocabularengo, limitil e familije, kerel jekh skipisardo test te pelel, kerel te pelel te naj `curl`/`wget`, kerel pale golden hash-urja, baripen le adversarial startipnaskoro |
 

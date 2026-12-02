@@ -86,6 +86,7 @@ Il est distinct de l'application de bureau Colibri Companion, qu'il ne remplace 
 | `CORBUL_MESH_KEY` | Clé du mesh pour `worker` et `--workers`/`--discover` (équivaut à `--key`) |
 | `CORBUL_CONFIG_DIR` | Où sont conservés les Modelfiles créés par `POST /api/create` (équivaut à `--config-dir` ; par défaut `~/.config/corbul`) |
 | `CORBUL_STATE_DIR` | Dossier des points de reprise des questions gardés sur disque (comme `--state-dir` ; l'application le place dans le dossier `state` de ses données ; limite de taille `--state-max`, 2 Go par défaut). Seul Gemma 4 enregistre son état |
+| `CORBUL_PREFILL_DEVICE` | `gpu` ou `cpu` : qui lit un long prompt (par défaut : les premiers morceaux sont chronométrés sur les deux et le plus rapide est gardé ; le journal dit lequel) |
 | `NUMBER_OF_PROCESSORS`, `PROCESSOR_IDENTIFIER` | Lues sous Windows par la sonde matérielle ; tu ne les définis pas |
 | `ENGINE_VOCAB_DIR`, `ENGINE_VOCAB_ONLY`, `ENGINE_REQUIRE_VOCAB`, `ENGINE_REQUIRE_TOOLS`, `ENGINE_PRINT_GOLDEN`, `ADVERSARIAL_N` | Réglages de la suite de tests : dossier des vocabulaires, restriction des familles, faire échouer un test ignoré, faire échouer l'absence de `curl`/`wget`, régénérer les empreintes de référence, taille de l'exécution adversariale |
 

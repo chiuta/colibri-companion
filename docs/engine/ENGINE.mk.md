@@ -86,6 +86,7 @@
 | `CORBUL_MESH_KEY` | Mesh-клуч за `worker` и `--workers`/`--discover` (исто како `--key`) |
 | `CORBUL_CONFIG_DIR` | Каде се чуваат Modelfile-овите создадени со `POST /api/create` (исто како `--config-dir`; стандардно `~/.config/corbul`) |
 | `CORBUL_STATE_DIR` | Папка со контролните точки на прашањата чувани на диск (исто како `--state-dir`; апликацијата ја поставува на папката `state` во своите податоци; лимит на големина `--state-max`, стандардно 2 GB). Само Gemma 4 ја зачувува својата состојба |
+| `CORBUL_PREFILL_DEVICE` | `gpu` или `cpu`: кој чита долг промпт (стандардно: првите делови се мерат на двете и остнува побрзата страна; дневникот кажува која) |
 | `NUMBER_OF_PROCESSORS`, `PROCESSOR_IDENTIFIER` | Ги чита пробата за хардвер на Windows; не ги поставувате вие |
 | `ENGINE_VOCAB_DIR`, `ENGINE_VOCAB_ONLY`, `ENGINE_REQUIRE_VOCAB`, `ENGINE_REQUIRE_TOOLS`, `ENGINE_PRINT_GOLDEN`, `ADVERSARIAL_N` | Контроли на тест-комплетот: папка со речник, ограничување на фамилии, прескокнат тест да не успее, недостасувачки `curl`/`wget` да не успее, повторно генерирање на златни хешови, големина на противничкото извршување |
 

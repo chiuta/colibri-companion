@@ -86,6 +86,7 @@ Este separat de aplicația desktop Colibri Companion și nu o înlocuiește; ace
 | `CORBUL_MESH_KEY` | Cheia mesh pentru `worker` și `--workers`/`--discover` (la fel ca `--key`) |
 | `CORBUL_CONFIG_DIR` | Unde se păstrează Modelfile-urile create de `POST /api/create` (la fel ca `--config-dir`; implicit `~/.config/corbul`) |
 | `CORBUL_STATE_DIR` | Folderul cu checkpoint-urile întrebărilor păstrate pe disc (la fel ca `--state-dir`; aplicația îl setează la folderul `state` din datele ei; limită de mărime `--state-max`, implicit 2 GB). Doar Gemma 4 își salvează starea |
+| `CORBUL_PREFILL_DEVICE` | `gpu` sau `cpu`: cine citește un prompt lung (implicit: primele bucăți se cronometrează pe ambele și rămâne partea mai rapidă; jurnalul spune care) |
 | `NUMBER_OF_PROCESSORS`, `PROCESSOR_IDENTIFIER` | Citite pe Windows de sonda hardware; nu le setezi tu |
 | `ENGINE_VOCAB_DIR`, `ENGINE_VOCAB_ONLY`, `ENGINE_REQUIRE_VOCAB`, `ENGINE_REQUIRE_TOOLS`, `ENGINE_PRINT_GOLDEN`, `ADVERSARIAL_N` | Comenzi ale suitei de teste: folderul cu vocabulare, restrângerea la anumite familii, eșuarea unui test sărit, eșuarea când lipsesc `curl`/`wget`, regenerarea hash-urilor de referință, dimensiunea rulării adversariale |
 
