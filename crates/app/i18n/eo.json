@@ -1496,5 +1496,7 @@
  "The settings search stopped unexpectedly; the model was started again.": "La serĉo de agordoj haltis neatendite; la modelo estis startigita denove.",
  "Could not restore the context length: {}": "Ne eblis restarigi la longon de la kunteksto: {}",
  "No .gguf file found here (yet).": "Ĉi tie (ankoraŭ) troviĝas neniu dosiero .gguf.",
- "Load": "Ŝargi"
+ "Load": "Ŝargi",
+ "Debug log": "Sencimiga protokolo",
+ "Shows what the engine is doing now: loading the model, every question, reading time and speed. It updates by itself; you can copy it and send it.": "Montras, kion la motoro faras nun: ŝargadon de la modelo, ĉiun demandon, legotempon kaj rapidon. Ĝi ĝisdatiĝas mem; vi povas kopii kaj sendi ĝin."
 }

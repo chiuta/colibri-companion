@@ -129,6 +129,20 @@ impl CompanionApp {
             .frame(Frame::new())
             .show(ui, |ui| {
                 ui.add_space(6.0);
+                if secondary_button(ui, self.t("Jurnal de depanare", "Debug log"))
+                    .on_hover_text(self.t(
+                        "Arată ce face motorul acum: încărcarea modelului, fiecare întrebare, timpul de citire și viteza. Se actualizează singur; îl poți copia și trimite.",
+                        "Shows what the engine is doing now: loading the model, every question, reading time and speed. It updates by itself; you can copy it and send it.",
+                    ))
+                    .clicked()
+                {
+                    self.logs_at = None;
+                    self.fetch_logs(false);
+                    if self.logs_view.is_none() {
+                        self.logs_view = Some(String::new());
+                    }
+                }
+                ui.add_space(4.0);
                 self.history_tools(ui);
                 if !self.chat.conv.messages.is_empty() {
                     ui.horizontal(|ui| {

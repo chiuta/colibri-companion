@@ -6,6 +6,7 @@ use crate::widgets::*;
 use companion_core::chat::Health;
 use companion_core::{Lang, Theme, locate, paths, proc};
 use egui::{Align2, CornerRadius, Frame, Margin, Panel, RichText, Ui, vec2};
+use std::time::{Duration, Instant};
 
 const THIRD_PARTY: &str = include_str!("../../../THIRD_PARTY_LICENSES.md");
 
@@ -636,10 +637,60 @@ impl CompanionApp {
         self.show_about = open;
     }
 
+    /// What a person reading the log needs first: the app, the engine, the model and the state.
+    fn log_header(&self) -> String {
+        let engine = if self.corbul.is_some() {
+            "corbul"
+        } else {
+            "colibri"
+        };
+        let state = match &self.health {
+            Health::Down => "no answer yet".to_string(),
+            Health::Loading(m) => format!("loading ({m})"),
+            Health::Ready(_) => "ready".to_string(),
+        };
+        let mut h = format!(
+            "Colibri Companion {} · {} {} · engine: {engine}\n",
+            env!("CARGO_PKG_VERSION"),
+            std::env::consts::OS,
+            std::env::consts::ARCH
+        );
+        if let Some(p) = &self.corbul_path {
+            let size = std::fs::metadata(p).map(|m| m.len()).unwrap_or(0);
+            h.push_str(&format!(
+                "model: {} ({})\n",
+                p.display(),
+                crate::widgets::fmt_gb(size as f64 / 1e9)
+            ));
+        }
+        if let Some(r) = &self.corbul {
+            h.push_str(&format!("address: 127.0.0.1:{}\n", r.port));
+        }
+        h.push_str(&format!("state: {state}"));
+        if let Some(t) = self.starting_since {
+            h.push_str(&format!(" · starting for {} s", t.elapsed().as_secs()));
+        }
+        h.push_str("\n----\n");
+        h
+    }
+
     fn logs_window(&mut self, ctx: &egui::Context) {
-        let Some(text) = self.logs_view.clone() else {
+        if self.logs_view.is_none() {
+            return;
+        }
+        // follow the log while the window is open
+        if self
+            .logs_at
+            .is_none_or(|t| t.elapsed() >= Duration::from_secs(1))
+        {
+            self.logs_at = Some(Instant::now());
+            self.fetch_logs(false);
+        }
+        ctx.request_repaint_after(Duration::from_secs(1));
+        let Some(body) = self.logs_view.clone() else {
             return;
         };
+        let text = format!("{}{}", self.log_header(), body);
         let mut open = true;
         egui::Window::new(self.t("Jurnal", "Log"))
             .bounded(ctx)
@@ -654,10 +705,10 @@ impl CompanionApp {
                     .stick_to_bottom(true)
                     .show(ui, |ui| {
                         ui.label(
-                            RichText::new(if text.trim().is_empty() {
-                                self.t("(gol)", "(empty)")
+                            RichText::new(if body.trim().is_empty() {
+                                format!("{text}{}", self.t("(gol)", "(empty)"))
                             } else {
-                                &text
+                                text.clone()
                             })
                             .monospace()
                             .size(12.0),

@@ -1496,5 +1496,7 @@
  "The settings search stopped unexpectedly; the model was started again.": "O rodipen le setarengoro ačhilo na așteptat; o model sas pornisardo pale.",
  "Could not restore the context length: {}": "Našti thodo pale o baripen le kontekstoskoro: {}",
  "No .gguf file found here (yet).": "Kathe (ča akana) na arakhlo nijek .gguf lil.",
- "Load": "Čhuv"
+ "Load": "Čhuv",
+ "Debug log": "Dikhipen e greshengo",
+ "Shows what the engine is doing now: loading the model, every question, reading time and speed. It updates by itself; you can copy it and send it.": "Sikavel so kerel akana o motoro: ladipen le modelosko, sa e pučipe, vaxt e genibnaske thaj lestar zoralipen. Phirdol korkoro; šaj les kopirines thaj bičhaves."
 }

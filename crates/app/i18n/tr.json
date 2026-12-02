@@ -1496,5 +1496,7 @@
  "The settings search stopped unexpectedly; the model was started again.": "Ayar araması beklenmedik biçimde durdu; model yeniden başlatıldı.",
  "Could not restore the context length: {}": "Bağlam uzunluğu geri yüklenemedi: {}",
  "No .gguf file found here (yet).": "Burada (henüz) .gguf dosyası bulunamadı.",
- "Load": "Yükle"
+ "Load": "Yükle",
+ "Debug log": "Hata ayıklama günlüğü",
+ "Shows what the engine is doing now: loading the model, every question, reading time and speed. It updates by itself; you can copy it and send it.": "Motorun şu an ne yaptığını gösterir: modelin yüklenmesi, her soru, okuma süresi ve hız. Kendiliğinden güncellenir; kopyalayıp gönderebilirsiniz."
 }

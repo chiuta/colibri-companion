@@ -1496,5 +1496,7 @@
  "The settings search stopped unexpectedly; the model was started again.": "Η αναζήτηση ρυθμίσεων σταμάτησε απροσδόκητα· το μοντέλο ξεκίνησε ξανά.",
  "Could not restore the context length: {}": "Δεν ήταν δυνατή η επαναφορά του μήκους συμφραζομένων: {}",
  "No .gguf file found here (yet).": "Δεν βρέθηκε (ακόμη) αρχείο .gguf εδώ.",
- "Load": "Φόρτωση"
+ "Load": "Φόρτωση",
+ "Debug log": "Αρχείο αποσφαλμάτωσης",
+ "Shows what the engine is doing now: loading the model, every question, reading time and speed. It updates by itself; you can copy it and send it.": "Δείχνει τι κάνει τώρα η μηχανή: φόρτωση του μοντέλου, κάθε ερώτηση, χρόνο ανάγνωσης και ταχύτητα. Ενημερώνεται μόνο του· μπορείτε να το αντιγράψετε και να το στείλετε."
 }

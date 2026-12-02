@@ -222,6 +222,21 @@ struct Done {
     completion_tokens: usize,
 }
 
+static REQUESTS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+/// One line of the server log: wall-clock time (UTC) and the text. The Companion's log window shows these.
+fn logline(msg: &str) {
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    eprintln!(
+        "[{:02}:{:02}:{:02}] {msg}",
+        secs / 3600 % 24,
+        secs / 60 % 60,
+        secs % 60
+    );
+}
+
 impl Served {
     /// Run one generation. `piece` gets the text as it can be shown; it returns `false` to stop
     /// (the client left).
@@ -231,8 +246,18 @@ impl Served {
         p: &Params,
         piece: &mut dyn FnMut(&str) -> bool,
     ) -> Result<Done, (u16, String)> {
+        let rid = REQUESTS.fetch_add(1, Ordering::Relaxed);
+        let t0 = std::time::Instant::now();
         let ctx = self.ctx.min(self.fam.model.context());
+        logline(&format!(
+            "#{rid} request: prompt {} tokens, up to {} new tokens, context {ctx}",
+            ids.len(),
+            p.max_tokens
+        ));
         if ids.len() >= ctx {
+            logline(&format!(
+                "#{rid} refused: the prompt does not fit the context"
+            ));
             return Err((
                 400,
                 format!(
@@ -241,7 +266,21 @@ impl Served {
                 ),
             ));
         }
-        let _turn = self.busy.lock().unwrap_or_else(|e| e.into_inner());
+        let _turn = match self.busy.try_lock() {
+            Ok(g) => g,
+            Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
+            Err(std::sync::TryLockError::WouldBlock) => {
+                logline(&format!(
+                    "#{rid} waiting: the previous answer is still being produced (one request at a time)"
+                ));
+                let g = self.busy.lock().unwrap_or_else(|e| e.into_inner());
+                logline(&format!(
+                    "#{rid} waited {:.1}s for the previous answer",
+                    t0.elapsed().as_secs_f64()
+                ));
+                g
+            }
+        };
         // continue the previous conversation when this prompt starts with what it already read
         let reused = {
             let mut c = self.cache.lock().unwrap_or_else(|e| e.into_inner());
@@ -260,6 +299,11 @@ impl Served {
             None => (self.fam.model.new_state(), 0),
         };
         let new = &ids[fed..];
+        logline(&format!(
+            "#{rid} reading {} prompt tokens ({fed} kept from the previous turn)",
+            new.len()
+        ));
+        let t_read = std::time::Instant::now();
         let mut sampler = Sampler::new(p.temperature, p.top_k, p.seed).with_top_p(p.top_p);
         let max = p.max_tokens.min(ctx - ids.len());
         let cancel = AtomicBool::new(false);
@@ -290,6 +334,12 @@ impl Served {
             &mut sampler,
             &opts,
             &mut |t| {
+                if produced.is_empty() {
+                    logline(&format!(
+                        "#{rid} first token after {:.1}s of reading",
+                        t_read.elapsed().as_secs_f64()
+                    ));
+                }
                 produced.push(t);
                 let s = dec.push(t as u32);
                 if !s.is_empty() {
@@ -298,7 +348,10 @@ impl Served {
                 alive && !filter.hit && !self.stop.load(Ordering::Relaxed)
             },
         )
-        .map_err(|e| (500, e.to_string()))?;
+        .map_err(|e| {
+            logline(&format!("#{rid} failed: {e}"));
+            (500, e.to_string())
+        })?;
         let tail = dec.finish();
         if !tail.is_empty() {
             emit(&tail, &mut text, &mut alive, &mut filter);
@@ -333,6 +386,13 @@ impl Served {
                 });
             }
         }
+        let secs = t_read.elapsed().as_secs_f64();
+        logline(&format!(
+            "#{rid} done ({finish}): {} tokens in {secs:.1}s, {:.1} tok/s overall{}",
+            produced.len(),
+            produced.len() as f64 / secs.max(0.001),
+            if alive { "" } else { "; the client had left" }
+        ));
         Ok(Done {
             text,
             finish,
@@ -637,19 +697,20 @@ pub fn serve(args: &Args) -> Result<(), String> {
         }
     }
     let t = std::time::Instant::now();
+    logline(&format!("loading {path} (reading the weights from disk)"));
     let s = Arc::new(build(Path::new(path), args)?);
-    eprintln!(
+    logline(&format!(
         "loaded {} in {:.1}s ({}, context {})",
         s.name,
         t.elapsed().as_secs_f64(),
         s.arch,
         s.ctx.min(s.fam.model.context())
-    );
+    ));
     let host = args.get("host").unwrap_or("127.0.0.1").to_string();
     let port: u16 = args.num("port")?.unwrap_or(8080);
     let (addr, stop) = spawn(s.clone(), &host, port).map_err(|e| format!("cannot listen: {e}"))?;
     crate::shutdown::install();
-    eprintln!("serving {} on http://{addr}", s.name);
+    logline(&format!("serving {} on http://{addr}", s.name));
     eprintln!("  OpenAI: /v1/chat/completions /v1/completions /v1/models · /health");
     while !crate::shutdown::requested() {
         std::thread::sleep(Duration::from_millis(100));

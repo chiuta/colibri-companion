@@ -1496,5 +1496,7 @@
  "The settings search stopped unexpectedly; the model was started again.": "Կարգավորումների որոնումը անսպասելիորեն կանգ առավ․ մոդելը նորից գործարկվեց։",
  "Could not restore the context length: {}": "Չհաջողվեց վերականգնել համատեքստի երկարությունը՝ {}",
  "No .gguf file found here (yet).": "Այստեղ (դեռ) .gguf ֆայլ չի գտնվել։",
- "Load": "Բեռնել"
+ "Load": "Բեռնել",
+ "Debug log": "Վրիպազերծման մատյան",
+ "Shows what the engine is doing now: loading the model, every question, reading time and speed. It updates by itself; you can copy it and send it.": "Ցույց է տալիս՝ ինչ է անում շարժիչն այժմ՝ մոդելի բեռնումը, յուրաքանչյուր հարց, ընթերցման ժամանակը և արագությունը։ Թարմացվում է ինքնուրույն․ կարող եք պատճենել և ուղարկել։"
 }

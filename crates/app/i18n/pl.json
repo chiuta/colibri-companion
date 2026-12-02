@@ -1496,5 +1496,7 @@
  "The settings search stopped unexpectedly; the model was started again.": "Wyszukiwanie ustawień nieoczekiwanie się zatrzymało; model został uruchomiony ponownie.",
  "Could not restore the context length: {}": "Nie udało się przywrócić długości kontekstu: {}",
  "No .gguf file found here (yet).": "Nie znaleziono tu (jeszcze) żadnego pliku .gguf.",
- "Load": "Wczytaj"
+ "Load": "Wczytaj",
+ "Debug log": "Dziennik diagnostyczny",
+ "Shows what the engine is doing now: loading the model, every question, reading time and speed. It updates by itself; you can copy it and send it.": "Pokazuje, co silnik robi teraz: wczytywanie modelu, każde pytanie, czas czytania i prędkość. Odświeża się sam; możesz go skopiować i wysłać."
 }

@@ -1496,5 +1496,7 @@
  "The settings search stopped unexpectedly; the model was started again.": "Quaestio optionum inopinate substitit; exemplar iterum incepit.",
  "Could not restore the context length: {}": "Longitudo contextus restitui non potuit: {}",
  "No .gguf file found here (yet).": "Hic nondum inventum est fasciculum .gguf.",
- "Load": "Onerare"
+ "Load": "Onerare",
+ "Debug log": "Index emendationis",
+ "Shows what the engine is doing now: loading the model, every question, reading time and speed. It updates by itself; you can copy it and send it.": "Ostendit quid machina nunc agat: exemplar onerans, singulas quaestiones, tempus legendi et celeritatem. Ipse renovatur; eum exscribere et mittere potes."
 }

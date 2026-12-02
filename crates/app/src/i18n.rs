@@ -2393,6 +2393,28 @@ static TABLE: &[(&str, [&str; 6])] = &[
         ],
     ),
     (
+        "Debug log",
+        [
+            "Journal de débogage",
+            "Registro di debug",
+            "Registro de depuración",
+            "Registo de depuração",
+            "Debug-Protokoll",
+            "Hibakeresési napló",
+        ],
+    ),
+    (
+        "Shows what the engine is doing now: loading the model, every question, reading time and speed. It updates by itself; you can copy it and send it.",
+        [
+            "Montre ce que fait le moteur maintenant : chargement du modèle, chaque question, temps de lecture et vitesse. Il se met à jour tout seul ; vous pouvez le copier et l’envoyer.",
+            "Mostra cosa sta facendo il motore ora: caricamento del modello, ogni domanda, tempo di lettura e velocità. Si aggiorna da solo; puoi copiarlo e inviarlo.",
+            "Muestra lo que hace el motor ahora: carga del modelo, cada pregunta, tiempo de lectura y velocidad. Se actualiza solo; puedes copiarlo y enviarlo.",
+            "Mostra o que o motor está a fazer agora: carregamento do modelo, cada pergunta, tempo de leitura e velocidade. Atualiza-se sozinho; pode copiá-lo e enviá-lo.",
+            "Zeigt, was die Engine gerade tut: Laden des Modells, jede Frage, Lesezeit und Geschwindigkeit. Es aktualisiert sich selbst; du kannst es kopieren und senden.",
+            "Megmutatja, mit csinál most a motor: a modell betöltését, minden kérdést, az olvasási időt és a sebességet. Magától frissül; kimásolhatod és elküldheted.",
+        ],
+    ),
+    (
         "Show the log",
         [
             "Afficher le journal",

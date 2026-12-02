@@ -1496,5 +1496,7 @@
  "The settings search stopped unexpectedly; the model was started again.": "Поиск настроек неожиданно остановился; модель запущена снова.",
  "Could not restore the context length: {}": "Не удалось восстановить длину контекста: {}",
  "No .gguf file found here (yet).": "Файл .gguf здесь (пока) не найден.",
- "Load": "Загрузить"
+ "Load": "Загрузить",
+ "Debug log": "Журнал отладки",
+ "Shows what the engine is doing now: loading the model, every question, reading time and speed. It updates by itself; you can copy it and send it.": "Показывает, что делает движок сейчас: загрузку модели, каждый вопрос, время чтения и скорость. Обновляется сам; его можно скопировать и отправить."
 }

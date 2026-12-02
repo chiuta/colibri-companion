@@ -1496,5 +1496,7 @@
  "The settings search stopped unexpectedly; the model was started again.": "Пошук налаштувань несподівано зупинився; модель запущено знову.",
  "Could not restore the context length: {}": "Не вдалося відновити довжину контексту: {}",
  "No .gguf file found here (yet).": "Тут (поки що) не знайдено жодного файлу .gguf.",
- "Load": "Завантажити"
+ "Load": "Завантажити",
+ "Debug log": "Журнал налагодження",
+ "Shows what the engine is doing now: loading the model, every question, reading time and speed. It updates by itself; you can copy it and send it.": "Показує, що робить рушій зараз: завантаження моделі, кожне запитання, час читання та швидкість. Оновлюється сам; його можна скопіювати й надіслати."
 }

@@ -1496,5 +1496,7 @@
  "The settings search stopped unexpectedly; the model was started again.": "Pretraga postavki neočekivano se zaustavila; model je ponovno pokrenut.",
  "Could not restore the context length: {}": "Duljinu konteksta nije moguće vratiti: {}",
  "No .gguf file found here (yet).": "Ovdje (još) nije pronađena nijedna .gguf datoteka.",
- "Load": "Učitaj"
+ "Load": "Učitaj",
+ "Debug log": "Dnevnik za otklanjanje pogrešaka",
+ "Shows what the engine is doing now: loading the model, every question, reading time and speed. It updates by itself; you can copy it and send it.": "Prikazuje što motor radi sada: učitavanje modela, svako pitanje, vrijeme čitanja i brzinu. Osvježava se sam; možete ga kopirati i poslati."
 }

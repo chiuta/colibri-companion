@@ -1496,5 +1496,7 @@
  "The settings search stopped unexpectedly; the model was started again.": "Kërkimi i cilësimeve u ndal papritur; modeli u nis përsëri.",
  "Could not restore the context length: {}": "Gjatësia e kontekstit nuk mund të rikthehej: {}",
  "No .gguf file found here (yet).": "Këtu nuk u gjet (ende) asnjë skedar .gguf.",
- "Load": "Ngarko"
+ "Load": "Ngarko",
+ "Debug log": "Ditar korrigjimi",
+ "Shows what the engine is doing now: loading the model, every question, reading time and speed. It updates by itself; you can copy it and send it.": "Tregon çfarë po bën motori tani: ngarkimin e modelit, çdo pyetje, kohën e leximit dhe shpejtësinë. Përditësohet vetë; mund ta kopjosh dhe ta dërgosh."
 }

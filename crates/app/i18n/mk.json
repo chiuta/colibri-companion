@@ -1496,5 +1496,7 @@
  "The settings search stopped unexpectedly; the model was started again.": "Пребарувањето на поставки неочекувано запре; моделот е стартуван повторно.",
  "Could not restore the context length: {}": "Не можев да ја вратам должината на контекстот: {}",
  "No .gguf file found here (yet).": "Овде (сè уште) не е пронајдена .gguf датотека.",
- "Load": "Вчитај"
+ "Load": "Вчитај",
+ "Debug log": "Дневник за дебагирање",
+ "Shows what the engine is doing now: loading the model, every question, reading time and speed. It updates by itself; you can copy it and send it.": "Покажува што прави моторот сега: вчитување на моделот, секое прашање, време на читање и брзина. Се освежува сам; можете да го копирате и испратите."
 }

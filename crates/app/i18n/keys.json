@@ -225,6 +225,8 @@
   "Nothing is lost: resuming continues where it stopped.",
   "Resume",
   "Choose another model",
+  "Debug log",
+  "Shows what the engine is doing now: loading the model, every question, reading time and speed. It updates by itself; you can copy it and send it.",
   "Show the log",
   "Everything is installed",
   "The model has to be loaded into memory before your first chat. Big models can take a few minutes.",

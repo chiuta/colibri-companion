@@ -478,6 +478,8 @@ pub struct CompanionApp {
     installed_scanning: bool,
     pub model_ask: Option<ModelAsk>,
     pub logs_view: Option<String>,
+    /// When the open log window was last refreshed (it follows the log while it is open).
+    pub logs_at: Option<Instant>,
 
     pub chat: ChatState,
     pub meter: crate::meter_ui::MeterState,
@@ -622,6 +624,7 @@ impl CompanionApp {
             installed_scanning: false,
             model_ask: None,
             logs_view: None,
+            logs_at: None,
             chat: ChatState {
                 conv: Conversation::new(),
                 list: store.summaries(),
