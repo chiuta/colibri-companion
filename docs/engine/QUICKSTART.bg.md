@@ -50,7 +50,7 @@ corbul plan ./my-model --ram-budget 8g --calibrate   # преструвайте 
 corbul capabilities [--json]                   # какво може и какво не може това изграждане (псевдоним: corbul features)
 ```
 
-Скоростите са оценки, а не измервания на вашия модел. `ENGINE_SIMD` налага ядро, `ENGINE_REPRODUCIBLE=1` включва възпроизводимия режим, `ENGINE_BACKEND=cpu|gpu|auto` се чете от библиотеката (`corbul` винаги изчислява на CPU).
+Скоростите са оценки, а не измервания на вашия модел. `ENGINE_SIMD` налага ядро, `ENGINE_REPRODUCIBLE=1` включва възпроизводимия режим, `ENGINE_BACKEND=cpu|gpu|auto` се чете от библиотеката и от `corbul` (`ENGINE_BACKEND=cpu` държи `corbul` далеч от видеокартата).
 
 ## По-голям от RAM
 

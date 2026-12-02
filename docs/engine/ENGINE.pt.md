@@ -4,7 +4,7 @@
 
 Outros documentos: [INNOVATIONS.pt.md](INNOVATIONS.pt.md) · [QUICKSTART.pt.md](QUICKSTART.pt.md) · [CLEANROOM.pt.md](CLEANROOM.pt.md) · [CHANGES-SECURITY.pt.md](CHANGES-SECURITY.pt.md)
 
-**Estado: alfa.** Tudo o que se segue foi testado com pequenos checkpoints sintéticos, com ficheiros de referência de tokenizadores e com texto de amostra gravado. **Os autores não executaram neste motor nenhum modelo real descarregado do Hugging Face**, nenhuma GPU executou nada disto, e os caminhos de código de ARM, macOS e Windows não foram executados aqui. Lê «Verificado e não verificado» antes de confiares numa afirmação. `corbul capabilities` imprime os mesmos limites a partir do próprio binário.
+**Estado: alfa.** Tudo o que se segue foi testado com pequenos checkpoints sintéticos, com ficheiros de referência de tokenizadores e com texto de amostra gravado. **Os autores não executaram neste motor nenhum modelo real descarregado do Hugging Face**, uma GPU só o executou no registo de um testador (RTX 2080: parte das matrizes de um modelo Gemma 4; a exatidão face ao CPU e a velocidade não foram medidas), e os caminhos de código de ARM, macOS e Windows não foram executados aqui. Lê «Verificado e não verificado» antes de confiares numa afirmação. `corbul capabilities` imprime os mesmos limites a partir do próprio binário.
 
 ## O que é
 

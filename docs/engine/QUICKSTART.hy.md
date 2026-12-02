@@ -50,7 +50,7 @@ corbul plan ./my-model --ram-budget 8g --calibrate   # pretend you have 8 GB; ti
 corbul capabilities [--json]                   # what this build can and cannot do (alias: corbul features)
 ```
 
-Արագությունները գնահատականներ են, ոչ թե ձեր մոդելի չափումներ։ `ENGINE_SIMD`-ը ստիպում է ընտրել միջուկ, `ENGINE_REPRODUCIBLE=1`-ը միացնում է վերարտադրելի ռեժիմը, `ENGINE_BACKEND=cpu|gpu|auto`-ը կարդում է գրադարանը (`corbul`-ը միշտ հաշվարկում է CPU-ի վրա)։
+Արագությունները գնահատականներ են, ոչ թե ձեր մոդելի չափումներ։ `ENGINE_SIMD`-ը ստիպում է ընտրել միջուկ, `ENGINE_REPRODUCIBLE=1`-ը միացնում է վերարտադրելի ռեժիմը, `ENGINE_BACKEND=cpu|gpu|auto`-ը կարդում են գրադարանը և `corbul`-ը (`ENGINE_BACKEND=cpu`-ը `corbul`-ին հեռու է պահում գրաֆիկական քարտից)։
 
 ## RAM-ից մեծ
 

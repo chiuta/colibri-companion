@@ -50,7 +50,7 @@ corbul plan ./my-model --ram-budget 8g --calibrate   # pretend you have 8 GB; ti
 corbul capabilities [--json]                   # what this build can and cannot do (alias: corbul features)
 ```
 
-E sigipena si kalkulo, na merimata le tire modeleskere. `ENGINE_SIMD` zorali jekh kernel, `ENGINE_REPRODUCIBLE=1` phundravel o reproducible mod, `ENGINE_BACKEND=cpu|gpu|auto` si genlo le bibliotekaha (`corbul` kalkulil sakodrom pe CPU).
+E sigipena si kalkulo, na merimata le tire modeleskere. `ENGINE_SIMD` zorali jekh kernel, `ENGINE_REPRODUCIBLE=1` phundravel o reproducible mod, `ENGINE_BACKEND=cpu|gpu|auto` genel les i biblioteka thaj `corbul` (`ENGINE_BACKEND=cpu` ankhel `corbul` dur katar i grafikaki karta).
 
 ## Maj baro sar i RAM
 

@@ -4,7 +4,7 @@
 
 Ďalšie dokumenty: [INNOVATIONS.md](INNOVATIONS.sk.md) · [QUICKSTART.md](QUICKSTART.sk.md) · [CLEANROOM.md](CLEANROOM.sk.md) · [CHANGES-SECURITY.md](CHANGES-SECURITY.sk.md)
 
-**Stav: alfa.** Všetko nižšie bolo testované na malých syntetických checkpointoch, na referenčných súboroch tokenizátora a na zaznamenanom ukážkovom texte. **Jeho autori cez tento motor nespustili žiadny skutočný model stiahnutý z Hugging Face**, nič z toho nevykonalo žiadne GPU a cesty kódu pre ARM, macOS a Windows sa tu nespúšťali. Skôr než nejakému tvrdeniu uveríte, prečítajte si „Overené a neoverené“. `corbul capabilities` vypíše tie isté obmedzenia priamo z binárneho súboru.
+**Stav: alfa.** Všetko nižšie bolo testované na malých syntetických checkpointoch, na referenčných súboroch tokenizátora a na zaznamenanom ukážkovom texte. **Jeho autori cez tento motor nespustili žiadny skutočný model stiahnutý z Hugging Face**, grafická karta ho spustila len v zázname jedného testera (RTX 2080: časť matíc modelu Gemma 4; presnosť voči procesoru a rýchlosť sa nemerali) a cesty kódu pre ARM, macOS a Windows sa tu nespúšťali. Skôr než nejakému tvrdeniu uveríte, prečítajte si „Overené a neoverené“. `corbul capabilities` vypíše tie isté obmedzenia priamo z binárneho súboru.
 
 ## Čo to je
 
@@ -14,7 +14,7 @@ Lokálny inferenčný motor pre jazykové modely, napísaný od nuly v Ruste z v
 |---|---|
 | `crates/engine` (`companion-engine`) | Knižnica: formáty súborov, tokenizátor, kvantizácia, forward passy, vzorkovanie a ďalšie nástroje z INNOVATIONS.md. Závislosti za behu: len `serde_json` a `memmap2`. |
 | `crates/engine-cli` (`corbul`) | Príkazový riadok a lokálny server kompatibilný s OpenAI / Ollama / Anthropic so vstavaným webovým rozhraním. Závisí od knižnice a `serde_json`. |
-| `crates/engine-gpu` (`companion-engine-gpu`) | Jadrá WGSL a ich emulácia na CPU. Spúšťač pre zariadenie (`wgpu`, `pollster`) je za cargo funkciou `wgpu`, ktorá je predvolene vypnutá. **`corbul` na ňom nebeží; zostavený s `--features gpu` vypíše `corbul doctor` iba jeho správu o schopnostiach.** |
+| `crates/engine-gpu` (`companion-engine-gpu`) | Jadrá WGSL a ich emulácia na CPU. Spúšťač pre zariadenie (`wgpu`, `pollster`) je za cargo funkciou `wgpu`, ktorá je predvolene vypnutá. **Vydané zostavy `corbul` používajú `--features wgpu`: husté modely a Gemma 4 dávajú svoje veľké matice na kartu v rámci pamäťového rozpočtu (90 % karty, vždy ostáva voľných 1,5 GB) a zvyšok nechávajú na CPU; bez tejto funkcie `corbul doctor` iba vypíše správu o schopnostiach.** |
 
 Je oddelený od desktopovej aplikácie Colibri Companion a nenahrádza ju; tá stále ovláda colibri od JustVugg. Použitie tohto motora ako alternatívneho back-endu aplikácie je plánované, nie hotové.
 
@@ -63,7 +63,7 @@ Je oddelený od desktopovej aplikácie Colibri Companion a nenahrádza ju; tá s
 | Skutočný model z Hugging Face cez `corbul` (ľubovoľná rodina) | **Autori nespustili.** Zostavovacie sandboxové prostredie sa nedostalo na huggingface.co. Manuálna úloha CI spúšťa cez CLI drobný GGUF llama (`stories260K`); zatiaľ sa nespustila |
 | Permutácia riadkov Q/K v štýle llama.cpp, varianty metadát GGUF | Implementované z verejných opisov; neoverené na skutočných súboroch |
 | Kvantizéry a dekvantizéry | Ručne vypočítané bloky a cykly tam a späť; neporovnávané so súbormi zapísanými inými nástrojmi |
-| Vykonávanie na GPU | **Nespustené.** Jadrá sú overené cez `naga` a len emuláciou v Ruste; `corbul` ich nepoužíva |
+| Vykonávanie na GPU | **Spustené čiastočne.** Jadrá overuje `naga` a emulácia v Ruste; `corbul` začína autotestom na karte a pre matice bez jadra sa vracia na CPU. Záznam jedného testera (RTX 2080) ukazuje 181 z 329 matíc na karte; rýchlosť, presnosť voči CPU a iní výrobcovia nie sú overení |
 | ARM / NEON, macOS, Windows | **Tu nespustené.** Sondy sú testované na zaznamenanom ukážkovom texte. Pracovný postup CI má pre ne maticu, ale nikdy sa nespustil |
 | Mamba, RWKV, Jamba/Bamba, MLA, obraz, zvuk | Len testy vnútornej konzistencie; nepoužil sa žiadny skutočný checkpoint |
 | Mesh | Len loopback; overený, nie šifrovaný; bez merania rýchlosti |
@@ -78,8 +78,8 @@ Je oddelený od desktopovej aplikácie Colibri Companion a nenahrádza ju; tá s
 | `COLIBRI_THREADS` | Veľkosť globálneho poolu vlákien (predvolene: použiteľné jadrá). Číta ju ako prvá knižnica |
 | `ENGINE_SIMD` | Vynúti variant jadra podľa názvu (benchmarky, hlásenia chýb) |
 | `ENGINE_REPRODUCIBLE` | `1`, `true` alebo `on`: reprodukovateľný režim od začiatku |
-| `ENGINE_BACKEND` | `cpu`, `gpu` alebo `auto` (nenastavené = auto). `corbul` beží na CPU v oboch prípadoch |
-| `ENGINE_GPU`, `ENGINE_GPU_API`, `ENGINE_GPU_SOFTWARE` | Výber adaptéra pre crate GPU: index, grafické API, povolenie softvérového adaptéra. `corbul` ich nepoužíva |
+| `ENGINE_BACKEND` | `cpu`, `gpu` alebo `auto` (nenastavené = auto). Číta ho aj `corbul`: `ENGINE_BACKEND=cpu` drží všetko na CPU (užitočné na porovnanie rýchlostí alebo na vylúčenie grafickej karty) |
+| `ENGINE_GPU`, `ENGINE_GPU_API`, `ENGINE_GPU_SOFTWARE` | Výber adaptéra pre crate GPU: index, grafické API, povolenie softvérového adaptéra. Číta ho správa o schopnostiach v `corbul doctor`; samotný motor vyberá adaptér podľa predvolených pravidiel |
 | `HF_TOKEN`, `HUGGING_FACE_HUB_TOKEN` | Prístupový token pre chránené (gated) repozitáre (`download`, `inspect owner/repo`) |
 | `HF_ENDPOINT` | Zrkadlo hostiteľa Hugging Face |
 | `CORBUL_TOKEN` | Zdieľaný bearer token pre `corbul serve` (to isté ako `--token`) |

@@ -50,7 +50,7 @@ corbul plan ./my-model --ram-budget 8g --calibrate   # fingere te 8 GB habere; m
 corbul capabilities [--json]                   # quid haec aedificatio possit et non possit (alias: corbul features)
 ```
 
-Celeritates aestimationes sunt, non mensurae exemplaris tui. `ENGINE_SIMD` nucleum cogit, `ENGINE_REPRODUCIBLE=1` modum reproducibilem accendit, `ENGINE_BACKEND=cpu|gpu|auto` a bibliotheca legitur (`corbul` semper in CPU computat).
+Celeritates aestimationes sunt, non mensurae exemplaris tui. `ENGINE_SIMD` nucleum cogit, `ENGINE_REPRODUCIBLE=1` modum reproducibilem accendit, `ENGINE_BACKEND=cpu|gpu|auto` a bibliotheca et a `corbul` legitur (`ENGINE_BACKEND=cpu` `corbul` a charta graphica arcet).
 
 ## Maius quam RAM
 

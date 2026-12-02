@@ -4,7 +4,7 @@
 
 Weitere Dokumente: [INNOVATIONS.md](INNOVATIONS.de.md) · [QUICKSTART.md](QUICKSTART.de.md) · [CLEANROOM.md](CLEANROOM.de.md) · [CHANGES-SECURITY.md](CHANGES-SECURITY.de.md)
 
-**Status: Alpha.** Alles Folgende wurde mit kleinen synthetischen Checkpoints, mit Tokenizer-Referenzdateien und mit aufgezeichnetem Beispieltext getestet. **Kein echtes, von Hugging Face heruntergeladenes Modell wurde von den Autoren durch diese Engine laufen gelassen**, keine GPU hat etwas davon ausgeführt, und die Codepfade für ARM, macOS und Windows wurden hier nicht ausgeführt. Lies „Verifiziert und nicht verifiziert“, bevor du einer Aussage traust. `corbul capabilities` gibt dieselben Grenzen aus der Binärdatei selbst aus.
+**Status: Alpha.** Alles Folgende wurde mit kleinen synthetischen Checkpoints, mit Tokenizer-Referenzdateien und mit aufgezeichnetem Beispieltext getestet. **Kein echtes, von Hugging Face heruntergeladenes Modell wurde von den Autoren durch diese Engine laufen gelassen**, eine GPU hat es nur im Protokoll eines Testers ausgeführt (RTX 2080: ein Teil der Matrizen eines Gemma-4-Modells; Genauigkeit gegenüber der CPU und Geschwindigkeit wurden nicht gemessen), und die Codepfade für ARM, macOS und Windows wurden hier nicht ausgeführt. Lies „Verifiziert und nicht verifiziert“, bevor du einer Aussage traust. `corbul capabilities` gibt dieselben Grenzen aus der Binärdatei selbst aus.
 
 ## Was es ist
 

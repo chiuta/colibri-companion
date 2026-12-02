@@ -50,7 +50,7 @@ corbul plan ./my-model --ram-budget 8g --calibrate   # pretend you have 8 GB; ti
 corbul capabilities [--json]                   # what this build can and cannot do (alias: corbul features)
 ```
 
-Shpejtësitë janë vlerësime, jo matje të modelit tënd. `ENGINE_SIMD` detyron një kernel, `ENGINE_REPRODUCIBLE=1` aktivizon mënyrën e riprodhueshme, `ENGINE_BACKEND=cpu|gpu|auto` lexohet nga biblioteka (`corbul` llogarit gjithmonë në CPU).
+Shpejtësitë janë vlerësime, jo matje të modelit tënd. `ENGINE_SIMD` detyron një kernel, `ENGINE_REPRODUCIBLE=1` aktivizon mënyrën e riprodhueshme, `ENGINE_BACKEND=cpu|gpu|auto` lexohet nga biblioteka dhe nga `corbul` (`ENGINE_BACKEND=cpu` e mban `corbul` larg kartës grafike).
 
 ## Më i madh se RAM-i
 

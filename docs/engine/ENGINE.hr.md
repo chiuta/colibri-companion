@@ -4,7 +4,7 @@
 
 Ostali dokumenti: [INNOVATIONS.md](INNOVATIONS.hr.md) · [QUICKSTART.md](QUICKSTART.hr.md) · [CLEANROOM.md](CLEANROOM.hr.md) · [CHANGES-SECURITY.md](CHANGES-SECURITY.hr.md)
 
-**Status: alfa.** Sve navedeno u nastavku testirano je na malim sintetičkim kontrolnim točkama (checkpoint), na referentnim datotekama tokenizatora i na snimljenom uzorku teksta. **Autori nisu kroz ovaj pogonski sustav pokrenuli nijedan stvarni model preuzet s Hugging Facea**, nijedna grafička kartica (GPU) nije izvršila ništa od toga, a putanje koda za ARM, macOS i Windows ovdje nisu pokretane. Pročitajte „Provjereno i neprovjereno“ prije nego što povjerujete bilo kojoj tvrdnji. `corbul capabilities` ispisuje ista ograničenja iz samog izvršnog programa.
+**Status: alfa.** Sve navedeno u nastavku testirano je na malim sintetičkim kontrolnim točkama (checkpoint), na referentnim datotekama tokenizatora i na snimljenom uzorku teksta. **Autori nisu kroz ovaj pogonski sustav pokrenuli nijedan stvarni model preuzet s Hugging Facea**, grafička kartica ga je pokrenula samo u zapisniku jednog testera (RTX 2080: dio matrica modela Gemma 4; točnost u odnosu na procesor i brzina nisu mjereni), a putanje koda za ARM, macOS i Windows ovdje nisu pokretane. Pročitajte „Provjereno i neprovjereno“ prije nego što povjerujete bilo kojoj tvrdnji. `corbul capabilities` ispisuje ista ograničenja iz samog izvršnog programa.
 
 ## Što je to
 
@@ -14,7 +14,7 @@ Lokalni pogonski sustav za zaključivanje (inferenciju) jezičnih modela, napisa
 |---|---|
 | `crates/engine` (`companion-engine`) | Biblioteka: formati datoteka, tokenizator, kvantizacija, prolazi unaprijed (forward pass), uzorkovanje i dodatni alati iz INNOVATIONS.md. Ovisnosti u vrijeme izvođenja: samo `serde_json` i `memmap2`. |
 | `crates/engine-cli` (`corbul`) | Naredbeni redak i lokalni poslužitelj kompatibilan s OpenAI-jem, Ollamom i Anthropicom, s ugrađenim web-sučeljem. Ovisi o biblioteci i `serde_json`. |
-| `crates/engine-gpu` (`companion-engine-gpu`) | WGSL jezgre (kernels) i njihova emulacija na procesoru. Izvršitelj na uređaju (`wgpu`, `pollster`) nalazi se iza cargo značajke `wgpu`, koja je zadano isključena. **`corbul` ne radi na njoj; izgrađen s `--features gpu`, `corbul doctor` samo ispisuje njezino izvješće o mogućnostima.** |
+| `crates/engine-gpu` (`companion-engine-gpu`) | WGSL jezgre (kernels) i njihova emulacija na procesoru. Izvršitelj na uređaju (`wgpu`, `pollster`) nalazi se iza cargo značajke `wgpu`, koja je zadano isključena. **Izdane verzije programa `corbul` koriste `--features wgpu`: gusti modeli i Gemma 4 stavljaju svoje velike matrice na karticu unutar memorijskog proračuna (90 % kartice, uvijek ostavljajući 1,5 GB slobodno), a ostatak drže na procesoru; bez te značajke `corbul doctor` samo ispisuje svoje izvješće o mogućnostima.** |
 
 Odvojen je od stolne aplikacije Colibri Companion i ne zamjenjuje je; ona i dalje upravlja programom colibri autora JustVugg. Korištenje ovog pogonskog sustava kao alternativne pozadinske komponente aplikacije planirano je, ali nije učinjeno.
 
@@ -63,7 +63,7 @@ Odvojen je od stolne aplikacije Colibri Companion i ne zamjenjuje je; ona i dalj
 | Stvarni model s Hugging Facea kroz `corbul` (bilo koja obitelj) | **Autori nisu pokretali.** Okruženje za izgradnju (sandbox) nije mogao doseći huggingface.co. Ručni CI posao pokreće sitni llama GGUF (`stories260K`) kroz naredbeni redak; još nije pokrenut |
 | Permutacija redaka Q/K u stilu programa llama.cpp, inačice GGUF metapodataka | Implementirano prema javnim opisima; nije provjereno na stvarnim datotekama |
 | Kvantizatori i dekvantizatori | Ručno izračunati blokovi i povratna putovanja; nije uspoređeno s datotekama koje su napisali drugi alati |
-| Izvršavanje na GPU-u | **Nije pokretano.** Jezgre su provjerene samo pomoću `naga` i emulacijom u Rustu; `corbul` ih ne koristi |
+| Izvršavanje na GPU-u | **Djelomično pokrenuto.** Jezgre provjeravaju `naga` i emulacija u Rustu; `corbul` počinje samoprovjerom na kartici i za matrice bez jezgre vraća se na procesor. Zapisnik jednog testera (RTX 2080) pokazuje 181 od 329 matrica na kartici; brzina, točnost u odnosu na procesor i drugi proizvođači nisu provjereni |
 | ARM / NEON, macOS, Windows | **Ovdje nije pokretano.** Sonde su testirane na snimljenom uzorku teksta. CI tijek rada ima matricu za njih, ali nikad nije pokrenut |
 | Mamba, RWKV, Jamba/Bamba, MLA, slika, zvuk | Samo testovi unutarnje dosljednosti; nije korištena nijedna stvarna kontrolna točka |
 | Mreža (mesh) | Samo loopback; autenticirano, nešifrirano; bez mjerenja brzine |
@@ -78,8 +78,8 @@ Odvojen je od stolne aplikacije Colibri Companion i ne zamjenjuje je; ona i dalj
 | `COLIBRI_THREADS` | Veličina globalnog skupa niti (zadano: iskoristive jezgre). Prvo je čita biblioteka |
 | `ENGINE_SIMD` | Prisiljava varijantu jezgre po imenu (mjerenja, prijave grešaka) |
 | `ENGINE_REPRODUCIBLE` | `1`, `true` ili `on`: reproducibilni način od početka |
-| `ENGINE_BACKEND` | `cpu`, `gpu` ili `auto` (nepostavljeno = auto). `corbul` u oba slučaja radi na procesoru |
-| `ENGINE_GPU`, `ENGINE_GPU_API`, `ENGINE_GPU_SOFTWARE` | Odabir adaptera za GPU paket: indeks, grafički API, dopuštanje softverskog adaptera. `corbul` ih ne koristi |
+| `ENGINE_BACKEND` | `cpu`, `gpu` ili `auto` (nepostavljeno = auto). Čita ga i `corbul`: `ENGINE_BACKEND=cpu` drži sve na procesoru (korisno za usporedbu brzina ili za isključivanje grafičke kartice) |
+| `ENGINE_GPU`, `ENGINE_GPU_API`, `ENGINE_GPU_SOFTWARE` | Odabir adaptera za GPU paket: indeks, grafički API, dopuštanje softverskog adaptera. Čita ga izvješće o mogućnostima u `corbul doctor`; sam pogon bira adapter prema zadanim pravilima |
 | `HF_TOKEN`, `HUGGING_FACE_HUB_TOKEN` | Pristupni token za zaštićene repozitorije (`download`, `inspect owner/repo`) |
 | `HF_ENDPOINT` | Zrcalo poslužitelja Hugging Face |
 | `CORBUL_TOKEN` | Zajednički bearer token programa `corbul serve` (isto kao `--token`) |

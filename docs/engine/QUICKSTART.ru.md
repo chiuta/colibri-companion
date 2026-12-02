@@ -50,7 +50,7 @@ corbul plan ./my-model --ram-budget 8g --calibrate   # pretend you have 8 GB; ti
 corbul capabilities [--json]                   # what this build can and cannot do (alias: corbul features)
 ```
 
-Скорости — оценки, а не измерения вашей модели. `ENGINE_SIMD` принудительно выбирает ядро, `ENGINE_REPRODUCIBLE=1` включает воспроизводимый режим, `ENGINE_BACKEND=cpu|gpu|auto` читается библиотекой (`corbul` всегда считает на процессоре).
+Скорости — оценки, а не измерения вашей модели. `ENGINE_SIMD` принудительно выбирает ядро, `ENGINE_REPRODUCIBLE=1` включает воспроизводимый режим, `ENGINE_BACKEND=cpu|gpu|auto` читают библиотека и `corbul` (`ENGINE_BACKEND=cpu` не подпускает `corbul` к видеокарте).
 
 ## Больше, чем ОЗУ
 

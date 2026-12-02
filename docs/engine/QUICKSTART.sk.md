@@ -50,7 +50,7 @@ corbul plan ./my-model --ram-budget 8g --calibrate   # predstierajte, že máte 
 corbul capabilities [--json]                   # čo táto zostava dokáže a nedokáže (alias: corbul features)
 ```
 
-Rýchlosti sú odhady, nie merania vášho modelu. `ENGINE_SIMD` vynúti jadro, `ENGINE_REPRODUCIBLE=1` zapne reprodukovateľný režim, `ENGINE_BACKEND=cpu|gpu|auto` číta knižnica (`corbul` vždy počíta na CPU).
+Rýchlosti sú odhady, nie merania vášho modelu. `ENGINE_SIMD` vynúti jadro, `ENGINE_REPRODUCIBLE=1` zapne reprodukovateľný režim, `ENGINE_BACKEND=cpu|gpu|auto` číta knižnica aj `corbul` (`ENGINE_BACKEND=cpu` drží `corbul` mimo grafickej karty).
 
 ## Väčšie než RAM
 

@@ -4,7 +4,7 @@
 
 Aliaj dokumentoj: [INNOVATIONS.md](INNOVATIONS.eo.md) · [QUICKSTART.md](QUICKSTART.eo.md) · [CLEANROOM.md](CLEANROOM.eo.md) · [CHANGES-SECURITY.md](CHANGES-SECURITY.eo.md)
 
-**Stato: alfa.** Ĉio sube estis testita per malgrandaj sintezaj kontrolpunktoj, per tokenigilaj referencaj dosieroj kaj per registrita specimena teksto. **Neniu reala modelo elŝutita de Hugging Face estis rulita tra ĉi tiu motoro de ĝiaj aŭtoroj**, neniu GPU ekzekutis ion el ĝi, kaj la kodvojoj por ARM, macOS kaj Windows ne estis rulitaj ĉi tie. Legu «Kontrolita kaj nekontrolita» antaŭ ol fidi aserton. `corbul capabilities` printas la samajn limojn el la binaro mem.
+**Stato: alfa.** Ĉio sube estis testita per malgrandaj sintezaj kontrolpunktoj, per tokenigilaj referencaj dosieroj kaj per registrita specimena teksto. **Neniu reala modelo elŝutita de Hugging Face estis rulita tra ĉi tiu motoro de ĝiaj aŭtoroj**, grafika karto rulis ĝin nur en la protokolo de unu testanto (RTX 2080: parto de la matricoj de Gemma 4-modelo; precizeco kompare kun la CPU kaj rapideco ne estis mezuritaj), kaj la kodvojoj por ARM, macOS kaj Windows ne estis rulitaj ĉi tie. Legu «Kontrolita kaj nekontrolita» antaŭ ol fidi aserton. `corbul capabilities` printas la samajn limojn el la binaro mem.
 
 ## Kio ĝi estas
 
@@ -14,7 +14,7 @@ Loka inferenca motoro por lingvomodeloj, verkita de nulo en Rust laŭ publikaj p
 |---|---|
 | `crates/engine` (`companion-engine`) | La biblioteko: dosierformatoj, tokenigilo, kvantigo, antaŭaj trairoj, specimenado kaj la aldonaj iloj en INNOVATIONS.md. Rulaj dependoj: nur `serde_json` kaj `memmap2`. |
 | `crates/engine-cli` (`corbul`) | La komandlinio kaj loka servilo kongrua kun OpenAI / Ollama / Anthropic, kun enkonstruita reta interfaco. Dependas de la biblioteko kaj `serde_json`. |
-| `crates/engine-gpu` (`companion-engine-gpu`) | WGSL-kernoj kaj CPU-imito de ili. La aparata rulilo (`wgpu`, `pollster`) troviĝas malantaŭ la cargo-funkcio `wgpu`, kiu estas implicite malŝaltita. **`corbul` ne rulas per ĝi; konstruita per `--features gpu`, `corbul doctor` nur printas ĝian kapablan raporton.** |
+| `crates/engine-gpu` (`companion-engine-gpu`) | WGSL-kernoj kaj CPU-imito de ili. La aparata rulilo (`wgpu`, `pollster`) troviĝas malantaŭ la cargo-funkcio `wgpu`, kiu estas implicite malŝaltita. **Eldonaj konstruoj de `corbul` uzas `--features wgpu`: densaj modeloj kaj Gemma 4 metas siajn grandajn matricojn sur la karton ene de memorbuĝeto (90 % de la karto, ĉiam lasante 1,5 GB libera) kaj tenas la reston sur la CPU; sen la funkcio, `corbul doctor` nur presas sian kapablo-raporton.** |
 
 Ĝi estas aparta de la labortabla aplikaĵo Colibri Companion kaj ne anstataŭas ĝin; la aplikaĵo ankoraŭ funkciigas la colibri de JustVugg. Uzi ĉi tiun motoron kiel alternativan malantaŭan parton de la aplikaĵo estas planita, ne farita.
 
@@ -63,7 +63,7 @@ Loka inferenca motoro por lingvomodeloj, verkita de nulo en Rust laŭ publikaj p
 | Reala Hugging Face-modelo tra `corbul` (ajna familio) | **Ne rulita de la aŭtoroj.** La konstrua sablokesto ne povis atingi huggingface.co. Mana CI-tasko rulas etan llama-GGUF (`stories260K`) tra la CLI; ĝi ankoraŭ ne rulis |
 | Permuto de vicoj Q/K laŭ la stilo de llama.cpp, variantoj de GGUF-metadatenoj | Realigitaj laŭ publikaj priskriboj; ne kontrolitaj per realaj dosieroj |
 | Kvantigiloj kaj malkvantigiloj | Mane kalkulitaj blokoj kaj tur-returnaj provoj; ne komparitaj kun dosieroj skribitaj de aliaj iloj |
-| GPU-ekzekuto | **Ne rulita.** Kernoj estas validigitaj nur per `naga` kaj per Rust-imito; `corbul` ne uzas ilin |
+| GPU-ekzekuto | **Parte rulita.** Kernoj estas validigitaj de `naga` kaj per Rust-imito; `corbul` komencas per memkontrolo sur la karto kaj revenas al la CPU por matricoj sen kerno. La protokolo de unu testanto (RTX 2080) montras 181 el 329 matricoj sur la karto; rapideco, precizeco kompare kun la CPU kaj aliaj fabrikistoj ne estas kontrolitaj |
 | ARM / NEON, macOS, Windows | **Ne rulitaj ĉi tie.** Sondoj estas testitaj per registrita specimena teksto. La CI-laborfluo havas matricon por ili, sed neniam rulis |
 | Mamba, RWKV, Jamba/Bamba, MLA, vido, sono | Nur testoj pri interna konsekvenco; neniu reala kontrolpunkto estis uzita |
 | Maŝo | Nur loopback; aŭtentigita, ne ĉifrita; neniu rapidmezuro |
@@ -78,8 +78,8 @@ Loka inferenca motoro por lingvomodeloj, verkita de nulo en Rust laŭ publikaj p
 | `COLIBRI_THREADS` | Grandeco de la tutmonda fadenaro (implicite: uzeblaj kernoj). Unue legata de la biblioteko |
 | `ENGINE_SIMD` | Devigi kernan varianton laŭ nomo (komparaj testoj, cimraportoj) |
 | `ENGINE_REPRODUCIBLE` | `1`, `true` aŭ `on`: reprodukta reĝimo de la komenco |
-| `ENGINE_BACKEND` | `cpu`, `gpu` aŭ `auto` (neagordita = auto). `corbul` rulas sur la CPU ambaŭokaze |
-| `ENGINE_GPU`, `ENGINE_GPU_API`, `ENGINE_GPU_SOFTWARE` | Elekto de adaptilo por la GPU-skatolo: indekso, grafika API, permesi programaran adaptilon. Ne uzataj de `corbul` |
+| `ENGINE_BACKEND` | `cpu`, `gpu` aŭ `auto` (neagordita = auto). Ankaŭ `corbul` legas ĝin: `ENGINE_BACKEND=cpu` tenas ĉion sur la CPU (utile por kompari rapidojn aŭ por ekskludi la grafikan karton) |
+| `ENGINE_GPU`, `ENGINE_GPU_API`, `ENGINE_GPU_SOFTWARE` | Elekto de adaptilo por la GPU-skatolo: indekso, grafika API, permeso de programara adaptilo. Legita de la kapablo-raporto de `corbul doctor`; la motoro mem elektas la adaptilon laŭ siaj implicitaj reguloj |
 | `HF_TOKEN`, `HUGGING_FACE_HUB_TOKEN` | Alira ĵetono por ŝlositaj deponejoj (`download`, `inspect owner/repo`) |
 | `HF_ENDPOINT` | Spegulo de la Hugging Face-gastiganto |
 | `CORBUL_TOKEN` | Komuna portanta ĵetono de `corbul serve` (same kiel `--token`) |

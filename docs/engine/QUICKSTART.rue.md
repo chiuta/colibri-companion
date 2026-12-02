@@ -50,7 +50,7 @@ corbul plan ./my-model --ram-budget 8g --calibrate   # pretend you have 8 GB; ti
 corbul capabilities [--json]                   # what this build can and cannot do (alias: corbul features)
 ```
 
-Скорости суть оцінкы, не мераня твого модела. `ENGINE_SIMD` вынутит ядро, `ENGINE_REPRODUCIBLE=1` включит репродукованый режім, `ENGINE_BACKEND=cpu|gpu|auto` чітать бібліотека (`corbul` все рахує на процесорі).
+Скорости суть оцінкы, не мераня твого модела. `ENGINE_SIMD` вынутит ядро, `ENGINE_REPRODUCIBLE=1` включит репродукованый режім, `ENGINE_BACKEND=cpu|gpu|auto` читать бібліотека і `corbul` (`ENGINE_BACKEND=cpu` тримать `corbul` далеко од ґрафічной карты).
 
 ## Векше як RAM
 

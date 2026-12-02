@@ -50,7 +50,7 @@ corbul plan ./my-model --ram-budget 8g --calibrate   # טו אַזוי ווי ד
 corbul capabilities [--json]                   # וואָס די דאָזיקע build קען און קען נישט (אַליאַס: corbul features)
 ```
 
-גיכקייטן זענען אָפּשאַצונגען, נישט מעסונגען פֿון דײַן מאָדעל. `ENGINE_SIMD` צווינגט אַ קערנל, `ENGINE_REPRODUCIBLE=1` שאַלט אָן רעפּראָדוצירבאַרן מאָדוס, `ENGINE_BACKEND=cpu|gpu|auto` ווערט געלייענט פֿון דער ביבליאָטעק (`corbul` רעכנט תּמיד אויפֿן CPU).
+גיכקייטן זענען אָפּשאַצונגען, נישט מעסונגען פֿון דײַן מאָדעל. `ENGINE_SIMD` צווינגט אַ קערנל, `ENGINE_REPRODUCIBLE=1` שאַלט אָן רעפּראָדוצירבאַרן מאָדוס, `ENGINE_BACKEND=cpu|gpu|auto` ווערט געלייענט פֿון דער ביבליאָטעק און פֿון `corbul` (`ENGINE_BACKEND=cpu` האַלט `corbul` ווײַט פֿון דער גראַפֿיק־קאַרטע).
 
 ## גרעסער פֿון RAM
 

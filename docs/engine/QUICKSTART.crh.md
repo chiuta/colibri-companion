@@ -50,7 +50,7 @@ corbul plan ./my-model --ram-budget 8g --calibrate   # pretend you have 8 GB; ti
 corbul capabilities [--json]                   # what this build can and cannot do (alias: corbul features)
 ```
 
-Tezlikler taxmindir, modeliñizniñ ölçüvi degil. `ENGINE_SIMD` kernel’ni mecburiy ete, `ENGINE_REPRODUCIBLE=1` tekrarlanıp bilgen rejimni aça, `ENGINE_BACKEND=cpu|gpu|auto` kitaphane tarafından oqula (`corbul` er vaqıt CPU’da esaplay).
+Tezlikler taxmindir, modeliñizniñ ölçüvi degil. `ENGINE_SIMD` kernel’ni mecburiy ete, `ENGINE_REPRODUCIBLE=1` tekrarlanıp bilgen rejimni aça, `ENGINE_BACKEND=cpu|gpu|auto` kitaphane ve `corbul` tarafından oqula (`ENGINE_BACKEND=cpu` `corbul`nı grafik kartadan ıraq tuta).
 
 ## RAM’dan büyük
 

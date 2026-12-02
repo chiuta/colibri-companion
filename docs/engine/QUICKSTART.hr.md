@@ -50,7 +50,7 @@ corbul plan ./my-model --ram-budget 8g --calibrate   # pretend you have 8 GB; ti
 corbul capabilities [--json]                   # what this build can and cannot do (alias: corbul features)
 ```
 
-Brzine su procjene, a ne mjerenja vašeg modela. `ENGINE_SIMD` prisiljava jezgru, `ENGINE_REPRODUCIBLE=1` uključuje reproducibilni način, `ENGINE_BACKEND=cpu|gpu|auto` čita biblioteka (`corbul` uvijek računa na procesoru).
+Brzine su procjene, a ne mjerenja vašeg modela. `ENGINE_SIMD` prisiljava jezgru, `ENGINE_REPRODUCIBLE=1` uključuje reproducibilni način, `ENGINE_BACKEND=cpu|gpu|auto` čitaju biblioteka i `corbul` (`ENGINE_BACKEND=cpu` drži `corbul` podalje od grafičke kartice).
 
 ## Veće od RAM-a
 

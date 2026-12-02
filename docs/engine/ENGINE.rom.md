@@ -4,7 +4,7 @@
 
 Aver dokumentura: [INNOVATIONS.md](INNOVATIONS.rom.md) · [QUICKSTART.md](QUICKSTART.rom.md) · [CLEANROOM.md](CLEANROOM.rom.md) · [CHANGES-SECURITY.md](CHANGES-SECURITY.rom.md)
 
-**Status: alpha.** Sa so avela tela sas probime pe tikne sintetike checkpointurja, pe referencija fišierja le tokenizereske thaj pe zapisime sample teksto. **Khanči čačo modeli ladino andar Hugging Face ni sas startisardo prekal kada motori le autorenge peskere**, khanči GPU ni startisardas khanči andar kada, thaj e drumurja le kodosko vaš ARM, macOS thaj Windows ni sas startisarde kote. Genes “Verifikisardo thaj na-verifikisardo” angla te patives jekhe phenipnaske. `corbul capabilities` ramol avri e isto limiturja andar o binari korkoro.
+**Status: alpha.** Sa so avela tela sas probime pe tikne sintetike checkpointurja, pe referencija fišierja le tokenizereske thaj pe zapisime sample teksto. **Khanči čačo modeli ladino andar Hugging Face ni sas startisardo prekal kada motori le autorenge peskere**, jekh grafikaki karta startisardas les numa ando jurnali jekhe testeroskoro (RTX 2080: jekh kotor le matricengere jekhe Gemma 4 modelestar; o čačipen paše o CPU thaj e sigipen ni sas merime), thaj e drumurja le kodosko vaš ARM, macOS thaj Windows ni sas startisarde kote. Genes “Verifikisardo thaj na-verifikisardo” angla te patives jekhe phenipnaske. `corbul capabilities` ramol avri e isto limiturja andar o binari korkoro.
 
 ## So si
 
@@ -14,7 +14,7 @@ Jekh lokalo inferenca motori vaš e čhibakere modelja, ramome katar o začetko 
 |---|---|
 | `crates/engine` (`companion-engine`) | I biblioteka: fišierengere formaturja, tokenizeri, kvantizacija, forward passes, sampling, thaj e extra instrumentura andar INNOVATIONS.md. Dependencije kana startil: numa `serde_json` thaj `memmap2`. |
 | `crates/engine-cli` (`corbul`) | I komanda-riga thaj jekh lokalo server kompatibilo le OpenAI / Ollama / Anthropic le web interfejsosa andre. Depandil katar i biblioteka thaj `serde_json`. |
-| `crates/engine-gpu` (`companion-engine-gpu`) | WGSL kernelja thaj jekh CPU emulacija lengiri. O runner vaš o device (`wgpu`, `pollster`) si palal o cargo feature `wgpu`, so si skindo implicito. **`corbul` ni kerel buči pe leste; kerdo le `--features gpu`, `corbul doctor` ramol numa o raporti le kapacitetenge.** |
+| `crates/engine-gpu` (`companion-engine-gpu`) | WGSL kernelja thaj jekh CPU emulacija lengiri. O runner vaš o device (`wgpu`, `pollster`) si palal o cargo feature `wgpu`, so si skindo implicito. **E publikime versie le `corbul` keren buči le `--features wgpu`: o dense modelja thaj o Gemma 4 thon e bare matrice pe karta andar jekh memoriako buџeto (90 % le kartaki, mekhen sempre 1,5 GB slobodo), thaj ledjon o aver pe CPU; bi kala funkcia `corbul doctor` ramol numa o raporti le kapacitetenge.** |
 
 Si pašol, thaj ni thol ando than, i desktop aplikacija Colibri Companion, so vi akana ćhivel ando buči o colibri le JustVugg. O hasnisaripen kale motoreskoro sar jekh aver back end le aplikacijako si planisardo, na kerdo.
 
@@ -63,7 +63,7 @@ Si pašol, thaj ni thol ando than, i desktop aplikacija Colibri Companion, so vi
 | Čačo Hugging Face modeli prekal `corbul` (sako familija) | **Ni startisardo le autorenge.** O build sandbox ni šaja te dželas ko huggingface.co. Jekh manualo CI job startil jekh tikno llama GGUF (`stories260K`) prekal o CLI; ni startisardas pe dži akana |
 | Permutacija le Q/K riglenge ande llama.cpp-stilo, GGUF metadata varijantura | Implementisardo andar publike dikhipena; ni verifikisardo pe čače fišierja |
 | Kvantizerja thaj dekvantizerja | Blokurja kalkulime le vastenca thaj round-trip-urja; ni sas pe ćhivde pale fišierja ramome le averi instrumentenca |
-| GPU execucija | **Ni startisardi.** E kernelja si verifikisarde numa le `naga` thaj jekh Rust emulacija; `corbul` ni hasnisarel len |
+| GPU execucija | **Startisardi pe kotor.** E kernelja si verifikisarde le `naga` thaj jekh Rust emulacija; `corbul` lel o ladipen le korkoro-kontrolosa pe karta thaj irinel pe CPU vaš e matrice bi kernel. O jurnali jekhe testeroskoro (RTX 2080) sikavel 181 andar 329 matrice pe karta; e sigipen, o čačipen paše o CPU thaj aver producentura na si verifikisarde |
 | ARM / NEON, macOS, Windows | **Ni startisarde kote.** E probe si probime pe zapisime sample teksto. O CI workflow si les jekh matrica vaš len, ama khonikor ni startisardas pe |
 | Mamba, RWKV, Jamba/Bamba, MLA, vision, audio | Numa testura le andralone jekhipnaske; khanči čačo checkpoint ni sas hasnisardo |
 | Mesh | Numa loopback; autentifikisardo, ni kriptisardo; naj merimos le sigipnaskoro |
@@ -78,8 +78,8 @@ Si pašol, thaj ni thol ando than, i desktop aplikacija Colibri Companion, so vi
 | `COLIBRI_THREADS` | Baripen le globalo thread pool (implicito: e core so šaj te hasnisares). Gelo angluno le bibliotekaha |
 | `ENGINE_SIMD` | Zorali jekh varijanta le kernelosko pe nav (benchmark-urja, raporturja vaš bugi) |
 | `ENGINE_REPRODUCIBLE` | `1`, `true` vaj `on`: reproducible mod katar o začetko |
-| `ENGINE_BACKEND` | `cpu`, `gpu` vaj `auto` (na-čhivdo = auto). `corbul` kerel buči pe CPU vi vi aver |
-| `ENGINE_GPU`, `ENGINE_GPU_API`, `ENGINE_GPU_SOFTWARE` | Alosaripen le adapteroskoro vaš o GPU crate: index, grafikano API, mukhel jekh software adapteri. Ni hasnisarel les `corbul` |
+| `ENGINE_BACKEND` | `cpu`, `gpu` vaj `auto` (na-čhivdo = auto). Genel les vi `corbul`: `ENGINE_BACKEND=cpu` ankhel sa pe CPU (kamlo te sikaves e sigipena vaj te inkalaves avri e grafikaki karta) |
+| `ENGINE_GPU`, `ENGINE_GPU_API`, `ENGINE_GPU_SOFTWARE` | Alosaripen le adapteroskoro vaš o GPU crate: index, grafikano API, ruslaripen le software adapteroskoro. Genel les o raporti le kapacitetenge andar `corbul doctor`; o motori korkoro alosarel o adaptero pal peske implicite regule |
 | `HF_TOKEN`, `HUGGING_FACE_HUB_TOKEN` | Token le access vaš phandle repozitorja (`download`, `inspect owner/repo`) |
 | `HF_ENDPOINT` | Mirror le Hugging Face host-oskoro |
 | `CORBUL_TOKEN` | O maškarutno bearer token le `corbul serve` (sar `--token`) |

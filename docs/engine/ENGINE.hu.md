@@ -4,7 +4,7 @@
 
 További dokumentumok: [INNOVATIONS.md](INNOVATIONS.hu.md) · [QUICKSTART.md](QUICKSTART.hu.md) · [CLEANROOM.md](CLEANROOM.hu.md) · [CHANGES-SECURITY.md](CHANGES-SECURITY.hu.md)
 
-**Állapot: alfa.** Az alábbiak mindegyikét kis szintetikus ellenőrzőpontokon, tokenizáló-referenciafájlokon és rögzített mintaszövegeken teszteltük. **A szerzők nem futtattak át ezen a motoron egyetlen valódi, Hugging Face-ről letöltött modellt sem**, GPU-n semmi sem futott, az ARM, a macOS és a Windows kódútjait pedig itt nem futtattuk. Mielőtt bármelyik állításnak hinnél, olvasd el az „Ellenőrzött és nem ellenőrzött” részt. A `corbul capabilities` ugyanezeket a korlátokat írja ki magából a futtatható fájlból.
+**Állapot: alfa.** Az alábbiak mindegyikét kis szintetikus ellenőrzőpontokon, tokenizáló-referenciafájlokon és rögzített mintaszövegeken teszteltük. **A szerzők nem futtattak át ezen a motoron egyetlen valódi, Hugging Face-ről letöltött modellt sem**, GPU-n csak egy tesztelő naplójában futott (RTX 2080: egy Gemma 4 modell mátrixainak egy része; a CPU-hoz képesti pontosságot és a sebességet nem mértük), az ARM, a macOS és a Windows kódútjait pedig itt nem futtattuk. Mielőtt bármelyik állításnak hinnél, olvasd el az „Ellenőrzött és nem ellenőrzött” részt. A `corbul capabilities` ugyanezeket a korlátokat írja ki magából a futtatható fájlból.
 
 ## Mi ez
 

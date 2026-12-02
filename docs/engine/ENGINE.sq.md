@@ -4,7 +4,7 @@
 
 Dokumente të tjera: [INNOVATIONS.md](INNOVATIONS.sq.md) · [QUICKSTART.md](QUICKSTART.sq.md) · [CLEANROOM.md](CLEANROOM.sq.md) · [CHANGES-SECURITY.md](CHANGES-SECURITY.sq.md)
 
-**Statusi: alfa.** Gjithçka më poshtë u provua në checkpoint-e të vegjël sintetikë, në skedarë referencë të tokenizuesit dhe në tekst shembull të regjistruar. **Asnjë model real i shkarkuar nga Hugging Face nuk është ekzekutuar me këtë motor nga autorët e tij**, asnjë GPU nuk ka ekzekutuar asgjë prej tij, dhe shtigjet e kodit për ARM, macOS dhe Windows nuk janë ekzekutuar këtu. Lexo “Verified and unverified” para se t’i besosh një pohimi. `corbul capabilities` printon të njëjtat kufizime nga vetë binari.
+**Statusi: alfa.** Gjithçka më poshtë u provua në checkpoint-e të vegjël sintetikë, në skedarë referencë të tokenizuesit dhe në tekst shembull të regjistruar. **Asnjë model real i shkarkuar nga Hugging Face nuk është ekzekutuar me këtë motor nga autorët e tij**, një kartë grafike e ka ekzekutuar vetëm në regjistrin e një testuesi (RTX 2080: një pjesë e matricave të një modeli Gemma 4; saktësia ndaj CPU-së dhe shpejtësia nuk u matën), dhe shtigjet e kodit për ARM, macOS dhe Windows nuk janë ekzekutuar këtu. Lexo “Verified and unverified” para se t’i besosh një pohimi. `corbul capabilities` printon të njëjtat kufizime nga vetë binari.
 
 ## Çfarë është
 
@@ -14,7 +14,7 @@ Një motor lokal inference për modele gjuhësore, i shkruar nga e para në Rust
 |---|---|
 | `crates/engine` (`companion-engine`) | Biblioteka: formatet e skedarëve, tokenizuesi, kuantizimi, kalimet përpara, mostrimi dhe mjetet shtesë në INNOVATIONS.md. Varësi gjatë ekzekutimit: vetëm `serde_json` dhe `memmap2`. |
 | `crates/engine-cli` (`corbul`) | Linja e komandave dhe një server lokal i përputhshëm me OpenAI / Ollama / Anthropic me ndërfaqe uebi të integruar. Varet nga biblioteka dhe `serde_json`. |
-| `crates/engine-gpu` (`companion-engine-gpu`) | Kernelë WGSL dhe një emulim i tyre në CPU. Ekzekutuesi i pajisjes (`wgpu`, `pollster`) qëndron pas veçorisë cargo `wgpu`, që është e çaktivizuar si parazgjedhje. **`corbul` nuk ekzekutohet mbi të; i ndërtuar me `--features gpu`, `corbul doctor` vetëm printon raportin e aftësive të tij.** |
+| `crates/engine-gpu` (`companion-engine-gpu`) | Kernelë WGSL dhe një emulim i tyre në CPU. Ekzekutuesi i pajisjes (`wgpu`, `pollster`) qëndron pas veçorisë cargo `wgpu`, që është e çaktivizuar si parazgjedhje. **Versionet e publikuara të `corbul` përdorin `--features wgpu`: modelet e dendura dhe Gemma 4 i vendosin matricat e mëdha në kartë brenda një buxheti memorieje (90 % e kartës, duke lënë gjithmonë 1,5 GB të lirë) dhe e mbajnë pjesën tjetër në CPU; pa këtë veçori `corbul doctor` vetëm printon raportin e aftësive.** |
 
 Është i ndarë nga aplikacioni desktop Colibri Companion dhe nuk e zëvendëson, aplikacion që ende drejton colibri e JustVugg. Përdorimi i këtij motori si pjesë e prapme alternative e aplikacionit është planifikuar, jo i kryer.
 
@@ -63,7 +63,7 @@ Një motor lokal inference për modele gjuhësore, i shkruar nga e para në Rust
 | Model real i Hugging Face përmes `corbul` (çfarëdo familjeje) | **Nuk është ekzekutuar nga autorët.** Sandbox-i i ndërtimit nuk arriti dot huggingface.co. Një punë CI manuale ekzekuton një GGUF të vogël llama (`stories260K`) përmes CLI-së; ende nuk ka ekzekutuar |
 | Permutimi i rreshtave Q/K në stilin llama.cpp, variantet e metadatave GGUF | Zbatuar nga përshkrime publike; nuk është kontrolluar në skedarë realë |
 | Kuantizuesit dhe dekuantizuesit | Blloqe të llogaritura me dorë dhe udhëtime vajtje-ardhje; nuk janë krahasuar me skedarë të shkruar nga mjete të tjera |
-| Ekzekutimi në GPU | **Nuk është ekzekutuar.** Kernelët validohen vetëm nga `naga` dhe nga një emulim në Rust; `corbul` nuk i përdor |
+| Ekzekutimi në GPU | **Ekzekutuar pjesërisht.** Kernelët validohen nga `naga` dhe nga një emulim në Rust; `corbul` nis me një vetëkontroll në kartë dhe kthehet te CPU për matricat pa kernel. Regjistri i një testuesi (RTX 2080) tregon 181 nga 329 matrica në kartë; shpejtësia, saktësia ndaj CPU-së dhe prodhues të tjerë nuk janë verifikuar |
 | ARM / NEON, macOS, Windows | **Nuk janë ekzekutuar këtu.** Sondat provohen në tekst shembull të regjistruar. Rrjedha e punës e CI ka një matricë për to por nuk ka ekzekutuar kurrë |
 | Mamba, RWKV, Jamba/Bamba, MLA, shikim, zë | Vetëm teste qëndrueshmërie të brendshme; nuk u përdor asnjë checkpoint real |
 | Mesh | Vetëm loopback; i autentikuar, jo i enkriptuar; pa matje shpejtësie |
@@ -78,8 +78,8 @@ Një motor lokal inference për modele gjuhësore, i shkruar nga e para në Rust
 | `COLIBRI_THREADS` | Madhësia e grupit global të fijeve (parazgjedhja: bërthamat e përdorshme). Lexohet e para nga biblioteka |
 | `ENGINE_SIMD` | Detyron një variant kerneli sipas emrit (benchmark-e, raporte gabimesh) |
 | `ENGINE_REPRODUCIBLE` | `1`, `true` ose `on`: mënyra e riprodhueshme që nga fillimi |
-| `ENGINE_BACKEND` | `cpu`, `gpu` ose `auto` (e pacaktuar = auto). `corbul` ekzekutohet në CPU në të dyja rastet |
-| `ENGINE_GPU`, `ENGINE_GPU_API`, `ENGINE_GPU_SOFTWARE` | Zgjedhja e përshtatësit për paketën GPU: indeksi, API-ja grafike, lejo një përshtatës softuerik. Nuk përdoren nga `corbul` |
+| `ENGINE_BACKEND` | `cpu`, `gpu` ose `auto` (e pacaktuar = auto). E lexon edhe `corbul`: `ENGINE_BACKEND=cpu` i mban të gjitha në CPU (e dobishme për të krahasuar shpejtësitë ose për të përjashtuar kartën grafike) |
+| `ENGINE_GPU`, `ENGINE_GPU_API`, `ENGINE_GPU_SOFTWARE` | Zgjedhja e përshtatësit për paketën GPU: indeksi, API grafike, lejimi i një përshtatësi softuerik. Lexohet nga raporti i aftësive i `corbul doctor`; vetë motori e zgjedh përshtatësin sipas rregullave të veta të parazgjedhura |
 | `HF_TOKEN`, `HUGGING_FACE_HUB_TOKEN` | Token qasjeje për depo të kyçura (`download`, `inspect owner/repo`) |
 | `HF_ENDPOINT` | Pasqyrë e hostit të Hugging Face |
 | `CORBUL_TOKEN` | Tokeni i përbashkët bearer i `corbul serve` (njësoj si `--token`) |

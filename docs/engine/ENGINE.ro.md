@@ -4,7 +4,7 @@
 
 Alte documente: [INNOVATIONS.md](INNOVATIONS.md) · [QUICKSTART.md](QUICKSTART.md) · [CLEANROOM.md](CLEANROOM.md) · [CHANGES-SECURITY.md](CHANGES-SECURITY.md)
 
-**Stare: alpha.** Tot ce urmează a fost testat pe puncte de control sintetice mici, pe fișiere de referință ale tokenizatorului și pe text de probă înregistrat. **Autorii nu au rulat prin acest motor niciun model real descărcat de pe Hugging Face**, nicio placă grafică nu a executat nimic din el, iar căile de cod pentru ARM, macOS și Windows nu au fost rulate aici. Citește „Verificat și neverificat” înainte să te bazezi pe o afirmație. `corbul capabilities` afișează aceleași limite chiar din executabil.
+**Stare: alpha.** Tot ce urmează a fost testat pe puncte de control sintetice mici, pe fișiere de referință ale tokenizatorului și pe text de probă înregistrat. **Autorii nu au rulat prin acest motor niciun model real descărcat de pe Hugging Face**, o placă grafică l-a rulat doar în jurnalul unui tester (RTX 2080: o parte din matricile unui model Gemma 4; exactitatea față de procesor și viteza nu au fost măsurate), iar căile de cod pentru ARM, macOS și Windows nu au fost rulate aici. Citește „Verificat și neverificat” înainte să te bazezi pe o afirmație. `corbul capabilities` afișează aceleași limite chiar din executabil.
 
 ## Ce este
 

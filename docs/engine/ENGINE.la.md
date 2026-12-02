@@ -4,7 +4,7 @@
 
 Alia documenta: [INNOVATIONS.md](INNOVATIONS.la.md) · [QUICKSTART.md](QUICKSTART.la.md) · [CLEANROOM.md](CLEANROOM.la.md) · [CHANGES-SECURITY.md](CHANGES-SECURITY.la.md)
 
-**Status: alpha.** Omnia quae sequuntur probata sunt in parvis punctis salvis (checkpoints) syntheticis, in fasciculis referentiae tokenizatoris et in textu exempli notato. **Nullum exemplar verum ex Hugging Face depositum ab auctoribus per hanc machinam cucurrit**, nulla GPU quicquam eorum exsecuta est, et viae codicis ARM, macOS et Windows hic non cucurrerunt. Lege “Verificata et non verificata” antequam assertioni ullae credas. `corbul capabilities` eosdem limites ex ipso binario imprimit.
+**Status: alpha.** Omnia quae sequuntur probata sunt in parvis punctis salvis (checkpoints) syntheticis, in fasciculis referentiae tokenizatoris et in textu exempli notato. **Nullum exemplar verum ex Hugging Face depositum ab auctoribus per hanc machinam cucurrit**, carta graphica eam tantum in commentario unius probatoris cucurrit (RTX 2080: pars matricum exemplaris Gemma 4; exactitudo ad CPU relata et celeritas non mensae sunt), et viae codicis ARM, macOS et Windows hic non cucurrerunt. Lege “Verificata et non verificata” antequam assertioni ullae credas. `corbul capabilities` eosdem limites ex ipso binario imprimit.
 
 ## Quid sit
 
@@ -14,7 +14,7 @@ Machina inferentiae localis pro exemplaribus linguae, ab initio in Rust scripta 
 |---|---|
 | `crates/engine` (`companion-engine`) | Bibliotheca: formae fasciculorum, tokenizator, quantizatio, transitus prorsus (forward passes), sampling, et instrumenta addita in INNOVATIONS.md. Dependentiae tempore cursus: solum `serde_json` et `memmap2`. |
 | `crates/engine-cli` (`corbul`) | Linea imperativa et servitor localis cum OpenAI / Ollama / Anthropic compatibilis, cum facie interretiali inclusa. A bibliotheca et `serde_json` pendet. |
-| `crates/engine-gpu` (`companion-engine-gpu`) | Nuclei WGSL et aemulatio eorum in processore. Cursor machinae (`wgpu`, `pollster`) post facultatem cargo `wgpu` est, quae ex defectu exstincta est. **`corbul` in ea non currit; cum `--features gpu` aedificatum, `corbul doctor` solum relationem facultatum eius imprimit.** |
+| `crates/engine-gpu` (`companion-engine-gpu`) | Nuclei WGSL et aemulatio eorum in processore. Cursor machinae (`wgpu`, `pollster`) post facultatem cargo `wgpu` est, quae ex defectu exstincta est. **Versiones editae `corbul` utuntur `--features wgpu`: exempla densa et Gemma 4 magnas matrices suas in charta ponunt intra modum memoriae (90 % chartae, semper 1,5 GB liberis relictis) et reliqua in CPU tenent; sine hac facultate `corbul doctor` tantum relationem facultatum imprimit.** |
 
 Separata est ab applicatione scrinii Colibri Companion neque eam substituit; ea adhuc colibri JustVugg regit. Hanc machinam ut alterum finem posteriorem applicationis adhibere consilium est, non factum.
 
@@ -63,7 +63,7 @@ Separata est ab applicatione scrinii Colibri Companion neque eam substituit; ea 
 | Exemplar Hugging Face verum per `corbul` (quaelibet familia) | **Ab auctoribus non cucurrit.** Arena aedificationis huggingface.co attingere non potuit. Opus CI manuale GGUF llama minimum (`stories260K`) per CLI currit; nondum cucurrit |
 | Permutatio ordinum Q/K stili llama.cpp, variantes metadatorum GGUF | Ex descriptionibus publicis implementata; in fasciculis veris non verificata |
 | Quantizatores et dequantizatores | Blocos manu computati et circuitus ad originem; cum fasciculis ab aliis instrumentis scriptis non comparati |
-| Exsecutio GPU | **Non cucurrit.** Nuclei solum per `naga` et aemulationem Rust validantur; `corbul` eis non utitur |
+| Exsecutio GPU | **Pro parte cucurrit.** Nuclei per `naga` et aemulationem Rust validantur; `corbul` ab auto-probatione in charta incipit et ad CPU redit pro matricibus sine nucleo. Commentarius unius probatoris (RTX 2080) 181 ex 329 matricibus in charta ostendit; celeritas, exactitudo ad CPU relata et ceteri fabricatores non verificantur |
 | ARM / NEON, macOS, Windows | **Hic non cucurrerunt.** Sondae in textu exempli notato probantur. Fluxus operis CI matricem pro eis habet sed numquam cucurrit |
 | Mamba, RWKV, Jamba/Bamba, MLA, visio, sonus | Solum probationes constantiae internae; nullum punctum salvum verum adhibitum est |
 | Mesh | Solum loopback; authenticum, non cryptatum; nulla mensura celeritatis |
@@ -78,8 +78,8 @@ Separata est ab applicatione scrinii Colibri Companion neque eam substituit; ea 
 | `COLIBRI_THREADS` | Magnitudo piscinae filorum globalis (ex defectu: nuclea utilia). A bibliotheca primum lecta |
 | `ENGINE_SIMD` | Varietatem nuclei nomine cogere (comparationes, relationes errorum) |
 | `ENGINE_REPRODUCIBLE` | `1`, `true` vel `on`: modus reproducibilis ab initio |
-| `ENGINE_BACKEND` | `cpu`, `gpu` vel `auto` (non positum = auto). `corbul` utroque modo in CPU currit |
-| `ENGINE_GPU`, `ENGINE_GPU_API`, `ENGINE_GPU_SOFTWARE` | Electio adaptoris pro crate GPU: index, API graphica, admittere adaptorem programmaticum. A `corbul` non adhibentur |
+| `ENGINE_BACKEND` | `cpu`, `gpu` vel `auto` (non positum = auto). `corbul` quoque eam legit: `ENGINE_BACKEND=cpu` omnia in CPU tenet (utile ad celeritates comparandas vel ad chartam graphicam excludendam) |
+| `ENGINE_GPU`, `ENGINE_GPU_API`, `ENGINE_GPU_SOFTWARE` | Electio adaptoris pro crate GPU: index, API graphica, licentia adaptoris programmatici. Ab relatione facultatum `corbul doctor` legitur; ipse motor adaptorem secundum regulas suas praefinitas eligit |
 | `HF_TOKEN`, `HUGGING_FACE_HUB_TOKEN` | Indicium accessus pro repositoriis clausis (`download`, `inspect owner/repo`) |
 | `HF_ENDPOINT` | Speculum hospitis Hugging Face |
 | `CORBUL_TOKEN` | Indicium bearer commune `corbul serve` (idem quod `--token`) |

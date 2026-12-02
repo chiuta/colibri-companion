@@ -4,7 +4,7 @@
 
 Inne dokumenty: [INNOVATIONS.md](INNOVATIONS.pl.md) · [QUICKSTART.md](QUICKSTART.pl.md) · [CLEANROOM.md](CLEANROOM.pl.md) · [CHANGES-SECURITY.md](CHANGES-SECURITY.pl.md)
 
-**Stan: alfa.** Wszystko poniżej testowano na małych syntetycznych checkpointach, na plikach referencyjnych tokenizera i na nagranym przykładowym tekście. **Żaden prawdziwy model pobrany z Hugging Face nie został przez autorów uruchomiony w tym silniku**, żadna karta graficzna niczego z tego nie wykonała, a ścieżki kodu dla ARM, macOS i Windows nie były tu uruchamiane. Zanim zaufasz jakiemukolwiek twierdzeniu, przeczytaj „Zweryfikowane i niezweryfikowane”. `corbul capabilities` wypisuje te same ograniczenia z samego pliku binarnego.
+**Stan: alfa.** Wszystko poniżej testowano na małych syntetycznych checkpointach, na plikach referencyjnych tokenizera i na nagranym przykładowym tekście. **Żaden prawdziwy model pobrany z Hugging Face nie został przez autorów uruchomiony w tym silniku**, karta graficzna uruchomiła go tylko w dzienniku jednego testera (RTX 2080: część macierzy modelu Gemma 4; dokładność względem procesora i szybkość nie były mierzone), a ścieżki kodu dla ARM, macOS i Windows nie były tu uruchamiane. Zanim zaufasz jakiemukolwiek twierdzeniu, przeczytaj „Zweryfikowane i niezweryfikowane”. `corbul capabilities` wypisuje te same ograniczenia z samego pliku binarnego.
 
 ## Czym jest
 
@@ -14,7 +14,7 @@ Lokalny silnik inferencji dla modeli językowych, napisany od zera w Rust na pod
 |---|---|
 | `crates/engine` (`companion-engine`) | Biblioteka: formaty plików, tokenizer, kwantyzacja, przebiegi w przód, próbkowanie i dodatkowe narzędzia z INNOVATIONS.md. Zależności w czasie działania: wyłącznie `serde_json` i `memmap2`. |
 | `crates/engine-cli` (`corbul`) | Wiersz poleceń i lokalny serwer zgodny z OpenAI / Ollama / Anthropic, z wbudowanym interfejsem internetowym. Zależy od biblioteki i `serde_json`. |
-| `crates/engine-gpu` (`companion-engine-gpu`) | Kernele WGSL i ich emulacja na procesorze. Program uruchamiający na urządzeniu (`wgpu`, `pollster`) jest za funkcją cargo `wgpu`, która jest domyślnie wyłączona. **`corbul` na nim nie działa; zbudowany z `--features gpu`, `corbul doctor` tylko wypisuje jego raport o możliwościach.** |
+| `crates/engine-gpu` (`companion-engine-gpu`) | Kernele WGSL i ich emulacja na procesorze. Program uruchamiający na urządzeniu (`wgpu`, `pollster`) jest za funkcją cargo `wgpu`, która jest domyślnie wyłączona. **Wydane wersje `corbul` używają `--features wgpu`: modele gęste i Gemma 4 umieszczają swoje duże macierze na karcie w ramach budżetu pamięci (90 % karty, zawsze zostawiając 1,5 GB wolnego), a resztę trzymają na procesorze; bez tej funkcji `corbul doctor` tylko wypisuje raport o możliwościach.** |
 
 Jest oddzielony od aplikacji desktopowej Colibri Companion i jej nie zastępuje; aplikacja nadal steruje colibri od JustVugg. Użycie tego silnika jako alternatywnego zaplecza aplikacji jest planowane, ale niezrobione.
 
@@ -63,7 +63,7 @@ Jest oddzielony od aplikacji desktopowej Colibri Companion i jej nie zastępuje;
 | Prawdziwy model z Hugging Face przez `corbul` (dowolna rodzina) | **Nie uruchomiony przez autorów.** Piaskownica budowania nie miała dostępu do huggingface.co. Ręczne zadanie CI uruchamia przez CLI maleńki GGUF llama (`stories260K`); jeszcze się nie odbyło |
 | Permutacja wierszy Q/K w stylu llama.cpp, warianty metadanych GGUF | Zaimplementowane na podstawie publicznych opisów; nie sprawdzone na prawdziwych plikach |
 | Kwantyzatory i dekwantyzatory | Bloki policzone ręcznie i cykle tam i z powrotem; nie porównywane z plikami zapisanymi innymi narzędziami |
-| Wykonywanie na GPU | **Nie uruchomione.** Kernele są sprawdzane tylko przez `naga` i emulację w Rust; `corbul` ich nie używa |
+| Wykonywanie na GPU | **Uruchomione częściowo.** Kernele są sprawdzane przez `naga` i emulację w Rust; `corbul` zaczyna od autotestu na karcie i dla macierzy bez kernela wraca na procesor. Dziennik jednego testera (RTX 2080) pokazuje 181 z 329 macierzy na karcie; szybkość, dokładność względem procesora i inni producenci nie zostały sprawdzone |
 | ARM / NEON, macOS, Windows | **Nie uruchomione tutaj.** Sondy są testowane na nagranym przykładowym tekście. Przepływ pracy CI ma dla nich macierz, ale nigdy się nie wykonał |
 | Mamba, RWKV, Jamba/Bamba, MLA, wizja, dźwięk | Tylko testy wewnętrznej spójności; nie użyto żadnego prawdziwego checkpointu |
 | Mesh | Tylko pętla zwrotna; uwierzytelniany, nieszyfrowany; bez pomiaru szybkości |
@@ -78,8 +78,8 @@ Jest oddzielony od aplikacji desktopowej Colibri Companion i jej nie zastępuje;
 | `COLIBRI_THREADS` | Rozmiar globalnej puli wątków (domyślnie: dostępne rdzenie). Czytana jako pierwsza przez bibliotekę |
 | `ENGINE_SIMD` | Wymusza wariant kernela według nazwy (testy wydajności, zgłoszenia błędów) |
 | `ENGINE_REPRODUCIBLE` | `1`, `true` lub `on`: tryb powtarzalny od początku |
-| `ENGINE_BACKEND` | `cpu`, `gpu` lub `auto` (nieustawione = auto). `corbul` w obu przypadkach działa na procesorze |
-| `ENGINE_GPU`, `ENGINE_GPU_API`, `ENGINE_GPU_SOFTWARE` | Wybór adaptera dla crate'a GPU: indeks, API graficzne, zezwolenie na adapter programowy. Nie używane przez `corbul` |
+| `ENGINE_BACKEND` | `cpu`, `gpu` lub `auto` (nieustawione = auto). Czyta ją także `corbul`: `ENGINE_BACKEND=cpu` trzyma wszystko na procesorze (przydatne do porównania szybkości lub wykluczenia karty graficznej) |
+| `ENGINE_GPU`, `ENGINE_GPU_API`, `ENGINE_GPU_SOFTWARE` | Wybór adaptera dla crate'a GPU: indeks, API graficzne, zgoda na adapter programowy. Czytane przez raport możliwości w `corbul doctor`; sam silnik wybiera adapter według domyślnych reguł |
 | `HF_TOKEN`, `HUGGING_FACE_HUB_TOKEN` | Token dostępu do repozytoriów z ograniczonym dostępem (`download`, `inspect owner/repo`) |
 | `HF_ENDPOINT` | Lustro hosta Hugging Face |
 | `CORBUL_TOKEN` | Wspólny token okaziciela dla `corbul serve` (to samo co `--token`) |

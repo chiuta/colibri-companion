@@ -4,7 +4,7 @@
 
 Autres documents : [INNOVATIONS.fr.md](INNOVATIONS.fr.md) · [QUICKSTART.fr.md](QUICKSTART.fr.md) · [CLEANROOM.fr.md](CLEANROOM.fr.md) · [CHANGES-SECURITY.fr.md](CHANGES-SECURITY.fr.md)
 
-**Statut : alpha.** Tout ce qui suit a été testé sur de petits points de contrôle synthétiques, sur des fichiers de référence du tokenizer et sur des textes d'exemple enregistrés. **Aucun vrai modèle téléchargé depuis Hugging Face n'a été exécuté avec ce moteur par ses auteurs**, aucun GPU n'en a exécuté la moindre partie, et les chemins de code ARM, macOS et Windows n'ont pas été exécutés ici. Lis « Vérifié et non vérifié » avant de croire une affirmation. `corbul capabilities` affiche les mêmes limites à partir du binaire lui-même.
+**Statut : alpha.** Tout ce qui suit a été testé sur de petits points de contrôle synthétiques, sur des fichiers de référence du tokenizer et sur des textes d'exemple enregistrés. **Aucun vrai modèle téléchargé depuis Hugging Face n'a été exécuté avec ce moteur par ses auteurs**, un GPU ne l'a exécuté que dans le journal d'un testeur (RTX 2080 : une partie des matrices d'un modèle Gemma 4 ; l'exactitude par rapport au CPU et la vitesse n'ont pas été mesurées), et les chemins de code ARM, macOS et Windows n'ont pas été exécutés ici. Lis « Vérifié et non vérifié » avant de croire une affirmation. `corbul capabilities` affiche les mêmes limites à partir du binaire lui-même.
 
 ## Ce que c'est
 

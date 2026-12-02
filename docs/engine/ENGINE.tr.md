@@ -4,7 +4,7 @@
 
 Diğer belgeler: [INNOVATIONS.md](INNOVATIONS.tr.md) · [QUICKSTART.md](QUICKSTART.tr.md) · [CLEANROOM.md](CLEANROOM.tr.md) · [CHANGES-SECURITY.md](CHANGES-SECURITY.tr.md)
 
-**Durum: alfa.** Aşağıdakilerin hepsi küçük sentetik kontrol noktalarında (checkpoint), belirteçleyici (tokenizer) referans dosyalarında ve kaydedilmiş örnek metinlerde denendi. **Hugging Face'ten indirilmiş gerçek hiçbir model, yazarlar tarafından bu motordan geçirilmedi**, hiçbir GPU bunların hiçbirini çalıştırmadı ve ARM, macOS ve Windows kod yolları burada çalıştırılmadı. Bir iddiaya güvenmeden önce “Doğrulananlar ve doğrulanmayanlar” bölümünü okuyun. `corbul capabilities`, aynı sınırları doğrudan ikili dosyanın kendisinden yazdırır.
+**Durum: alfa.** Aşağıdakilerin hepsi küçük sentetik kontrol noktalarında (checkpoint), belirteçleyici (tokenizer) referans dosyalarında ve kaydedilmiş örnek metinlerde denendi. **Hugging Face'ten indirilmiş gerçek hiçbir model, yazarlar tarafından bu motordan geçirilmedi**, bir grafik kartı onu yalnızca bir test kullanıcısının günlüğünde çalıştırdı (RTX 2080: bir Gemma 4 modelinin matrislerinin bir kısmı; CPU'ya göre doğruluk ve hız ölçülmedi) ve ARM, macOS ve Windows kod yolları burada çalıştırılmadı. Bir iddiaya güvenmeden önce “Doğrulananlar ve doğrulanmayanlar” bölümünü okuyun. `corbul capabilities`, aynı sınırları doğrudan ikili dosyanın kendisinden yazdırır.
 
 ## Nedir
 
@@ -14,7 +14,7 @@ Dil modelleri için, herkese açık dosya biçimi açıklamalarından ve yayıml
 |---|---|
 | `crates/engine` (`companion-engine`) | Kütüphane: dosya biçimleri, belirteçleyici, niceleme (quantisation), ileri geçişler, örnekleme ve INNOVATIONS.md içindeki ek araçlar. Çalışma zamanı bağımlılıkları: yalnızca `serde_json` ve `memmap2`. |
 | `crates/engine-cli` (`corbul`) | Komut satırı ve yerleşik bir web arayüzü olan, OpenAI / Ollama / Anthropic uyumlu yerel bir sunucu. Kütüphaneye ve `serde_json`'a bağlıdır. |
-| `crates/engine-gpu` (`companion-engine-gpu`) | WGSL çekirdekleri (kernel) ve bunların bir CPU öykünmesi. Aygıt çalıştırıcısı (`wgpu`, `pollster`), varsayılan olarak kapalı olan `wgpu` cargo özelliğinin arkasındadır. **`corbul` bunun üzerinde çalışmaz; `--features gpu` ile derlendiğinde `corbul doctor` yalnızca yetenek raporunu yazdırır.** |
+| `crates/engine-gpu` (`companion-engine-gpu`) | WGSL çekirdekleri (kernel) ve bunların bir CPU öykünmesi. Aygıt çalıştırıcısı (`wgpu`, `pollster`), varsayılan olarak kapalı olan `wgpu` cargo özelliğinin arkasındadır. **`corbul`'un yayımlanan sürümleri `--features wgpu` ile derlenir: yoğun modeller ve Gemma 4, büyük matrislerini bir bellek bütçesi içinde (kartın %90'ı, her zaman 1,5 GB boş bırakarak) karta koyar, geri kalanını CPU'da tutar; bu özellik olmadan `corbul doctor` yalnızca yetenek raporunu yazdırır.** |
 
 Colibri Companion masaüstü uygulamasından ayrıdır ve onun yerini almaz; uygulama hâlâ JustVugg'un colibri'sini kullanır. Bu motoru uygulamanın alternatif bir arka ucu olarak kullanmak planlanmıştır, yapılmış değildir.
 
@@ -63,7 +63,7 @@ Colibri Companion masaüstü uygulamasından ayrıdır ve onun yerini almaz; uyg
 | `corbul` üzerinden gerçek bir Hugging Face modeli (herhangi bir aile) | **Yazarlarca çalıştırılmadı.** Derleme ortamı (sandbox) huggingface.co'ya ulaşamadı. Elle başlatılan bir CI işi, CLI üzerinden küçük bir llama GGUF'u (`stories260K`) çalıştırır; henüz çalışmadı |
 | llama.cpp tarzı Q/K satır permütasyonu, GGUF üst veri çeşitleri | Herkese açık açıklamalardan uygulandı; gerçek dosyalarda denetlenmedi |
 | Nicelleyiciler ve nicelik çözücüler | Elle hesaplanmış bloklar ve gidiş-dönüşler; başka araçların yazdığı dosyalarla karşılaştırılmadı |
-| GPU çalıştırması | **Çalıştırılmadı.** Çekirdekler yalnızca `naga` ile ve bir Rust öykünmesiyle doğrulanır; `corbul` bunları kullanmaz |
+| GPU çalıştırması | **Kısmen çalıştırıldı.** Çekirdekleri `naga` ve bir Rust öykünmesi doğrular; `corbul` kartta bir kendi kendine sınamayla başlar ve çekirdeği olmayan matrisler için CPU'ya döner. Bir test kullanıcısının günlüğü (RTX 2080) kartta 329 matrisin 181'ini gösterir; hız, CPU'ya göre doğruluk ve diğer üreticiler doğrulanmadı |
 | ARM / NEON, macOS, Windows | **Burada çalıştırılmadı.** Yoklamalar kaydedilmiş örnek metinlerde sınanır. CI iş akışında bunlar için bir matris var ama hiç çalışmadı |
 | Mamba, RWKV, Jamba/Bamba, MLA, görüntü, ses | Yalnızca iç tutarlılık testleri; gerçek kontrol noktası kullanılmadı |
 | Mesh | Yalnızca loopback; doğrulanmış, şifrelenmemiş; hız ölçümü yok |
@@ -78,8 +78,8 @@ Colibri Companion masaüstü uygulamasından ayrıdır ve onun yerini almaz; uyg
 | `COLIBRI_THREADS` | Genel iş parçacığı havuzunun boyutu (varsayılan: kullanılabilir çekirdekler). Önce kütüphane okur |
 | `ENGINE_SIMD` | Bir çekirdek çeşidini adıyla zorlar (kıyaslamalar, hata raporları) |
 | `ENGINE_REPRODUCIBLE` | `1`, `true` veya `on`: baştan tekrarlanabilir kip |
-| `ENGINE_BACKEND` | `cpu`, `gpu` veya `auto` (ayarsız = auto). `corbul` her iki durumda da CPU'da çalışır |
-| `ENGINE_GPU`, `ENGINE_GPU_API`, `ENGINE_GPU_SOFTWARE` | GPU kasası için bağdaştırıcı seçimi: dizin, grafik API'si, yazılım bağdaştırıcısına izin ver. `corbul` kullanmaz |
+| `ENGINE_BACKEND` | `cpu`, `gpu` veya `auto` (ayarsız = auto). `corbul` da okur: `ENGINE_BACKEND=cpu` her şeyi CPU'da tutar (hızları karşılaştırmak veya grafik kartını devre dışı bırakmak için yararlı) |
+| `ENGINE_GPU`, `ENGINE_GPU_API`, `ENGINE_GPU_SOFTWARE` | GPU kasası için bağdaştırıcı seçimi: dizin, grafik API'si, yazılım bağdaştırıcısına izin. `corbul doctor` yetenek raporu tarafından okunur; motorun kendisi bağdaştırıcıyı varsayılan kurallarına göre seçer |
 | `HF_TOKEN`, `HUGGING_FACE_HUB_TOKEN` | Kapılı (gated) depolar için erişim belirteci (`download`, `inspect owner/repo`) |
 | `HF_ENDPOINT` | Hugging Face sunucusunun yansısı (mirror) |
 | `CORBUL_TOKEN` | `corbul serve`'ün ortak taşıyıcı (bearer) belirteci (`--token` ile aynı) |

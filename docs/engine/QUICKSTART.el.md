@@ -50,7 +50,7 @@ corbul plan ./my-model --ram-budget 8g --calibrate   # pretend you have 8 GB; ti
 corbul capabilities [--json]                   # what this build can and cannot do (alias: corbul features)
 ```
 
-Οι ταχύτητες είναι εκτιμήσεις, όχι μετρήσεις του μοντέλου σας. Το `ENGINE_SIMD` επιβάλλει έναν πυρήνα, το `ENGINE_REPRODUCIBLE=1` ενεργοποιεί την αναπαραγώγιμη λειτουργία, το `ENGINE_BACKEND=cpu|gpu|auto` διαβάζεται από τη βιβλιοθήκη (το `corbul` υπολογίζει πάντα στη CPU).
+Οι ταχύτητες είναι εκτιμήσεις, όχι μετρήσεις του μοντέλου σας. Το `ENGINE_SIMD` επιβάλλει έναν πυρήνα, το `ENGINE_REPRODUCIBLE=1` ενεργοποιεί την αναπαραγώγιμη λειτουργία, το `ENGINE_BACKEND=cpu|gpu|auto` το διαβάζει η βιβλιοθήκη και το `corbul` (το `ENGINE_BACKEND=cpu` κρατά το `corbul` μακριά από την κάρτα γραφικών).
 
 ## Μεγαλύτερο από τη RAM
 

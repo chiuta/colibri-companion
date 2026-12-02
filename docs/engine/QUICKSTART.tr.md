@@ -50,7 +50,7 @@ corbul plan ./my-model --ram-budget 8g --calibrate   # pretend you have 8 GB; ti
 corbul capabilities [--json]                   # what this build can and cannot do (alias: corbul features)
 ```
 
-Hızlar kestirimdir, modelinizin ölçümü değildir. `ENGINE_SIMD` bir çekirdeği (kernel) zorlar, `ENGINE_REPRODUCIBLE=1` tekrarlanabilir kipi açar, `ENGINE_BACKEND=cpu|gpu|auto` kütüphane tarafından okunur (`corbul` her zaman CPU'da hesaplar).
+Hızlar kestirimdir, modelinizin ölçümü değildir. `ENGINE_SIMD` bir çekirdeği (kernel) zorlar, `ENGINE_REPRODUCIBLE=1` tekrarlanabilir kipi açar, `ENGINE_BACKEND=cpu|gpu|auto` kitaplık ve `corbul` tarafından okunur (`ENGINE_BACKEND=cpu`, `corbul`'u grafik kartından uzak tutar).
 
 ## RAM'den büyük
 

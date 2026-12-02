@@ -50,7 +50,7 @@ corbul plan ./my-model --ram-budget 8g --calibrate   # ŝajnigu, ke vi havas 8 G
 corbul capabilities [--json]                   # kion ĉi tiu konstruo povas kaj ne povas (alinomo: corbul features)
 ```
 
-Rapidoj estas taksoj, ne mezuroj de via modelo. `ENGINE_SIMD` devigas kernon, `ENGINE_REPRODUCIBLE=1` ŝaltas la reproduktan reĝimon, `ENGINE_BACKEND=cpu|gpu|auto` estas legata de la biblioteko (`corbul` ĉiam komputas sur la CPU).
+Rapidoj estas taksoj, ne mezuroj de via modelo. `ENGINE_SIMD` devigas kernon, `ENGINE_REPRODUCIBLE=1` ŝaltas la reproduktan reĝimon, `ENGINE_BACKEND=cpu|gpu|auto` estas legata de la biblioteko kaj de `corbul` (`ENGINE_BACKEND=cpu` tenas `corbul` for de la grafika karto).
 
 ## Pli granda ol la RAM
 
