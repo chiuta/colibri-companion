@@ -42,6 +42,10 @@ Aplikacja nie zawiera colibri. Uruchamia polecenia JSON colibri (`setup --list -
 
 **Nowość w alpha.27:** Gemma 4 czyta teraz pytanie we fragmentach do 256 tokenów zamiast token po tokenie i trzyma na dysku stan długiego tekstu, aby kolejne pytanie o niego nie czytało go od nowa. `corbul bench` mierzy szybkość czytania i pisania na twoim komputerze. Dotąd zmierzono tylko na jednej macierzy małego komputera, nie na prawdziwym modelu. Nowość w alpha.27: przy długim pytaniu aplikacja na pierwszych kawałkach wypróbowuje kartę graficzną i procesor, zostawia szybszą stronę i wyłącza kartę, jeśli jej odpowiedź różni się od odpowiedzi procesora; `CORBUL_PREFILL_DEVICE=gpu` lub `=cpu` wymusza jedną stronę. O ile jest to szybsze na prawdziwym komputerze, jeszcze nie zmierzono.
 
+![corbul bench](assets/bench.svg)
+
+*Zmierzone, nie oszacowane: `corbul bench` na czterech prawdziwych modelach, na małym komputerze z 2 rdzeniami bez karty graficznej (alpha.27). Jedno uruchomienie na model; to nie porównanie z innymi programami. Szczegóły: docs/BENCHMARKS.md.*
+
 ## corbul: silnik clean-room (alfa)
 
 Poza aplikacją desktopową repozytorium zawiera silnik wnioskowania napisany od zera w Rust oraz `corbul` — jego wiersz poleceń i serwer lokalny (style OpenAI, Ollama i Anthropic, z interfejsem webowym pod `/`). Nie zastępuje on colibri w aplikacji.

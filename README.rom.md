@@ -42,6 +42,10 @@ I aplikacija ni si le colibri andre. Startil e JSON komande le colibri (`setup -
 
 **Neve ando alpha.27:** Gemma 4 akana cinel o puchipen ando kotora ji ki 256 tokenura, na jekh token jekhe-jekhe, thaj rakhel pe disko o than le baro lekhipnasko, so o aver puchipen pe leste te na cinel les pale. `corbul bench` maril sar sigo cinel thaj ladinel pe ti kompjuteri. Maripen dino dur numa pe jekh matritsa pe jekh cikno kompjuteri, na pe chacho model. Neve ando alpha.27: kana si bari puchipe i aplikacija probil pe e angluno kotora haj e grafikani karta haj o procesori, rakhel e maj zoralo thaj mudarel i karta te lakoro ćaćipen si aver katar o procesori; `CORBUL_PREFILL_DEVICE=gpu` vaj `=cpu` zorarel jekh rig. Keci maj zoralo si pe ćaćimos kompjutera, ni mothodilo hari.
 
+![corbul bench](assets/bench.svg)
+
+*Mothodilo, na ginadilo: `corbul bench` pe štar ćaće modelurja, pe mikli kompjutera le 2 kokalenca bi grafikane kartako (alpha.27). Jekh kerdipen vaś o model; na si paruvipen aver programencar. Detalja: docs/BENCHMARKS.md.*
+
 ## corbul: o motori „clean-room” (alfa)
 
 Avri andar i desktop aplikacija, o repozitorjo si les jekh motori vaš inferenca ramome katar o začetko ande Rust, thaj `corbul`, lesko linija de komande thaj lokalo server (stilurja OpenAI, Ollama thaj Anthropic, le web interfejsosa ko `/`). Ni thol colibri ande aplikacija.

@@ -846,6 +846,7 @@ video::cue{font:600 22px Inter,sans-serif;background:rgba(0,0,0,.78);color:#fff}
 /* features */
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
 .feat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:26px;transition:transform .2s,box-shadow .2s}
+.bench{margin:28px auto 0;max-width:760px;text-align:center}.bench img{max-width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:var(--r)}.bench figcaption{margin-top:8px;color:var(--muted);font-size:14px}
 .feat:hover{transform:translateY(-4px);box-shadow:var(--shadow)}
 .feat svg{width:34px;height:34px;color:var(--teal);margin-bottom:14px}
 .feat h3{font-size:19px;margin-bottom:6px}
@@ -1089,6 +1090,7 @@ dialog img{border-radius:14px;width:100%}
     <div class="feat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg><h3 data-i="cb_5_t">In the app: download, engine switch, folder dialog</h3><p data-i="cb_5_d">Each model recommended for corbul has a download button (needs Python 3.10 or newer) that resumes, checks sizes and can be cancelled. An engine switch picks corbul or colibri for a .gguf. A system folder dialog and a scan of your archive folder list your models. corbul answers on the address from Settings (default http://127.0.0.1:8000), so CartaColibri sees it. HQQ view_as_float files open. Not yet verified: a real desktop, a download from Hugging Face itself, speed on a graphics card.</p></div>
     <div class="feat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><h3 data-i="cb_6_t">Reads long questions much faster</h3><p data-i="cb_6_d">Gemma 4 now reads your question in pieces of up to 256 tokens instead of one token at a time, and keeps the state of a long text on disk so the next question about it does not read it again. `corbul bench` measures reading and writing speed on your computer. Measured so far only on one matrix of a small computer, not on a real model.</p></div>
   </div>
+  <figure class="bench"><img src="assets/bench.svg" alt="corbul bench: tokens/s" loading="lazy" width="760" height="330"><figcaption data-i="cb_bench">Measured, not estimated: corbul bench on four real models, on a small 2-core computer without a graphics card (alpha.27). One run per model; not a comparison with other programs. Details: docs/BENCHMARKS.md.</figcaption></figure>
   <p class="vnote" data-i="cb_note">Speeds are estimates; nothing was benchmarked. The command list and every limit are in docs/engine (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); run corbul capabilities for the limits of the program you have. Translations of those pages are still being prepared.</p>
   <p><a href="https://github.com/chiuta/colibri-companion/blob/main/docs/engine/ENGINE.md" data-i="cb_link">Read the engine documentation</a></p>
 </div></section>

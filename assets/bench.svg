@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" role="img" aria-label="corbul bench: reading and writing speed, tokens per second, four real models, 2-core computer without graphics card">
+<style>text{font-family:system-ui,Segoe UI,Arial,sans-serif;font-size:14px;fill:#1f2933}.t{font-size:16px;font-weight:600}.g{stroke:#d5dbe1;stroke-width:1}.m{font-size:12px;fill:#5b6770}@media(prefers-color-scheme:dark){text{fill:#e6eaee}.m{fill:#9aa6b0}.g{stroke:#3a444d}}</style>
+<text class="t" x="190" y="26">corbul bench · tokens/s</text>
+<line class="g" x1="190.0" y1="42" x2="190.0" y2="282"/><text class="m" x="190.0" y="300" text-anchor="middle">0</text>
+<line class="g" x1="307.77777777777777" y1="42" x2="307.77777777777777" y2="282"/><text class="m" x="307.77777777777777" y="300" text-anchor="middle">10</text>
+<line class="g" x1="425.55555555555554" y1="42" x2="425.55555555555554" y2="282"/><text class="m" x="425.55555555555554" y="300" text-anchor="middle">20</text>
+<line class="g" x1="543.3333333333334" y1="42" x2="543.3333333333334" y2="282"/><text class="m" x="543.3333333333334" y="300" text-anchor="middle">30</text>
+<line class="g" x1="661.1111111111111" y1="42" x2="661.1111111111111" y2="282"/><text class="m" x="661.1111111111111" y="300" text-anchor="middle">40</text>
+<rect x="520" y="12" width="12" height="12" fill="#0e8f8a"/><text x="538" y="23">read</text><rect x="600" y="12" width="12" height="12" fill="#d98a1f"/><text x="618" y="23">write</text>
+<text x="180" y="72" text-anchor="end">SmolLM2 360M · Q8_0</text>
+<rect x="190" y="50" width="477.0" height="20" rx="3" fill="#0e8f8a"/><text x="673.0" y="65">40.5</text>
+<rect x="190" y="74" width="96.6" height="20" rx="3" fill="#d98a1f"/><text x="292.6" y="89">8.2</text>
+<text x="180" y="132" text-anchor="end">Qwen3 0.6B · Q8_0</text>
+<rect x="190" y="110" width="295.6" height="20" rx="3" fill="#0e8f8a"/><text x="491.6" y="125">25.1</text>
+<rect x="190" y="134" width="57.7" height="20" rx="3" fill="#d98a1f"/><text x="253.7" y="149">4.9</text>
+<text x="180" y="192" text-anchor="end">Llama 3.2 1B · Q8_0</text>
+<rect x="190" y="170" width="148.4" height="20" rx="3" fill="#0e8f8a"/><text x="344.4" y="185">12.6</text>
+<rect x="190" y="194" width="30.6" height="20" rx="3" fill="#d98a1f"/><text x="226.6" y="209">2.6</text>
+<text x="180" y="252" text-anchor="end">Gemma 4 E2B · Q4_K_M</text>
+<rect x="190" y="230" width="104.8" height="20" rx="3" fill="#0e8f8a"/><text x="300.8" y="245">8.9</text>
+<rect x="190" y="254" width="10.6" height="20" rx="3" fill="#d98a1f"/><text x="206.6" y="269">0.9</text>
+<text class="m" x="190" y="322">2 cores, AVX-512, no graphics card · prompt of 128 tokens · corbul alpha.27</text></svg>

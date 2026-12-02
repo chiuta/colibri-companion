@@ -34,6 +34,10 @@ A aplicação não inclui o colibri. Executa os comandos JSON do colibri (`setup
 
 **Novidade na alpha.27:** O Gemma 4 lê agora a sua pergunta em blocos de até 256 tokens em vez de um token de cada vez e guarda em disco o estado de um texto longo, para que a pergunta seguinte sobre ele não o releia. `corbul bench` mede a velocidade de leitura e de escrita no seu computador. Medido até agora apenas numa matriz de um computador pequeno, não num modelo real. Novidade da alpha.27: numa pergunta longa a aplicação experimenta a placa gráfica e o processador nos primeiros pedaços, fica com o mais rápido e desliga a placa se a resposta dela diferir da do processador; `CORBUL_PREFILL_DEVICE=gpu` ou `=cpu` força um dos lados. Quão mais rápido é num computador real ainda não foi medido.
 
+![corbul bench](assets/bench.svg)
+
+*Medido, não estimado: `corbul bench` em quatro modelos reais, num computador pequeno de 2 núcleos sem placa gráfica (alpha.27). Uma execução por modelo; não é uma comparação com outros programas. Detalhes: docs/BENCHMARKS.md.*
+
 ## corbul: o motor clean-room (alfa)
 
 Além da aplicação de ambiente de trabalho, o repositório contém um motor de inferência escrito de raiz em Rust, e `corbul`, a sua linha de comandos e servidor local (estilos OpenAI, Ollama e Anthropic, com uma interface web em `/`). Não substitui o colibri na aplicação.

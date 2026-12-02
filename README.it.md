@@ -34,6 +34,10 @@ L'app non include colibri. Esegue i comandi JSON di colibri (`setup --list --jso
 
 **Novità di alpha.27:** Gemma 4 ora legge la domanda a blocchi di al massimo 256 token invece di un token alla volta e conserva su disco lo stato di un testo lungo, così la domanda successiva non lo rilegge. `corbul bench` misura la velocità di lettura e di scrittura sul tuo computer. Misurato finora solo su una matrice di un computer piccolo, non su un modello reale. Novità di alpha.27: per una domanda lunga l'app prova sia la scheda video sia il processore sui primi pezzi, tiene il più veloce e spegne la scheda se la sua risposta differisce da quella del processore; `CORBUL_PREFILL_DEVICE=gpu` o `=cpu` ne impone uno. Quanto sia più veloce su un computer reale non è ancora stato misurato.
 
+![corbul bench](assets/bench.svg)
+
+*Misurato, non stimato: `corbul bench` su quattro modelli reali, su un piccolo computer a 2 core senza scheda video (alpha.27). Una prova per modello; non è un confronto con altri programmi. Dettagli: docs/BENCHMARKS.md.*
+
 ## corbul: il motore clean-room (alpha)
 
 Oltre all'app desktop, il repository contiene un motore di inferenza scritto da zero in Rust e `corbul`, la sua riga di comando e il suo server locale (stili OpenAI, Ollama e Anthropic, con un'interfaccia web su `/`). Non sostituisce colibri nell'app.

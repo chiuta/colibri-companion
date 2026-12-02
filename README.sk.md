@@ -42,6 +42,10 @@ Aplikácia neobsahuje colibri. Spúšťa príkazy JSON programu colibri (`setup 
 
 **Nové v alpha.27:** Gemma 4 teraz číta otázku po častiach do 256 tokenov namiesto token po tokene a uchováva na disku stav dlhého textu, aby ho ďalšia otázka znova nečítala. `corbul bench` zmeria rýchlosť čítania a písania na vašom počítači. Zatiaľ zmerané len na jednej matici malého počítača, nie na skutočnom modeli. Novinka v alpha.27: pri dlhej otázke aplikácia na prvých kusoch vyskúša grafickú kartu aj procesor, ponechá rýchlejšiu stranu a kartu vypne, ak sa jej odpoveď líši od odpovede procesora; `CORBUL_PREFILL_DEVICE=gpu` alebo `=cpu` vynúti jednu stranu. O koľko je to rýchlejšie na skutočnom počítači, zatiaľ nebolo zmerané.
 
+![corbul bench](assets/bench.svg)
+
+*Zmerané, nie odhadnuté: `corbul bench` na štyroch skutočných modeloch, na malom počítači s 2 jadrami bez grafickej karty (alpha.27). Jedno spustenie na model; nie je to porovnanie s inými programami. Podrobnosti: docs/BENCHMARKS.md.*
+
 ## corbul: motor vytvorený „clean-room“ (alfa)
 
 Okrem desktopovej aplikácie obsahuje repozitár inferenčný motor napísaný od základu v jazyku Rust a `corbul`, jeho príkazový riadok a lokálny server (v štýloch OpenAI, Ollama a Anthropic, s webovým rozhraním na `/`). V aplikácii colibri nenahrádza.

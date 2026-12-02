@@ -42,6 +42,10 @@ Aplikacioni nuk e përfshin colibri. Ekzekuton komandat JSON të colibri (`setup
 
 **E re në alpha.27:** Gemma 4 tani e lexon pyetjen në pjesë deri në 256 tokenë, jo një token në herë, dhe e ruan në disk gjendjen e një teksti të gjatë, që pyetja pasuese për të mos e rilexojë. `corbul bench` mat shpejtësinë e leximit dhe të shkrimit në kompjuterin tënd. Deri tani është matur vetëm në një matricë të një kompjuteri të vogël, jo në një model real. E re në alpha.27: për një pyetje të gjatë aplikacioni provon si kartën grafike, ashtu edhe procesorin te copat e para, mban më të shpejtin dhe e fik kartën nëse përgjigjja e saj ndryshon nga ajo e procesorit; `CORBUL_PREFILL_DEVICE=gpu` ose `=cpu` e detyron njërën anë. Sa më i shpejtë është në një kompjuter real nuk është matur ende.
 
+![corbul bench](assets/bench.svg)
+
+*Matur, jo i vlerësuar: `corbul bench` në katër modele reale, në një kompjuter të vogël me 2 bërthama pa kartë grafike (alpha.27). Një ekzekutim për model; nuk është krahasim me programe të tjera. Detaje: docs/BENCHMARKS.md.*
+
 ## corbul: motori clean-room (alfa)
 
 Përveç aplikacionit desktop, depoja përmban një motor inferencë të shkruar nga e para në Rust, dhe `corbul`, linjën e tij të komandave dhe serverin lokal (në stilet OpenAI, Ollama dhe Anthropic, me një ndërfaqe uebi te `/`). Nuk e zëvendëson colibri në aplikacion.

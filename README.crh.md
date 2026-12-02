@@ -42,6 +42,10 @@ Programma colibri’ni içine almay. colibri’niñ JSON komandalarını (`setup
 
 **alpha.27-da yañı:** Gemma 4 endi suálıñıznı bir token yerine 256 tokenge qadar parçalar ile oquy ve uzun metinniñ alını diskte saqlay, onıñ aqqında soñraki suál onı tekrar oqumasın dep. `corbul bench` kompyuteriñizde oqumaq ve yazmaq sür'atini ölçe. Şimdige qadar yalıñız kiçik kompyuterniñ bir matritsasında ölçülgen, hakiki modelde degil. alpha.27'de yañılıq: uzun sualde ilova ilk parçalarda video kartasını da, protsessorını da sınap, tezini saqlay ve kartanıñ cevabı protsessornikinden ayrılsa kartanı ögüşley; `CORBUL_PREFILL_DEVICE=gpu` yaki `=cpu` bir tarafnı mejbur ete. Bunıñ cerçek kompyuterde ne qadar tez olğanı daa ölçülmedi.
 
+![corbul bench](assets/bench.svg)
+
+*Ölçülgen, tahmin etilmegen: `corbul bench` dört cerçek modelde, 2 yadrolı kiçik kompyuterde video kartasız (alpha.27). Model başına bir çalıştırma; başqa programlarnen qarşılaştırma degil. Tafsilât: docs/BENCHMARKS.md.*
+
 ## corbul: temiz-oda motor (alpha)
 
 Masaüstü programmadan ğayrı, repozitoriyada Rust’ta sıfırdan yazılğan inference motorı bar, ve `corbul` — onıñ komanda satırı ve yerli serveri (OpenAI, Ollama ve Anthropic üslüplerinde, `/` adresinde veb interfeys ile). Programmada colibri’niñ yerine keçmey.

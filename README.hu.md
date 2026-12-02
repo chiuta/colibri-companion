@@ -34,6 +34,10 @@ Az alkalmazás nem tartalmazza a colibrit. A colibri JSON-parancsait futtatja (`
 
 **Újdonság az alpha.27-ban:** A Gemma 4 mostantól legfeljebb 256 tokenes darabokban olvassa a kérdést, nem token-token után, és a lemezen tartja egy hosszú szöveg állapotát, így a következő kérdés nem olvassa újra. A `corbul bench` megméri az olvasási és írási sebességet a gépeden. Eddig csak egy mátrixon mértük egy kis gépen, nem valódi modellen. Újdonság az alpha.27-ben: hosszú kérdésnél az alkalmazás az első darabokon a videokártyát és a processzort is kipróbálja, a gyorsabbat tartja meg, és kikapcsolja a kártyát, ha a válasza eltér a processzoréétől; a `CORBUL_PREFILL_DEVICE=gpu` vagy `=cpu` az egyik oldalt kényszeríti. Hogy ez egy valódi gépen mennyivel gyorsabb, azt még nem mértük.
 
+![corbul bench](assets/bench.svg)
+
+*Mért, nem becsült: a `corbul bench` négy valódi modellen, egy kis, 2 magos, videokártya nélküli gépen (alpha.27). Modellenként egy futás; nem összehasonlítás más programokkal. Részletek: docs/BENCHMARKS.md.*
+
 ## corbul: a clean-room motor (alfa)
 
 Az asztali alkalmazás mellett a tároló tartalmaz egy nulláról, Rustban írt következtető motort, valamint a `corbul` programot, annak parancssorát és helyi szerverét (OpenAI-, Ollama- és Anthropic-stílusban, a `/` címen elérhető webes felülettel). Nem váltja le a colibrit az alkalmazásban.

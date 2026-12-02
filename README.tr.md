@@ -42,6 +42,10 @@ Uygulama colibri'yi içermez. colibri'nin JSON komutlarını (`setup --list --js
 
 **alpha.27'da yeni:** Gemma 4 artık sorunuzu token token yerine en çok 256 tokenlik parçalar hâlinde okuyor ve uzun bir metnin durumunu diskte tutuyor; böylece onunla ilgili sonraki soru metni yeniden okumuyor. `corbul bench` bilgisayarınızda okuma ve yazma hızını ölçer. Şimdiye kadar yalnızca küçük bir bilgisayarda tek bir matriste ölçüldü, gerçek bir modelde değil. alpha.27'de yeni: uzun bir soruda uygulama ilk parçalarda hem ekran kartını hem işlemciyi dener, hızlı olanı tutar ve kartın yanıtı işlemcinin yanıtından farklıysa kartı kapatır; `CORBUL_PREFILL_DEVICE=gpu` veya `=cpu` bir tarafı zorlar. Bunun gerçek bir bilgisayarda ne kadar hızlı olduğu henüz ölçülmedi.
 
+![corbul bench](assets/bench.svg)
+
+*Ölçüldü, tahmin edilmedi: `corbul bench` dört gerçek modelde, 2 çekirdekli küçük bir bilgisayarda, ekran kartı olmadan (alpha.27). Model başına tek çalıştırma; başka programlarla karşılaştırma değildir. Ayrıntılar: docs/BENCHMARKS.md.*
+
 ## corbul: temiz oda (clean-room) motoru (alfa)
 
 Masaüstü uygulamasının yanı sıra depo, sıfırdan Rust ile yazılmış bir çıkarım motorunu ve onun komut satırı ile yerel sunucusu olan `corbul`'u (OpenAI, Ollama ve Anthropic biçimleri, `/` adresinde bir web arayüzüyle) içerir. Uygulamada colibri'nin yerini almaz.

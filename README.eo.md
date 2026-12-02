@@ -42,6 +42,10 @@ La aplikaĵo ne inkluzivas colibri. Ĝi rulas la JSON-komandojn de colibri (`set
 
 **Nova en alpha.27:** Gemma 4 nun legas vian demandon en pecoj ĝis 256 ĵetonoj anstataŭ unu ĵetono samtempe kaj konservas sur disko la staton de longa teksto, por ke la sekva demando pri ĝi ne relegu ĝin. `corbul bench` mezuras la rapidon de legado kaj skribado en via komputilo. Ĝis nun mezurite nur sur unu matrico de malgranda komputilo, ne sur reala modelo. Nova en alpha.27: ĉe longa demando la aplikaĵo provas sur la unuaj pecoj kaj la grafikan karton kaj la procesoron, konservas la pli rapidan kaj malŝaltas la karton se ĝia respondo diferencas de tiu de la procesoro; `CORBUL_PREFILL_DEVICE=gpu` aŭ `=cpu` altrudas unu flankon. Kiom pli rapide tio estas sur reala komputilo, ankoraŭ ne estis mezurita.
 
+![corbul bench](assets/bench.svg)
+
+*Mezurite, ne taksite: `corbul bench` je kvar realaj modeloj, sur malgranda komputilo kun 2 kernoj sen grafika karto (alpha.27). Unu ruliĝo por modelo; ne komparo kun aliaj programoj. Detaloj: docs/BENCHMARKS.md.*
+
 ## corbul: la motoro «clean-room» (alfa)
 
 Krom la labortabla aplikaĵo, la deponejo enhavas inferencan motoron verkitan de nulo en Rust, kaj `corbul`, ĝian komandlinion kaj lokan servilon (stiloj de OpenAI, Ollama kaj Anthropic, kun retinterfaco ĉe `/`). Ĝi ne anstataŭas colibri en la aplikaĵo.

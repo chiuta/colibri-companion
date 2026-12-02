@@ -42,6 +42,10 @@ Aplikacija ne uključuje colibri. Pokreće JSON naredbe programa colibri (`setup
 
 **Novo u alpha.27:** Gemma 4 sada čita pitanje u dijelovima do 256 tokena umjesto token po token i čuva na disku stanje dugog teksta kako ga sljedeće pitanje o njemu ne bi ponovno čitalo. `corbul bench` mjeri brzinu čitanja i pisanja na vašem računalu. Do sada izmjereno samo na jednoj matrici malog računala, ne na pravom modelu. Novo u alpha.27: kod dugog pitanja aplikacija na prvim dijelovima isprobava grafičku karticu i procesor, zadržava bržu stranu i isključuje karticu ako se njezin odgovor razlikuje od procesorskog; `CORBUL_PREFILL_DEVICE=gpu` ili `=cpu` nameće jednu stranu. Koliko je to brže na stvarnom računalu još nije izmjereno.
 
+![corbul bench](assets/bench.svg)
+
+*Izmjereno, ne procijenjeno: `corbul bench` na četiri stvarna modela, na malom računalu s 2 jezgre bez grafičke kartice (alpha.27). Jedno pokretanje po modelu; nije usporedba s drugim programima. Pojedinosti: docs/BENCHMARKS.md.*
+
 ## corbul: pogonski sustav izrađen od nule (alfa)
 
 Osim stolne aplikacije, repozitorij sadrži inferencijski pogonski sustav napisan od nule u Rustu i `corbul`, njegov naredbeni redak i lokalni poslužitelj (u stilu OpenAI, Ollama i Anthropic, s web-sučeljem na `/`). Ne zamjenjuje colibri u aplikaciji.

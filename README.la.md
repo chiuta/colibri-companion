@@ -42,6 +42,10 @@ Programma colibri non continet. Mandata JSON colibri (`setup --list --json`, `st
 
 **Novum in alpha.27:** Gemma 4 nunc quaestionem tuam in partibus usque ad CCLVI signa legit, non unum signum simul, et statum longi textus in disco servat, ut proxima de eo quaestio eum non iterum legat. `corbul bench` celeritatem legendi et scribendi in computatro tuo metitur. Adhuc tantum in una matrice parvi computatri mensum est, non in exemplari vero. Novum in alpha.27: in longa quaestione applicatio in primis partibus et tabulam graphicam et processorem temptat, celeriorem servat et tabulam excludit si responsum eius a responso processoris differt; `CORBUL_PREFILL_DEVICE=gpu` vel `=cpu` alterum latus cogit. Quanto celerius id in vero computatro sit, nondum mensum est.
 
+![corbul bench](assets/bench.svg)
+
+*Mensum, non aestimatum: `corbul bench` in quattuor exemplaribus veris, in parvo computatro duorum nucleorum sine tabula graphica (alpha.27). Una cursio per exemplar; non comparatio cum aliis programmatis. Singula: docs/BENCHMARKS.md.*
+
 ## corbul: machina clean-room (alpha)
 
 Praeter programma ipsum, repositorium continet machinam inferentiae ab initio in Rust scriptam, et `corbul`, lineam imperativam et servitorem localem eius (stylis OpenAI, Ollama et Anthropic, cum interfacie interretiali in `/`). Colibri in programmate non substituit.
