@@ -78,7 +78,7 @@ impl Charsmap {
             return bad("the character map is too short");
         }
         let n = u32::from_le_bytes([blob[0], blob[1], blob[2], blob[3]]) as usize;
-        if n % 4 != 0 || 4 + n > blob.len() {
+        if !n.is_multiple_of(4) || 4 + n > blob.len() {
             return bad("the character map's trie does not fit its data");
         }
         let units = blob[4..4 + n]

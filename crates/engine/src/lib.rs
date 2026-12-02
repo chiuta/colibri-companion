@@ -87,6 +87,7 @@ pub mod simd;
 pub mod slicegpu;
 pub mod snapshot;
 pub mod spec;
+pub mod speech;
 pub mod ssm;
 pub mod steer;
 pub mod stream_layers;

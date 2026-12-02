@@ -2571,7 +2571,7 @@ pub fn audio_embeddings(model: &Whisper, mel: &Mel, proj: &AudioProjector) -> Re
 
 #[cfg(test)]
 #[allow(clippy::approx_constant, clippy::unnecessary_cast, clippy::useless_vec)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::collections::HashMap;
 
@@ -2588,7 +2588,7 @@ mod tests {
         }
     }
 
-    fn sine(f: f32, sr: u32, secs: f32, amp: f32) -> Vec<f32> {
+    pub(crate) fn sine(f: f32, sr: u32, secs: f32, amp: f32) -> Vec<f32> {
         (0..(sr as f32 * secs) as usize)
             .map(|i| amp * (2.0 * std::f32::consts::PI * f * i as f32 / sr as f32).sin())
             .collect()
@@ -3436,7 +3436,7 @@ mod tests {
         }
     }
 
-    fn tiny_cfg() -> WhisperConfig {
+    pub(crate) fn tiny_cfg() -> WhisperConfig {
         WhisperConfig {
             n_mels: 8,
             d_model: 16,
@@ -3451,7 +3451,7 @@ mod tests {
             max_target: 24,
         }
     }
-    fn tiny_mel_cfg() -> MelConfig {
+    pub(crate) fn tiny_mel_cfg() -> MelConfig {
         MelConfig {
             sample_rate: 16_000,
             n_fft: 64,
@@ -3558,7 +3558,7 @@ mod tests {
         m
     }
 
-    fn tiny_model(seed: u64) -> Whisper {
+    pub(crate) fn tiny_model(seed: u64) -> Whisper {
         Whisper::load(
             tiny_cfg(),
             &Mem(tiny_tensors(&tiny_cfg(), "model.", seed, false)),

@@ -15,7 +15,7 @@ Companion starts **corbul**, its own engine, for every GGUF that colibri cannot 
 `corbul serve MODEL` answers `/health`, `/v1/models`, `/v1/chat/completions` and `/v1/completions` (also streaming) with the model's own chat template, `stop`, `max_tokens`, `temperature`, `top_p`, `top_k` and `seed`. A conversation that continues the previous one does not read its history again.
 
 ## What it does not do for these models
-Tool calls, structured output, several answers per request, embeddings, context packs (Companion then uses the ordinary chat), image input, several models at once. Gemma 4 is read from `.gguf` only, not from safetensors folders. A GGUF without its own vocabulary can use a `tokenizer.json` placed next to it.
+Tool calls, structured output, several answers per request, embeddings, context packs (Companion then uses the ordinary chat), image and sound input (see `docs/CORBUL.md`), several models at once. Gemma 4 is read from `.gguf` only, not from safetensors folders. A GGUF without its own vocabulary can use a `tokenizer.json` placed next to it.
 
 ## What is not checked
 All of it is tested on **small synthetic models** (their own invariants: caching equals recomputing, sliding windows, shared K/V, routing, quantised experts, the HTTP replies). **Nothing was compared with a real Gemma 4 file.** If the answers of a real file look wrong, run `corbul serve FILE.gguf` yourself and send its output; the first thing to check is the sliding/global pattern and the RoPE tables.

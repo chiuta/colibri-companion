@@ -122,6 +122,10 @@ pub struct App {
     heavy: AtomicUsize,
     /// A BERT-family encoder (`--encoder`): serves `/v1/embeddings` and `/v1/rerank`.
     pub encoder: Option<Arc<companion_engine::bert::Encoder>>,
+    /// A Whisper model (`--whisper`): serves `/v1/audio/transcriptions`.
+    pub stt: Option<Arc<companion_engine::speech::Stt>>,
+    /// A multimodal projector (`--mmproj`): lets chat requests carry `image_url` parts.
+    pub vision: Option<Arc<companion_engine::vision::VisionModel>>,
     packs: std::sync::OnceLock<Result<companion_engine::ctxpack::Shelf, String>>,
 }
 impl App {
@@ -143,12 +147,24 @@ impl App {
             draining: AtomicBool::new(false),
             heavy: AtomicUsize::new(0),
             encoder: None,
+            stt: None,
+            vision: None,
             packs: std::sync::OnceLock::new(),
         }
     }
     /// Serve embeddings and reranking from `e` (its folder name is the model name clients use).
     pub fn with_encoder(mut self, e: companion_engine::bert::Encoder) -> App {
         self.encoder = Some(Arc::new(e));
+        self
+    }
+    /// Accept pictures in chat messages, encoded by `v`.
+    pub fn with_vision(mut self, v: companion_engine::vision::VisionModel) -> App {
+        self.vision = Some(Arc::new(v));
+        self
+    }
+    /// Serve `/v1/audio/transcriptions` from a Whisper model.
+    pub fn with_stt(mut self, s: companion_engine::speech::Stt) -> App {
+        self.stt = Some(Arc::new(s));
         self
     }
     fn next_id(&self) -> u64 {
@@ -675,6 +691,46 @@ fn params(
     })
 }
 
+/// Stands for one picture in a message's text (U+FFFC, the object replacement character); the
+/// picture itself travels in `Req::images`, in the same order.
+const IMAGE_MARK: &str = "\u{FFFC}";
+const MAX_IMAGES: usize = 8;
+
+/// The pictures of a chat request, in message order: `data:` URIs in `image_url` parts.
+fn extract_images(body: &Value) -> Result<Vec<Vec<u8>>, ApiError> {
+    let mut out = vec![];
+    let Some(Value::Array(msgs)) = body.get("messages") else {
+        return Ok(out);
+    };
+    for m in msgs {
+        let Some(Value::Array(parts)) = m.get("content") else {
+            continue;
+        };
+        for p in parts {
+            if p.get("type").and_then(Value::as_str) != Some("image_url") {
+                continue;
+            }
+            let u = p.get("image_url");
+            let url = u
+                .and_then(|u| u.get("url").or(Some(u)))
+                .and_then(Value::as_str)
+                .ok_or_else(|| bad("an `image_url` part needs a `url`"))?;
+            let data = url
+                .strip_prefix("data:")
+                .and_then(|r| r.split_once(";base64,"))
+                .map(|(_, d)| d)
+                .ok_or_else(|| {
+                    bad("images must be sent as `data:image/...;base64,` URIs; the server does not fetch URLs")
+                })?;
+            if out.len() >= MAX_IMAGES {
+                return Err(bad(format!("at most {MAX_IMAGES} images per request")));
+            }
+            out.push(b64_decode(data).ok_or_else(|| bad("an image is not valid base64"))?);
+        }
+    }
+    Ok(out)
+}
+
 fn content_text(v: Option<&Value>) -> Result<String, ApiError> {
     match v {
         None | Some(Value::Null) => Ok(String::new()),
@@ -689,6 +745,9 @@ fn content_text(v: Option<&Value>) -> Result<String, ApiError> {
                         .is_none_or(|t| t == "text") =>
                 {
                     o.get("text").and_then(Value::as_str)
+                }
+                Value::Object(o) if o.get("type").and_then(Value::as_str) == Some("image_url") => {
+                    Some(IMAGE_MARK)
                 }
                 _ => None,
             })
@@ -799,6 +858,8 @@ struct Req {
     quote_lock: bool,
     /// `enable_thinking` of the request (also under `chat_template_kwargs`): reasoning on, off, or the model's own default.
     thinking: Option<bool>,
+    /// Encoded pictures (PNG, JPEG, …) in prompt order; each one is marked by [`IMAGE_MARK`] in the text.
+    images: Vec<Vec<u8>>,
 }
 impl Req {
     fn tools_active(&self) -> bool {
@@ -861,6 +922,16 @@ fn parse_request(app: &App, slot: &Slot, body: &Value, kind: Kind) -> Result<Req
         }
         quote_idx = Some(idx);
     }
+    let images = if kind.chat() && kind != Kind::Anthropic {
+        extract_images(body)?
+    } else {
+        vec![]
+    };
+    if !images.is_empty() && app.vision.is_none() {
+        return Err(bad(
+            "this server has no vision model: start it with --mmproj FILE (a multimodal projector .gguf)",
+        ));
+    }
     let p = params(app, slot, body, kind, extra_stops)?;
     if p.sp.logprobs.is_some() && kind == Kind::OaiChat && p.n > 1 && p.stream { /* allowed: entries carry the choice index */
     }
@@ -886,6 +957,7 @@ fn parse_request(app: &App, slot: &Slot, body: &Value, kind: Kind) -> Result<Req
             .get("enable_thinking")
             .or_else(|| body.get("chat_template_kwargs")?.get("enable_thinking"))
             .and_then(Value::as_bool),
+        images,
     })
 }
 
@@ -1028,6 +1100,54 @@ fn kv_bytes_for(l: &Loaded, tokens: u64) -> u64 {
     (per_token * tokens as f64) as u64
 }
 
+/// Encode the request's pictures and expand each [`IMAGE_MARK`] in `prompt` into as many
+/// `usize::MAX` placeholders as the picture has rows.
+fn embed_pictures(
+    app: &App,
+    slot: &Arc<Slot>,
+    prompt: &[usize],
+    rq: &Req,
+) -> Result<(Vec<usize>, Vec<companion_engine::vision::ImageEmbeds>), ApiError> {
+    let v = app
+        .vision
+        .as_ref()
+        .ok_or_else(|| bad("this server has no vision model (--mmproj)"))?;
+    let mark: Vec<usize> = to_ids(slot.loaded.tok.encode(IMAGE_MARK, false));
+    if mark.is_empty() {
+        return Err(bad(
+            "the model's tokenizer cannot represent the picture marker",
+        ));
+    }
+    let mut embeds = vec![];
+    for bytes in &rq.images {
+        let img =
+            companion_engine::imageio::decode(bytes).map_err(|e| bad(format!("image: {e}")))?;
+        embeds.push(
+            v.embed_image(&img)
+                .map_err(|e| bad(format!("image: {e}")))?,
+        );
+    }
+    let mut out = Vec::with_capacity(prompt.len());
+    let (mut i, mut k) = (0, 0);
+    while i < prompt.len() {
+        if prompt[i..].starts_with(&mark) && k < embeds.len() {
+            out.extend(std::iter::repeat_n(usize::MAX, embeds[k].count));
+            i += mark.len();
+            k += 1;
+        } else {
+            out.push(prompt[i]);
+            i += 1;
+        }
+    }
+    if k != embeds.len() {
+        return Err(bad(format!(
+            "found {k} picture markers in the prompt for {} images (the chat template must keep the content text)",
+            embeds.len()
+        )));
+    }
+    Ok((out, embeds))
+}
+
 #[allow(clippy::too_many_arguments)]
 fn generate(
     app: &App,
@@ -1041,6 +1161,18 @@ fn generate(
 ) -> Result<Outcome, ApiError> {
     let m = &slot.loaded.model;
     let ctx = m.spec.context as usize;
+    // pictures: encode them and widen the prompt by their rows (marked MAX) so every length check below counts them
+    let (widened, embeds) = if rq.images.is_empty() {
+        (None, vec![])
+    } else {
+        let (w, e) = embed_pictures(app, slot, prompt, rq)?;
+        (Some(w), e)
+    };
+    let full: &[usize] = widened.as_deref().unwrap_or(prompt);
+    // what the samplers see as history: the words, not the picture rows
+    let words: Vec<usize> = full.iter().copied().filter(|t| *t != usize::MAX).collect();
+    let (prompt, hist): (&[usize], &[usize]) =
+        (full, if widened.is_some() { &words } else { full });
     if prompt.len() >= ctx {
         return Err(bad(format!(
             "the prompt is {} tokens but the context window is {ctx}",
@@ -1124,7 +1256,17 @@ fn generate(
     let mut st = gate
         .take()
         .unwrap_or_else(|| m.new_state_with(slot.loaded.kv));
-    let logits = m.prefill_cached(&mut st, prompt).map_err(model_error)?;
+    let logits = if embeds.is_empty() {
+        m.prefill_cached(&mut st, prompt).map_err(model_error)?
+    } else {
+        // a picture's rows are not tokens, so nothing before one can be taken from the cache
+        st.reset();
+        let pieces =
+            companion_engine::vision::pieces_from_placeholders(prompt, usize::MAX, &embeds, true)
+                .map_err(|e| bad(e.to_string()))?;
+        companion_engine::vision::forward_pieces(m, &mut st, &pieces)
+            .map_err(|e| server_err(e.to_string()))?
+    };
     let base = if rq.p.n > 1 {
         Some(st.fork().map_err(model_error)?)
     } else {
@@ -1149,7 +1291,7 @@ fn generate(
                 slot,
                 &mut st,
                 logits.clone(),
-                prompt,
+                hist,
                 &sp,
                 names.clone(),
                 cons,
@@ -1169,7 +1311,7 @@ fn generate(
                 slot,
                 &mut other,
                 logits.clone(),
-                prompt,
+                hist,
                 &sp,
                 names.clone(),
                 cons,
@@ -1861,6 +2003,7 @@ fn route(
                 | "/api/embeddings"
                 | "/v1/rerank"
                 | "/rerank"
+                | "/v1/audio/transcriptions"
                 | "/v1/packs/complete"
         ) {
         if let Some(k) = who
@@ -2053,7 +2196,7 @@ fn route(
                 let l = &s.loaded;
                 out.json(200, &json!({"model": s.name, "total_slots": 1, "bos_token": l.bos, "eos_token": l.eos, "chat_template": l.builtin.name(),
                     "n_ctx": l.model.spec.context, "n_vocab": l.model.spec.vocab, "default_generation_settings": {"n_ctx": l.model.spec.context, "params": {"temperature": app.cfg.temperature, "top_p": app.cfg.top_p, "top_k": app.cfg.top_k, "n_predict": app.cfg.max_tokens}},
-                    "modalities": {"vision": false, "audio": false}, "build_info": format!("corbul {}", env!("CARGO_PKG_VERSION")), "tools": true}));
+                    "modalities": {"vision": app.vision.is_some(), "audio": app.stt.is_some()}, "build_info": format!("corbul {}", env!("CARGO_PKG_VERSION")), "tools": true}));
             }
             Err(e) => fail(e),
         },
@@ -2132,6 +2275,7 @@ fn route(
                         quote_idx: None,
                         quote_lock: false,
                         thinking: None,
+                        images: vec![],
                     };
                     render_chat(&s, &chat_messages(&s, &rq), &rq.tools, rq.thinking)
                 };
@@ -2148,6 +2292,10 @@ fn route(
                 Err(e) => fail(e),
             }
         }
+        ("POST", "/v1/audio/transcriptions") => match transcriptions(app, req) {
+            Ok(v) => out.json(200, &v),
+            Err(e) => fail(e),
+        },
         ("POST", "/v1/rerank" | "/rerank") => match rerank(app, req, who) {
             Ok(v) => out.json(200, &v),
             Err(e) => fail(e),
@@ -2663,6 +2811,113 @@ fn rerank(app: &App, req: &http::Request, who: &Principal) -> Result<Value, ApiE
     )
 }
 
+/// Standard base64 (RFC 4648, padding optional, whitespace ignored).
+fn b64_decode(s: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(s.len() / 4 * 3);
+    let (mut acc, mut bits) = (0u32, 0);
+    for c in s.bytes() {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' | b'-' => 62,
+            b'/' | b'_' => 63,
+            b'=' | b' ' | b'\n' | b'\r' | b'\t' => continue,
+            _ => return None,
+        };
+        acc = (acc << 6) | v as u32;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+            acc &= (1 << bits) - 1;
+        }
+    }
+    Some(out)
+}
+
+/// The parts of a `multipart/form-data` body: (field name, bytes).
+fn multipart_parts(content_type: &str, body: &[u8]) -> Option<Vec<(String, Vec<u8>)>> {
+    let boundary = content_type
+        .split(';')
+        .filter_map(|p| p.trim().strip_prefix("boundary="))
+        .next()?
+        .trim_matches('"');
+    let delim = format!("--{boundary}").into_bytes();
+    let find = |h: &[u8], n: &[u8], from: usize| {
+        h.get(from..)?
+            .windows(n.len())
+            .position(|w| w == n)
+            .map(|p| p + from)
+    };
+    let mut parts = vec![];
+    let mut at = find(body, &delim, 0)?;
+    loop {
+        let start = at + delim.len();
+        if body.get(start..start + 2) == Some(b"--") {
+            break;
+        }
+        let next = find(body, &delim, start)?;
+        let part = &body[start..next];
+        let part = part.strip_prefix(b"\r\n").unwrap_or(part);
+        let split = find(part, b"\r\n\r\n", 0)?;
+        let head = String::from_utf8_lossy(&part[..split]).to_string();
+        let data = part[split + 4..]
+            .strip_suffix(b"\r\n")
+            .unwrap_or(&part[split + 4..]);
+        let name = head
+            .split("name=\"")
+            .nth(1)
+            .and_then(|r| r.split('"').next())
+            .unwrap_or("")
+            .to_string();
+        parts.push((name, data.to_vec()));
+        at = next;
+    }
+    Some(parts)
+}
+
+/// `/v1/audio/transcriptions`: a WAV file as `multipart/form-data` (`file`, optional `language`,
+/// `response_format` json|text), as a JSON body (`file` or `audio` in base64), or as the raw body.
+fn transcriptions(app: &App, req: &http::Request) -> Result<Value, ApiError> {
+    let Some(stt) = &app.stt else {
+        return Err(bad(
+            "transcription needs a speech model: start the server with --whisper FOLDER",
+        ));
+    };
+    let ct = req.header("content-type").unwrap_or("");
+    let (audio, language) = if ct.starts_with("multipart/form-data") {
+        let parts =
+            multipart_parts(ct, &req.body).ok_or_else(|| bad("malformed multipart body"))?;
+        let field = |n: &str| parts.iter().find(|(k, _)| k == n).map(|(_, v)| v.clone());
+        let file = field("file").ok_or_else(|| bad("the form has no `file` field"))?;
+        let lang = field("language").map(|v| String::from_utf8_lossy(&v).trim().to_string());
+        (file, lang)
+    } else if ct.starts_with("application/json") {
+        let b = body_json(req)?;
+        let enc = b
+            .get("file")
+            .or_else(|| b.get("audio"))
+            .and_then(Value::as_str)
+            .ok_or_else(|| bad("give the WAV as base64 in `file`"))?;
+        let enc = enc
+            .split_once(',')
+            .filter(|(h, _)| h.starts_with("data:"))
+            .map_or(enc, |(_, d)| d);
+        let bytes = b64_decode(enc).ok_or_else(|| bad("`file` is not valid base64"))?;
+        (
+            bytes,
+            b.get("language").and_then(Value::as_str).map(String::from),
+        )
+    } else {
+        (req.body.clone(), query_param(req, "language"))
+    };
+    let text = stt
+        .transcribe_wav(&audio, language.as_deref())
+        .map_err(bad)?;
+    Ok(json!({"text": text}))
+}
+
 fn count_tokens(app: &App, req: &http::Request, who: &Principal) -> Result<usize, ApiError> {
     let body = body_json(req)?;
     let slot = slot_for(app, who, body.get("model").and_then(Value::as_str))?;
@@ -2893,6 +3148,108 @@ fn completion(
 
 #[cfg(test)]
 mod tests {
+
+    fn start_with_vision() -> (Handle, std::path::PathBuf) {
+        use companion_engine::vision::{VisionModel, VisionSpec};
+        let d = tmpdir("serve-vision");
+        write_model(&d, true);
+        let loaded = load(&d, &LoadCfg::default()).unwrap();
+        let hidden = loaded.model.spec.hidden as usize;
+        let cfg = ServeConfig {
+            port: 0,
+            max_tokens: 4,
+            temperature: 0.0,
+            ..ServeConfig::default()
+        };
+        let v = VisionModel::random(VisionSpec::clip(8, 4, 16, 1, 2, 32), hidden, 5).unwrap();
+        (
+            spawn(Arc::new(App::new(loaded, cfg).with_vision(v))).unwrap(),
+            d,
+        )
+    }
+
+    fn png_uri() -> String {
+        let img = companion_engine::imageio::Image {
+            width: 8,
+            height: 8,
+            rgb: (0..8 * 8 * 3).map(|i| (i * 7 % 251) as u8).collect(),
+        };
+        format!(
+            "data:image/png;base64,{}",
+            b64(&companion_engine::imageio::encode_png(&img))
+        )
+    }
+
+    #[test]
+    fn a_picture_in_a_chat_message_reaches_the_model() {
+        let (h, d) = start_with_vision();
+        let body = |uri: &str| {
+            json!({"model":"x","max_tokens":3,"temperature":0,"messages":[{"role":"user","content":[
+                {"type":"text","text":"What is this? "},
+                {"type":"image_url","image_url":{"url":uri}}]}]})
+            .to_string()
+        };
+        let r = post(h.addr, "/v1/chat/completions", &body(&png_uri()), "");
+        assert_eq!(r.status, 200, "{}", r.text());
+        let j = r.json();
+        // the prompt counts the picture's rows (a 2x2 patch grid, with the class token)
+        assert!(j["usage"]["prompt_tokens"].as_u64().unwrap() >= 4, "{j}");
+        // the same picture twice gives the same answer
+        let again = post(h.addr, "/v1/chat/completions", &body(&png_uri()), "").json();
+        assert_eq!(j["choices"][0]["message"], again["choices"][0]["message"]);
+        // remote URLs and broken data are refused with a plain message
+        let r = post(
+            h.addr,
+            "/v1/chat/completions",
+            &body("http://example.com/a.png"),
+            "",
+        );
+        assert_eq!(r.status, 400);
+        assert!(r.text().contains("data:"), "{}", r.text());
+        let r = post(
+            h.addr,
+            "/v1/chat/completions",
+            &body("data:image/png;base64,AAAA"),
+            "",
+        );
+        assert_eq!(r.status, 400, "{}", r.text());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_picture_without_a_projector_is_refused_not_ignored() {
+        let (h, d) = start(None, |_| {});
+        let b = json!({"model":"x","messages":[{"role":"user","content":[
+            {"type":"image_url","image_url":{"url":png_uri()}}]}]})
+        .to_string();
+        let r = post(h.addr, "/v1/chat/completions", &b, "");
+        assert_eq!(r.status, 400);
+        assert!(r.text().contains("--mmproj"), "{}", r.text());
+        // and transcription says what it needs
+        let r = post(h.addr, "/v1/audio/transcriptions", "{}", "");
+        assert_eq!(r.status, 400);
+        assert!(r.text().contains("--whisper"), "{}", r.text());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn base64_and_multipart_are_parsed() {
+        assert_eq!(b64_decode("aGVsbG8=").unwrap(), b"hello");
+        assert_eq!(b64_decode("aGVs\nbG8").unwrap(), b"hello");
+        assert!(b64_decode("a*b").is_none());
+        let body = b"--XX\r\nContent-Disposition: form-data; name=\"language\"\r\n\r\nro\r\n--XX\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.wav\"\r\n\r\nRIFF\r\n\x00\r\n--XX--\r\n";
+        let p = multipart_parts("multipart/form-data; boundary=XX", body).unwrap();
+        assert_eq!(p.len(), 2);
+        assert_eq!(
+            (p[0].0.as_str(), p[0].1.as_slice()),
+            ("language", &b"ro"[..])
+        );
+        assert_eq!(
+            (p[1].0.as_str(), p[1].1.as_slice()),
+            ("file", &b"RIFF\r\n\x00"[..])
+        );
+        assert!(multipart_parts("multipart/form-data", body).is_none());
+    }
     use super::*;
     use crate::load::testkit::*;
     use crate::load::{LoadCfg, load};
@@ -3314,8 +3671,11 @@ mod tests {
             400
         );
         // content given as a list of parts works
-        let parts = r#"{"messages":[{"role":"user","content":[{"type":"text","text":"a"},{"type":"image_url","image_url":{}},{"type":"text","text":"b"}]}],"max_tokens":2,"temperature":0}"#;
+        let parts = r#"{"messages":[{"role":"user","content":[{"type":"text","text":"a"},{"type":"refusal","refusal":"x"},{"type":"text","text":"b"}]}],"max_tokens":2,"temperature":0}"#;
         assert_eq!(p(parts).status, 200);
+        // a picture part without a projector is an error, not silently dropped
+        let pic = r#"{"messages":[{"role":"user","content":[{"type":"image_url","image_url":{"url":"data:image/png;base64,AAAA"}}]}],"max_tokens":2}"#;
+        assert_eq!(p(pic).status, 400);
         assert_eq!(
             raw(
                 h.addr,

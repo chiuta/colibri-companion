@@ -1471,7 +1471,11 @@ pub const CAPABILITIES: &[(&str, &str, &str)] = &[
             "the engine-gpu crate exists but corbul does not run on it (build with --features gpu for the report in `doctor`)"
         },
     ),
-    ("vision / audio inputs", "no", "text only"),
+    (
+        "image and sound inputs",
+        "yes",
+        "`serve --mmproj FILE.gguf`: chat messages may carry `image_url` parts (data: URIs; CLIP-style projectors, rows spliced into the prompt); `serve --whisper FOLDER`: POST `/v1/audio/transcriptions` (WAV only; multipart, JSON base64 or raw body). Pipelines checked on small random models only, never on a real projector or Whisper checkpoint; images work for the plain text-model path, not for the Gemma 4 / family servers",
+    ),
     (
         "embeddings endpoints",
         "yes",

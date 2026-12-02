@@ -459,7 +459,11 @@ fn serve_cmd(args: &Args) -> Result<(), String> {
         ctx: args.num::<usize>("ctx")?.filter(|c| *c > 0),
     };
     let models_dir = args.get("models-dir").map(PathBuf::from);
-    if args.pos.is_empty() && models_dir.is_none() && args.get("encoder").is_none() {
+    if args.pos.is_empty()
+        && models_dir.is_none()
+        && args.get("encoder").is_none()
+        && args.get("whisper").is_none()
+    {
         return Err("serve: give a model, --models-dir DIR, or --encoder FOLDER".into());
     }
     let mut cfg = ServeConfig::default();
@@ -541,6 +545,22 @@ fn serve_cmd(args: &Args) -> Result<(), String> {
         }
         None => None,
     };
+    let stt = match args.get("whisper") {
+        Some(p) => {
+            let s = companion_engine::speech::Stt::open(Path::new(p))
+                .map_err(|e| format!("--whisper: {e}"))?;
+            eprintln!(
+                "speech model {p} ({})",
+                if s.multilingual() {
+                    "multilingual"
+                } else {
+                    "English only"
+                }
+            );
+            Some(s)
+        }
+        None => None,
+    };
     let registry = match args.pos.first() {
         Some(_) => {
             let l = open_model(args)?;
@@ -571,7 +591,7 @@ fn serve_cmd(args: &Args) -> Result<(), String> {
             .ok_or_else(|| format!("--alias: `{a}` is not NAME=MODEL"))?;
         registry.alias(alias.trim(), target.trim())?;
     }
-    if registry.is_empty() && encoder.is_none() {
+    if registry.is_empty() && encoder.is_none() && stt.is_none() {
         return Err("no models found".into());
     }
     if let Some(d) = args.get("default-model") {
@@ -584,6 +604,15 @@ fn serve_cmd(args: &Args) -> Result<(), String> {
     let mut app = App::with_registry(registry, cfg);
     if let Some(e) = encoder {
         app = app.with_encoder(e);
+    }
+    if let Some(s) = stt {
+        app = app.with_stt(s);
+    }
+    if let Some(p) = args.get("mmproj") {
+        let v = companion_engine::vision::VisionModel::open_gguf(Path::new(p))
+            .map_err(|e| format!("--mmproj: {e}"))?;
+        eprintln!("vision projector {p}");
+        app = app.with_vision(v);
     }
     let app = Arc::new(app);
     let h = serve::spawn(app).map_err(|e| format!("cannot listen: {e}"))?;
