@@ -855,6 +855,34 @@ fn powershell(script: &str) -> Option<String> {
     )
 }
 
+/// PowerShell takes a second or more to start (longer while an antivirus scans it) and one
+/// start of the program asks for the hardware several times, so a successful answer is kept for
+/// `keep`: for good for things that never change while the program runs (the processor, the
+/// graphics cards), a short while for the free memory. A failed run is not remembered.
+fn powershell_cached(script: &'static str, keep: Duration) -> Option<String> {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    use std::time::Instant;
+    type Memo = Mutex<HashMap<&'static str, (Instant, String)>>;
+    static MEMO: OnceLock<Memo> = OnceLock::new();
+    let memo = MEMO.get_or_init(Default::default);
+    if let Ok(m) = memo.lock()
+        && let Some((at, text)) = m.get(script)
+        && at.elapsed() < keep
+    {
+        return Some(text.clone());
+    }
+    let text = powershell(script)?;
+    if let Ok(mut m) = memo.lock() {
+        m.insert(script, (Instant::now(), text.clone()));
+    }
+    Some(text)
+}
+
+/// Long enough to be "for good" within one run of the program.
+const FOR_GOOD: Duration = Duration::from_secs(60 * 60 * 24);
+const MEMORY_KEEP: Duration = Duration::from_secs(20);
+
 fn probe_windows(p: &mut HardwareProfile) {
     if let Some(n) = std::env::var("NUMBER_OF_PROCESSORS")
         .ok()
@@ -863,7 +891,7 @@ fn probe_windows(p: &mut HardwareProfile) {
         p.cpu.logical = n;
     }
     p.cpu.model = std::env::var("PROCESSOR_IDENTIFIER").ok();
-    let cpu = powershell(PS_CPU).or_else(|| {
+    let cpu = powershell_cached(PS_CPU, FOR_GOOD).or_else(|| {
         run_cmd(
             "wmic",
             &[
@@ -890,7 +918,7 @@ fn probe_windows(p: &mut HardwareProfile) {
         p.caches.l2 = w.l2_kb.map(|k| k * 1024);
         p.caches.l3 = w.l3_kb.map(|k| k * 1024);
     }
-    let mem = powershell(PS_MEM).or_else(|| {
+    let mem = powershell_cached(PS_MEM, MEMORY_KEEP).or_else(|| {
         run_cmd(
             "wmic",
             &[
@@ -934,7 +962,7 @@ fn probe_gpus(p: &mut HardwareProfile) {
             }
         }
         "windows" => {
-            if let Some(t) = powershell(PS_GPU) {
+            if let Some(t) = powershell_cached(PS_GPU, FOR_GOOD) {
                 for g in parse_win_gpus(&t) {
                     if !(g.kind == GpuKind::Nvidia
                         && gpus.iter().any(|x| x.kind == GpuKind::Nvidia))
