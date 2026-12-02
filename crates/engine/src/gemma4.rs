@@ -914,8 +914,8 @@ impl Gemma4Model {
     }
 
     /// `out[t] = W · x[t]` for `b` token vectors (`out` is `b × rows`). A matrix that lives on the
-    /// device is applied token by token there (it is read from the card's own memory); every other
-    /// matrix is read once for the whole batch, which is what makes prefill faster than `b` steps.
+    /// device is applied there for the whole piece (a few dispatches); every other matrix is read once
+    /// for the whole batch on the CPU, which is what makes prefill faster than `b` steps.
     #[allow(clippy::too_many_arguments)]
     fn mm(
         &self,
@@ -927,23 +927,12 @@ impl Gemma4Model {
         out: &mut [f32],
         yt: &mut Vec<f32>,
     ) -> Result<(), ModelError> {
+        debug_assert_eq!(out.len(), b * rows);
         if let Some(a) = &self.accel {
             let head = self.head.as_ref().unwrap_or(&self.embed);
-            if a.try_matvec(
-                key_of(w),
-                std::ptr::eq(w, head),
-                cols,
-                &x[..cols],
-                &mut out[..rows],
-            ) {
-                for t in 1..b {
-                    self.mv(
-                        w,
-                        cols,
-                        &x[t * cols..(t + 1) * cols],
-                        &mut out[t * rows..(t + 1) * rows],
-                    )?;
-                }
+            // a matrix on the device takes the whole piece in a few dispatches; if the device
+            // fails (it is then switched off for good) the CPU does it below
+            if a.try_matmat(key_of(w), std::ptr::eq(w, head), cols, x, b, out) {
                 return Ok(());
             }
         }
@@ -963,17 +952,10 @@ impl Gemma4Model {
         out: &mut [f32],
         yt: &mut Vec<f32>,
     ) -> Result<(), ModelError> {
-        if dev.is_some() && self.accel.is_some() {
-            for t in 0..n {
-                mv_res(
-                    self.accel.as_ref(),
-                    w,
-                    dev,
-                    cols,
-                    &x[t * cols..(t + 1) * cols],
-                    &mut out[t * rows..(t + 1) * rows],
-                )?;
-            }
+        debug_assert_eq!(out.len(), n * rows);
+        if let (Some(a), Some(r)) = (&self.accel, dev)
+            && a.try_resident_matmat(r, cols, x, n, out)
+        {
             return Ok(());
         }
         w.matmat(cols, x, n, out, yt)
@@ -2070,7 +2052,8 @@ mod tests {
         let mut m = owned(&Opt::full());
         let cpu = run(&m, &toks);
         // the start-up check uses one call, then the device "dies" after a few more
-        m.attach_backend(Odd::new(8, 1.0, None));
+        // (a piece goes through the device in a few calls, so the limit is small)
+        m.attach_backend(Odd::new(4, 1.0, None));
         close(&run(&m, &toks), &cpu, 1e-4);
         assert!(m.accel_failure().unwrap().contains("device lost"));
         close(&run(&m, &toks), &cpu, 1e-4);
@@ -2110,7 +2093,7 @@ mod tests {
         let toks: Vec<usize> = (0..9).map(|i| (i * 3 + 1) % V).collect();
         let mut m = owned(&moe_opt());
         let cpu = run(&m, &toks);
-        for ok in [3, 20, 60, 120] {
+        for ok in [2, 3, 5, 9] {
             m.attach_backend(Odd::new(ok, 1.0, None));
             close(&run(&m, &toks), &cpu, 1e-4);
             assert!(m.accel_failure().unwrap().contains("device lost"), "{ok}");

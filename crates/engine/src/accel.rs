@@ -228,6 +228,9 @@ fn weight_ref<'a>(w: &'a Weight, cols: usize, be: Option<&dyn Backend>) -> Optio
     }
 }
 
+/// Tokens sent to the device together (see [`Accel::try_matmat`]).
+const GPU_BATCH: usize = 32;
+
 impl Accel {
     fn run(
         &self,
@@ -255,6 +258,70 @@ impl Accel {
         self.be.write(bx, x)?;
         self.be.matvec(h, bx, bo)?;
         self.be.read(bo, out)
+    }
+
+    /// `b` token vectors through one matrix in groups of [`GPU_BATCH`] (the last group padded with
+    /// zeros), one dispatch and one read per group instead of one per token. Buffers have a fixed size,
+    /// so a long prompt does not allocate a new pair for every piece length.
+    fn run_batch(
+        &self,
+        h: &WeightHandle,
+        cols: usize,
+        x: &[f32],
+        b: usize,
+        out: &mut [f32],
+    ) -> Result<(), BackendError> {
+        let rows = h.rows;
+        if h.cols != cols || x.len() != b * cols || out.len() != b * rows {
+            return Err(BackendError::Shape(format!(
+                "{rows}x{} vs {cols}, batch {b}",
+                h.cols
+            )));
+        }
+        let mut bufs = self
+            .bufs
+            .lock()
+            .map_err(|_| BackendError::Device("lock".into()))?;
+        let (lx, lo) = (GPU_BATCH * cols, GPU_BATCH * rows);
+        for (is_out, len) in [(false, lx), (true, lo)] {
+            if let std::collections::hash_map::Entry::Vacant(v) = bufs.entry((is_out, len)) {
+                v.insert(self.be.alloc(len)?);
+            }
+        }
+        let (bx, bo) = (&bufs[&(false, lx)], &bufs[&(true, lo)]);
+        let (mut xin, mut res) = (vec![0.0f32; lx], vec![0.0f32; lo]);
+        for t0 in (0..b).step_by(GPU_BATCH) {
+            let n = (b - t0).min(GPU_BATCH);
+            xin[..n * cols].copy_from_slice(&x[t0 * cols..(t0 + n) * cols]);
+            xin[n * cols..].fill(0.0);
+            self.be.write(bx, &xin)?;
+            self.be.matmat(h, bx, GPU_BATCH, bo)?;
+            self.be.read(bo, &mut res)?;
+            out[t0 * rows..(t0 + n) * rows].copy_from_slice(&res[..n * rows]);
+        }
+        Ok(())
+    }
+
+    /// Like [`Accel::try_matvec`] for `b` token vectors at once (`x` is `b × cols`, `out` `b × rows`).
+    pub fn try_matmat(
+        &self,
+        key: usize,
+        head: bool,
+        cols: usize,
+        x: &[f32],
+        b: usize,
+        out: &mut [f32],
+    ) -> bool {
+        if self.off.load(Ordering::Relaxed) || b == 0 {
+            return false;
+        }
+        let h = if head {
+            self.head.as_ref()
+        } else {
+            self.handles.get(&key)
+        };
+        let Some(h) = h else { return false };
+        self.finish(self.run_batch(h, cols, x, b, out), out)
     }
 
     fn fail(&self, e: &BackendError) {
@@ -292,6 +359,21 @@ impl Accel {
             return false;
         }
         self.finish(self.run(&r.h, cols, x, out), out)
+    }
+
+    /// [`Accel::try_resident`] for `b` token vectors at once.
+    pub fn try_resident_matmat(
+        &self,
+        r: &Resident,
+        cols: usize,
+        x: &[f32],
+        b: usize,
+        out: &mut [f32],
+    ) -> bool {
+        if self.off.load(Ordering::Relaxed) || b == 0 || r.owner != self.owner {
+            return false;
+        }
+        self.finish(self.run_batch(&r.h, cols, x, b, out), out)
     }
 
     /// Upload one matrix now if the memory left after [`Accel::build`] holds it; the copy is
@@ -526,6 +608,15 @@ pub mod testbe {
             self.inner.matvec(w, x, o)
         }
         fn matmat(&self, w: &WeightHandle, x: &Buf, b: usize, o: &Buf) -> R<()> {
+            // a batch is one device call, counted and failing like a matrix-vector product
+            self.calls.fetch_add(1, Ordering::Relaxed);
+            let left = self.ok_calls.load(Ordering::Relaxed);
+            if left == 0 {
+                return Err(BackendError::Device("device lost".into()));
+            }
+            if left != usize::MAX {
+                self.ok_calls.store(left - 1, Ordering::Relaxed);
+            }
             self.inner.matmat(w, x, b, o)
         }
         fn rmsnorm(&self, x: &Buf, w: &Buf, e: f32, o: &Buf) -> R<()> {
