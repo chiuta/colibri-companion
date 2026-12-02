@@ -3,8 +3,12 @@
 //! Covers the original BERT layout (post-layer-norm blocks, learned absolute positions, segment
 //! embeddings, exact GELU) as stored by Hugging Face `transformers` (`BertModel`,
 //! `BertForSequenceClassification`): MiniLM, bge-small/base/large v1.5, e5 (English), the ms-marco
-//! cross-encoders and their relatives. Not covered: RoBERTa/XLM-R layouts (a different tokenizer and
-//! position offsets), DistilBERT (different tensor names), relative-position variants.
+//! cross-encoders and their relatives. RoBERTa and XLM-RoBERTa (bge-m3, multilingual-e5, the
+//! bge-reranker-v2 cross-encoders) share the layout with three differences, all handled here:
+//! position ids start after the padding id (so the table is read from row 2), the tokenizer is byte-level
+//! BPE or sentencepiece Unigram (`<s> … </s>`, pairs as `<s> a </s></s> b </s>`), and a cross-encoder's
+//! head is `dense → tanh → out_proj`. Not covered: DistilBERT (different tensor names), relative-position
+//! variants.
 //!
 //! Tensor names are the `transformers` ones (`embeddings.word_embeddings.weight`,
 //! `encoder.layer.N.attention.self.query.weight`, …, with or without a leading `bert.`), as
@@ -70,6 +74,10 @@ pub struct BertConfig {
     pub type_vocab: usize,
     pub eps: f32,
     pub act: Act,
+    /// Position ids start here: 0 for BERT, `pad_token_id + 1` (normally 2) for RoBERTa / XLM-R.
+    pub pos_offset: usize,
+    /// RoBERTa / XLM-R family (affects the tokenizer and the classification head).
+    pub roberta: bool,
 }
 
 /// Most hidden units / layers / vocabulary accepted from a configuration (guards allocations).
@@ -79,15 +87,20 @@ const MAX_VOCAB: u64 = 1 << 22;
 const MAX_FFN: u64 = 1 << 16;
 
 impl BertConfig {
+    /// How many tokens fit (RoBERTa-style models lose the first rows of the position table).
+    pub fn window(&self) -> usize {
+        self.max_pos - self.pos_offset
+    }
     pub fn from_json(s: &str) -> Result<BertConfig, BertError> {
         let v: Value = serde_json::from_str(s).map_err(|e| BertError::Load(e.to_string()))?;
         let mt = v
             .get("model_type")
             .and_then(Value::as_str)
             .unwrap_or("bert");
-        if mt != "bert" {
+        let roberta = matches!(mt, "roberta" | "xlm-roberta");
+        if mt != "bert" && !roberta {
             return Err(BertError::Load(format!(
-                "model type `{mt}` is not supported (BERT only)"
+                "model type `{mt}` is not supported (BERT, RoBERTa and XLM-RoBERTa)"
             )));
         }
         if let Some(p) = v
@@ -130,13 +143,28 @@ impl BertConfig {
                 )));
             }
         };
+        let pos_offset = if roberta {
+            v.get("pad_token_id")
+                .and_then(Value::as_u64)
+                .unwrap_or(1)
+                .min(1 << 20) as usize
+                + 1
+        } else {
+            0
+        };
+        let max_pos = n("max_position_embeddings", 1 << 20)?;
+        if pos_offset >= max_pos {
+            return Err(BertError::Load(format!(
+                "the padding id leaves no room in the {max_pos} positions"
+            )));
+        }
         Ok(BertConfig {
             vocab: n("vocab_size", MAX_VOCAB)?,
             hidden,
             layers: n("num_hidden_layers", MAX_LAYERS)?,
             heads,
             ffn: n("intermediate_size", MAX_FFN)?,
-            max_pos: n("max_position_embeddings", 1 << 20)?,
+            max_pos,
             type_vocab: v
                 .get("type_vocab_size")
                 .and_then(Value::as_u64)
@@ -145,8 +173,10 @@ impl BertConfig {
             eps: v
                 .get("layer_norm_eps")
                 .and_then(Value::as_f64)
-                .unwrap_or(1e-12) as f32,
+                .unwrap_or(if roberta { 1e-5 } else { 1e-12 }) as f32,
             act,
+            pos_offset,
+            roberta,
         })
     }
 }
@@ -195,6 +225,8 @@ pub struct Bert {
     ln_e: Ln,
     layers: Vec<Layer>,
     pooler: Option<Lin>,
+    /// RoBERTa-style head: `dense` (+ tanh) in front of `classifier` (the `out_proj`).
+    cls_dense: Option<Lin>,
     classifier: Option<Lin>,
 }
 
@@ -264,6 +296,8 @@ impl Bert {
     pub fn from_source(cfg: BertConfig, t: &dyn TensorSource) -> Result<Bert, BertError> {
         let pre = if t.has("bert.embeddings.word_embeddings.weight") {
             "bert."
+        } else if t.has("roberta.embeddings.word_embeddings.weight") {
+            "roberta."
         } else {
             ""
         };
@@ -327,27 +361,33 @@ impl Bert {
         } else {
             None
         };
-        // the classification head of BertForSequenceClassification is stored without the `bert.` prefix
-        let classifier = if t.has("classifier.weight") {
-            let w = t.read("classifier.weight")?;
-            if w.is_empty() || w.len() % h != 0 {
+        // the classification head of BertForSequenceClassification is stored without the `bert.` prefix;
+        // RobertaForSequenceClassification has `classifier.dense` and `classifier.out_proj` instead
+        let head = |wn: &str, bn: &str, cols: usize| -> Result<Lin, BertError> {
+            let w = t.read(wn)?;
+            if w.is_empty() || w.len() % cols != 0 {
+                return Err(BertError::Shape(format!("{wn} has a wrong size")));
+            }
+            let rows = w.len() / cols;
+            let b = t.read(bn)?;
+            if b.len() != rows {
+                return Err(BertError::Shape(format!("{bn} has a wrong size")));
+            }
+            Ok(Lin { w, b, rows, cols })
+        };
+        let (cls_dense, classifier) = if t.has("classifier.out_proj.weight") {
+            let d = head("classifier.dense.weight", "classifier.dense.bias", h)?;
+            if d.rows != h {
                 return Err(BertError::Shape(
-                    "classifier.weight has a wrong size".into(),
+                    "classifier.dense must be hidden × hidden".into(),
                 ));
             }
-            let rows = w.len() / h;
-            let b = t.read("classifier.bias")?;
-            if b.len() != rows {
-                return Err(BertError::Shape("classifier.bias has a wrong size".into()));
-            }
-            Some(Lin {
-                w,
-                b,
-                rows,
-                cols: h,
-            })
+            let o = head("classifier.out_proj.weight", "classifier.out_proj.bias", h)?;
+            (Some(d), Some(o))
+        } else if t.has("classifier.weight") {
+            (None, Some(head("classifier.weight", "classifier.bias", h)?))
         } else {
-            None
+            (None, None)
         };
         Ok(Bert {
             reg: Default::default(),
@@ -360,6 +400,7 @@ impl Bert {
             ln_e: ln("embeddings.LayerNorm")?,
             layers,
             pooler,
+            cls_dense,
             classifier,
             cfg,
         })
@@ -380,7 +421,12 @@ impl Bert {
                 mats.push((&m.w, m.cols));
             }
         }
-        for m in self.pooler.iter().chain(&self.classifier) {
+        for m in self
+            .pooler
+            .iter()
+            .chain(&self.cls_dense)
+            .chain(&self.classifier)
+        {
             mats.push((&m.w, m.cols));
         }
         let (reg, rep) = crate::slicegpu::register(be, &mats);
@@ -400,10 +446,10 @@ impl Bert {
         if n == 0 {
             return Err(BertError::Empty);
         }
-        if n > c.max_pos {
+        if n + c.pos_offset > c.max_pos {
             return Err(BertError::TooLong {
                 have: n,
-                max: c.max_pos,
+                max: c.max_pos - c.pos_offset,
             });
         }
         if types.is_some_and(|t| t.len() != n) {
@@ -423,7 +469,7 @@ impl Bert {
             let row = &mut x[t * h..(t + 1) * h];
             let (w, p, s) = (
                 &self.word[id as usize * h..(id as usize + 1) * h],
-                &self.pos[t * h..(t + 1) * h],
+                &self.pos[(t + c.pos_offset) * h..(t + c.pos_offset + 1) * h],
                 &self.typ[ty * h..(ty + 1) * h],
             );
             for i in 0..h {
@@ -531,7 +577,11 @@ impl Bert {
         let h = self.cfg.hidden;
         let x = self.forward(ids, Some(types))?;
         let mut cls = x[..h].to_vec();
-        if let Some(p) = &self.pooler {
+        if let Some(d) = &self.cls_dense {
+            let mut o = vec![0.0f32; h];
+            linear(d, &cls, 1, &mut o);
+            cls = o.into_iter().map(f32::tanh).collect();
+        } else if let Some(p) = &self.pooler {
             let mut o = vec![0.0f32; h];
             linear(p, &cls, 1, &mut o);
             cls = o.into_iter().map(f32::tanh).collect();
@@ -545,11 +595,94 @@ impl Bert {
     }
 }
 
-/// A BERT encoder together with its WordPiece tokenizer: text in, vectors and scores out.
+/// The tokenizer of an encoder: WordPiece for BERT, byte-level BPE or Unigram for RoBERTa / XLM-R.
+#[derive(Debug, Clone)]
+pub enum EncTok {
+    Wp(crate::wordpiece::WordPiece),
+    /// `<s> … </s>` around texts produced by `inner`.
+    Roberta {
+        inner: Box<RobertaInner>,
+        cls: u32,
+        sep: u32,
+    },
+}
+
+#[derive(Debug, Clone)]
+pub enum RobertaInner {
+    Unigram(std::sync::Arc<crate::unigram::Unigram>),
+    Bpe(std::sync::Arc<crate::tokenizer::Tokenizer>),
+}
+
+impl EncTok {
+    pub fn vocab_size(&self) -> usize {
+        match self {
+            EncTok::Wp(w) => w.vocab_size(),
+            EncTok::Roberta { inner, .. } => match &**inner {
+                RobertaInner::Unigram(u) => u.vocab_size(),
+                RobertaInner::Bpe(t) => t.vocab_size(),
+            },
+        }
+    }
+    /// The id that ends a text (`[SEP]` or `</s>`).
+    pub fn sep_id(&self) -> Option<u32> {
+        match self {
+            EncTok::Wp(w) => w.sep,
+            EncTok::Roberta { sep, .. } => Some(*sep),
+        }
+    }
+    fn plain(&self, text: &str) -> Vec<u32> {
+        match self {
+            EncTok::Wp(w) => w.tokenize(text),
+            EncTok::Roberta { inner, .. } => match &**inner {
+                RobertaInner::Unigram(u) => u.encode(text),
+                RobertaInner::Bpe(t) => t.encode_plain(text, false),
+            },
+        }
+    }
+    /// `[CLS] text [SEP]` / `<s> text </s>`.
+    pub fn encode(&self, text: &str) -> Vec<u32> {
+        match self {
+            EncTok::Wp(w) => w.encode(text),
+            EncTok::Roberta { cls, sep, .. } => {
+                let mut v = vec![*cls];
+                v.extend(self.plain(text));
+                v.push(*sep);
+                v
+            }
+        }
+    }
+    /// A (query, document) pair cut to `max_len` tokens (the longer text is trimmed first) with its
+    /// segment ids; RoBERTa-style models use `<s> a </s></s> b </s>` and segment id 0 throughout.
+    pub fn encode_pair(&self, a: &str, b: &str, max_len: usize) -> (Vec<u32>, Vec<u32>) {
+        match self {
+            EncTok::Wp(w) => w.encode_pair(a, b, max_len),
+            EncTok::Roberta { cls, sep, .. } => {
+                let (mut x, mut y) = (self.plain(a), self.plain(b));
+                let budget = max_len.saturating_sub(4);
+                while x.len() + y.len() > budget {
+                    if x.len() >= y.len() {
+                        x.pop();
+                    } else {
+                        y.pop();
+                    }
+                }
+                let mut ids = vec![*cls];
+                ids.extend(&x);
+                ids.extend([*sep, *sep]);
+                ids.extend(&y);
+                ids.push(*sep);
+                let types = vec![0u32; ids.len()];
+                (ids, types)
+            }
+        }
+    }
+}
+
+/// An encoder together with its tokenizer: text in, vectors and scores out.
 #[derive(Debug, Clone)]
 pub struct Encoder {
     pub bert: Bert,
-    pub tok: crate::wordpiece::WordPiece,
+    pub tok: EncTok,
     /// The pooling the model was trained with (`1_Pooling/config.json` when the folder has one, else mean).
     pub pool: Pool,
     pub name: String,
@@ -567,8 +700,45 @@ impl Encoder {
     /// A Hugging Face folder: `config.json`, `tokenizer.json`, safetensors, optionally `1_Pooling/config.json`.
     pub fn open(dir: &Path) -> Result<Encoder, BertError> {
         let bert = Bert::open(dir)?;
-        let tok = crate::wordpiece::WordPiece::from_file(&dir.join("tokenizer.json"))
-            .map_err(|e| BertError::Load(format!("tokenizer.json: {e}")))?;
+        let tok = if bert.cfg.roberta {
+            let raw = std::fs::read_to_string(dir.join("config.json"))
+                .ok()
+                .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+                .unwrap_or(Value::Null);
+            let id = |k: &str, d: u32| {
+                raw.get(k)
+                    .and_then(Value::as_u64)
+                    .map_or(d, |v| v.min(u32::MAX as u64) as u32)
+            };
+            let tp = dir.join("tokenizer.json");
+            let text = std::fs::read_to_string(&tp)
+                .map_err(|e| BertError::Load(format!("tokenizer.json: {e}")))?;
+            let is_unigram = serde_json::from_str::<Value>(&text)
+                .ok()
+                .and_then(|v| v["model"]["type"].as_str().map(|t| t == "Unigram"))
+                .unwrap_or(false);
+            let inner = if is_unigram {
+                RobertaInner::Unigram(std::sync::Arc::new(
+                    crate::unigram::Unigram::from_json(&text)
+                        .map_err(|e| BertError::Load(e.to_string()))?,
+                ))
+            } else {
+                RobertaInner::Bpe(std::sync::Arc::new(
+                    crate::tokenizer::Tokenizer::from_json(&text)
+                        .map_err(|e| BertError::Load(format!("tokenizer.json: {e}")))?,
+                ))
+            };
+            EncTok::Roberta {
+                inner: Box::new(inner),
+                cls: id("bos_token_id", 0),
+                sep: id("eos_token_id", 2),
+            }
+        } else {
+            EncTok::Wp(
+                crate::wordpiece::WordPiece::from_file(&dir.join("tokenizer.json"))
+                    .map_err(|e| BertError::Load(format!("tokenizer.json: {e}")))?,
+            )
+        };
         if tok.vocab_size() > bert.cfg.vocab {
             return Err(BertError::Load(format!(
                 "the tokenizer has {} tokens but the model's vocabulary is {}",
@@ -603,10 +773,10 @@ impl Encoder {
     /// `[CLS] text [SEP]`, cut to the model's window (the end of the text is dropped).
     pub fn encode(&self, text: &str) -> Vec<u32> {
         let mut ids = self.tok.encode(text);
-        let max = self.bert.cfg.max_pos;
+        let max = self.bert.cfg.window();
         if ids.len() > max {
             ids.truncate(max);
-            if let (Some(sep), Some(last)) = (self.tok.sep, ids.last_mut()) {
+            if let (Some(sep), Some(last)) = (self.tok.sep_id(), ids.last_mut()) {
                 *last = sep;
             }
         }
@@ -634,7 +804,7 @@ impl Encoder {
 
     /// Relevance of `doc` to `query` (needs a model with a classification head): the first logit.
     pub fn score(&self, query: &str, doc: &str) -> Result<f32, BertError> {
-        let (ids, types) = self.tok.encode_pair(query, doc, self.bert.cfg.max_pos);
+        let (ids, types) = self.tok.encode_pair(query, doc, self.bert.cfg.window());
         Ok(self.bert.classify(&ids, &types)?[0])
     }
 }
@@ -673,6 +843,8 @@ pub mod demo {
             type_vocab: 2,
             eps: 1e-12,
             act: Act::Gelu,
+            pos_offset: 0,
+            roberta: false,
         }
     }
 
@@ -785,6 +957,66 @@ pub mod demo {
             &dir.join("model.safetensors"),
             &tiny_tensors(&c, seed, classifier, "bert."),
         );
+        Ok(())
+    }
+
+    /// A random RoBERTa-style folder: Unigram tokenizer (`<s>` 0, `<pad>` 1, `</s>` 2, `<unk>` 3), position
+    /// table with the two reserved rows, one segment type, and the `dense` + `out_proj` head.
+    pub fn write_roberta_folder(dir: &Path, seed: u64) -> std::io::Result<()> {
+        let c = BertConfig {
+            vocab: 20,
+            max_pos: 14,
+            type_vocab: 1,
+            pos_offset: 2,
+            roberta: true,
+            ..tiny_cfg()
+        };
+        std::fs::create_dir_all(dir)?;
+        std::fs::write(
+            dir.join("config.json"),
+            r#"{"model_type":"roberta","hidden_size":8,"num_attention_heads":2,"num_hidden_layers":2,"intermediate_size":16,"vocab_size":20,"max_position_embeddings":14,"type_vocab_size":1,"pad_token_id":1,"bos_token_id":0,"eos_token_id":2,"layer_norm_eps":1e-5}"#,
+        )?;
+        let pieces = [
+            ("<s>", 0.0),
+            ("<pad>", 0.0),
+            ("</s>", 0.0),
+            ("<unk>", 0.0),
+            ("▁", -3.0),
+            ("▁hello", -2.0),
+            ("▁world", -2.0),
+            ("▁un", -3.0),
+            ("aff", -4.0),
+            ("able", -3.0),
+            ("!", -3.0),
+            (",", -3.0),
+            ("▁a", -3.0),
+            ("s", -4.0),
+            ("▁cafe", -3.0),
+            ("▁sa", -4.0),
+            ("rut", -4.0),
+            ("a", -4.0),
+        ];
+        let vocab: Vec<Value> = pieces
+            .iter()
+            .map(|(t, s)| serde_json::json!([t, s]))
+            .collect();
+        std::fs::write(
+            dir.join("tokenizer.json"),
+            serde_json::json!({
+                "normalizer": null,
+                "pre_tokenizer": {"type": "Metaspace", "replacement": "▁", "prepend_scheme": "always", "split": true},
+                "model": {"type": "Unigram", "unk_id": 3, "vocab": vocab}
+            })
+            .to_string(),
+        )?;
+        let mut m = tiny_tensors(&c, seed, false, "roberta.");
+        let mut r = Rng(seed ^ 0x5eed);
+        let h = c.hidden;
+        m.0.insert("classifier.dense.weight".into(), r.v(h * h));
+        m.0.insert("classifier.dense.bias".into(), r.v(h));
+        m.0.insert("classifier.out_proj.weight".into(), r.v(h));
+        m.0.insert("classifier.out_proj.bias".into(), r.v(1));
+        write_st(&dir.join("model.safetensors"), &m);
         Ok(())
     }
 }
@@ -1054,7 +1286,7 @@ pub(crate) mod tests {
         let long = "hello ".repeat(40);
         let ids = e.encode(&long);
         assert_eq!(ids.len(), 12);
-        assert_eq!(*ids.last().unwrap(), e.tok.sep.unwrap());
+        assert_eq!(*ids.last().unwrap(), e.tok.sep_id().unwrap());
         assert!(e.embed_text(&long, None, true).is_ok());
         let (s1, s2) = (
             e.score("hello", "world").unwrap(),
@@ -1116,5 +1348,150 @@ pub(crate) mod tests {
         ] {
             assert!(BertConfig::from_json(&bad).is_err(), "{bad}");
         }
+    }
+
+    fn roberta_dir(tag: &str, seed: u64) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!("corbul-roberta-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        write_roberta_folder(&d, seed).unwrap();
+        d
+    }
+
+    /// Position ids start at `pad + 1`: the same weights with the first two position rows removed
+    /// and no offset give the same hidden states.
+    #[test]
+    fn roberta_positions_start_after_the_padding_id() {
+        let cr = BertConfig {
+            vocab: 20,
+            max_pos: 14,
+            type_vocab: 1,
+            pos_offset: 2,
+            roberta: true,
+            ..tiny_cfg()
+        };
+        let mem = tiny_tensors(&cr, 5, false, "");
+        let h = cr.hidden;
+        let mut shifted = Mem(mem.0.clone());
+        let pos = shifted
+            .0
+            .get_mut("embeddings.position_embeddings.weight")
+            .unwrap();
+        pos.drain(..2 * h);
+        let cb = BertConfig {
+            max_pos: 12,
+            pos_offset: 0,
+            roberta: false,
+            ..cr.clone()
+        };
+        let a = Bert::from_source(cr, &mem).unwrap();
+        let b = Bert::from_source(cb, &shifted).unwrap();
+        let ids = [0u32, 5, 6, 7, 2];
+        let (xa, xb) = (
+            a.forward(&ids, None).unwrap(),
+            b.forward(&ids, None).unwrap(),
+        );
+        assert_eq!(xa, xb);
+        // the window is two rows shorter than the table
+        assert_eq!(a.cfg.window(), 12);
+        let long = vec![5u32; 13];
+        assert_eq!(
+            a.forward(&long, None),
+            Err(BertError::TooLong { have: 13, max: 12 })
+        );
+    }
+
+    #[test]
+    fn a_roberta_folder_embeds_and_scores() {
+        let d = roberta_dir("a", 21);
+        let e = Encoder::open(&d).unwrap();
+        assert!(e.bert.cfg.roberta && e.bert.has_classifier());
+        // <s> … </s>, nothing else added
+        let ids = e.encode("hello world");
+        assert_eq!(ids, vec![0, 5, 6, 2]);
+        // a pair is <s> a </s></s> b </s> with segment 0 throughout
+        let (ids, types) = e.tok.encode_pair("hello", "world!", 12);
+        assert_eq!(ids, vec![0, 5, 2, 2, 6, 10, 2]);
+        assert!(types.iter().all(|t| *t == 0));
+        let v = e.embed_text("hello world", None, true).unwrap();
+        assert_eq!(v.len(), 8);
+        let n: f32 = v.iter().map(|x| x * x).sum();
+        assert!((n - 1.0).abs() < 1e-4);
+        let s1 = e.score("hello", "world").unwrap();
+        let s2 = e.score("hello", "cafe").unwrap();
+        assert!(s1.is_finite() && s2.is_finite() && s1 != s2);
+        // texts longer than the window are cut and still end with </s>
+        let long = "hello ".repeat(40);
+        let ids = e.encode(&long);
+        assert_eq!(ids.len(), e.bert.cfg.window());
+        assert_eq!(*ids.last().unwrap(), 2);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// The head is tanh(dense(h[CLS])) through out_proj, computed here by hand.
+    #[test]
+    fn the_roberta_head_is_dense_tanh_out_proj() {
+        let d = roberta_dir("b", 33);
+        let e = Encoder::open(&d).unwrap();
+        let (ids, types) = e.tok.encode_pair("hello", "world", 12);
+        let x = e.bert.forward(&ids, Some(&types)).unwrap();
+        let h = e.bert.cfg.hidden;
+        let st = SafeTensors::open(&d).unwrap();
+        let dw = st.read("classifier.dense.weight").unwrap();
+        let db = st.read("classifier.dense.bias").unwrap();
+        let ow = st.read("classifier.out_proj.weight").unwrap();
+        let ob = st.read("classifier.out_proj.bias").unwrap();
+        let cls = &x[..h];
+        let mid: Vec<f64> = (0..h)
+            .map(|r| {
+                (db[r] as f64
+                    + (0..h)
+                        .map(|c| dw[r * h + c] as f64 * cls[c] as f64)
+                        .sum::<f64>())
+                .tanh()
+            })
+            .collect();
+        let want = ob[0] as f64 + (0..h).map(|c| ow[c] as f64 * mid[c]).sum::<f64>();
+        let got = e.score("hello", "world").unwrap() as f64;
+        assert!((got - want).abs() < 1e-5, "{got} vs {want}");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// Byte-level BPE as RoBERTa uses it: ids match the Hugging Face `tokenizers` library for a small
+    /// trained model, and `<s>` / `</s>` are added around them.
+    #[test]
+    fn the_roberta_bpe_path_matches_the_reference_ids() {
+        let tok = crate::tokenizer::Tokenizer::from_json(include_str!("roberta_bpe_test_tok.json"))
+            .unwrap();
+        let mut n = 0;
+        for line in include_str!("roberta_bpe_test_vectors.jsonl")
+            .lines()
+            .filter(|l| !l.is_empty())
+        {
+            let v: Value = serde_json::from_str(line).unwrap();
+            let want: Vec<u32> = v["ids"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|x| x.as_u64().unwrap() as u32)
+                .collect();
+            let t = EncTok::Roberta {
+                inner: Box::new(RobertaInner::Bpe(std::sync::Arc::new(
+                    crate::tokenizer::Tokenizer::from_json(include_str!(
+                        "roberta_bpe_test_tok.json"
+                    ))
+                    .unwrap(),
+                ))),
+                cls: 0,
+                sep: 2,
+            };
+            let text = v["text"].as_str().unwrap();
+            let got = t.encode(text);
+            assert_eq!(got[0], 0);
+            assert_eq!(*got.last().unwrap(), 2);
+            assert_eq!(&got[1..got.len() - 1], &want[..], "text {text:?}");
+            n += 1;
+        }
+        assert_eq!(n, 10);
+        assert!(tok.vocab_size() > 600);
     }
 }

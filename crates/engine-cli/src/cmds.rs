@@ -1478,9 +1478,9 @@ pub const CAPABILITIES: &[(&str, &str, &str)] = &[
         "`/v1/embeddings`, `/api/embed`: pooled final hidden states of decoder models",
     ),
     (
-        "BERT-family encoders",
+        "BERT-family encoders (BERT, RoBERTa, XLM-RoBERTa)",
         "yes",
-        "corbul embed / corbul rerank, and serve --encoder FOLDER for /v1/embeddings and /v1/rerank; WordPiece tokenizer; Hugging Face safetensors folders only, not RoBERTa/XLM-R",
+        "corbul embed / corbul rerank, and serve --encoder FOLDER for /v1/embeddings and /v1/rerank; WordPiece, byte-level BPE (RoBERTa) and Unigram (XLM-R) tokenizers, RoBERTa position offset and dense+out_proj cross-encoder head; Hugging Face safetensors folders only; tokenizers checked against reference ids, models not against real checkpoints",
     ),
     (
         "rerank without --encoder",

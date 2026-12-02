@@ -92,6 +92,7 @@ pub mod steer;
 pub mod stream_layers;
 pub mod t5;
 pub mod tokenizer;
+pub mod unigram;
 pub mod vision;
 pub mod watermark;
 pub mod wordpiece;

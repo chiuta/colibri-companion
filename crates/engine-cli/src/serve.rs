@@ -1930,7 +1930,7 @@ fn route(
                 .map(|i| model_obj(i, ctx_of(app, &i.name)))
                 .chain(app.encoder.iter().filter(|e| allowed(who, &e.name)).map(|e| {
                     json!({"id": e.name, "object": "model", "created": 0, "owned_by": "corbul",
-                        "meta": {"kind": "encoder", "n_ctx": e.bert.cfg.max_pos, "n_embd": e.bert.cfg.hidden,
+                        "meta": {"kind": "encoder", "n_ctx": e.bert.cfg.window(), "n_embd": e.bert.cfg.hidden,
                                  "reranker": e.bert.has_classifier()}})
                 }))
                 .collect();
@@ -2432,7 +2432,7 @@ fn embeddings(
     };
     let (name, ctx) = match &backend {
         EmbBackend::Decoder(s) => (s.name.clone(), s.loaded.model.spec.context as usize),
-        EmbBackend::Encoder(e) => (e.name.clone(), e.bert.cfg.max_pos),
+        EmbBackend::Encoder(e) => (e.name.clone(), e.bert.cfg.window()),
     };
     let encode = |v: &Value| -> Result<Vec<usize>, ApiError> {
         match v {
@@ -2637,7 +2637,7 @@ fn rerank(app: &App, req: &http::Request, who: &Principal) -> Result<Value, ApiE
     let mut scored = vec![];
     let mut tokens = 0usize;
     for (i, d) in docs.iter().enumerate() {
-        let (ids, types) = e.tok.encode_pair(query, d, e.bert.cfg.max_pos);
+        let (ids, types) = e.tok.encode_pair(query, d, e.bert.cfg.window());
         tokens += ids.len();
         let s = e
             .bert
