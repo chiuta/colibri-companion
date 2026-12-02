@@ -67,6 +67,7 @@ pub mod scan_cmd;
 pub mod search_cmd;
 pub mod serve;
 pub mod shutdown;
+pub mod statestore;
 pub mod steer_cmd;
 pub mod template;
 pub mod tools;

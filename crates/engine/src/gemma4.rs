@@ -1315,6 +1315,78 @@ impl Gemma4Model {
         Ok(logits)
     }
 
+    /// The conversation state as bytes (see [`Gemma4Model::state_from_bytes`]), to keep a read prompt on disk.
+    pub fn state_to_bytes(&self, st: &Gemma4State) -> Vec<u8> {
+        let mut o = Vec::with_capacity(st.bytes() + 64 + st.caches.len() * 24);
+        o.extend_from_slice(b"G4ST");
+        o.extend_from_slice(&1u32.to_le_bytes());
+        o.extend_from_slice(&(st.caches.len() as u32).to_le_bytes());
+        o.extend_from_slice(&(st.pos as u64).to_le_bytes());
+        for c in &st.caches {
+            o.extend_from_slice(&(c.first as u64).to_le_bytes());
+            o.extend_from_slice(&(c.k.len() as u64).to_le_bytes());
+            o.extend_from_slice(&(c.v.len() as u64).to_le_bytes());
+            for v in c.k.iter().chain(&c.v) {
+                o.extend_from_slice(&v.to_le_bytes());
+            }
+        }
+        o
+    }
+
+    /// Rebuild a state written by [`Gemma4Model::state_to_bytes`] for this model. `None` when the bytes
+    /// are not a state of this model (wrong layer count, sizes that do not fit its layers, a cut file).
+    pub fn state_from_bytes(&self, b: &[u8]) -> Option<Gemma4State> {
+        fn u32_at(b: &[u8], o: usize) -> Option<u32> {
+            Some(u32::from_le_bytes(b.get(o..o + 4)?.try_into().ok()?))
+        }
+        fn u64_at(b: &[u8], o: usize) -> Option<u64> {
+            Some(u64::from_le_bytes(b.get(o..o + 8)?.try_into().ok()?))
+        }
+        if b.get(..4)? != b"G4ST" || u32_at(b, 4)? != 1 {
+            return None;
+        }
+        let n = u32_at(b, 8)? as usize;
+        let pos = usize::try_from(u64_at(b, 12)?).ok()?;
+        if n != self.layers.len() || pos > self.cfg.context {
+            return None;
+        }
+        let mut o = 20usize;
+        let mut caches = Vec::with_capacity(n);
+        for l in &self.layers {
+            let first = usize::try_from(u64_at(b, o)?).ok()?;
+            let (kl, vl) = (
+                usize::try_from(u64_at(b, o + 8)?).ok()?,
+                usize::try_from(u64_at(b, o + 16)?).ok()?,
+            );
+            o += 24;
+            let per = l.nkv * l.hd;
+            let owns = l.wk.is_some();
+            let stored = kl.checked_div(per).unwrap_or(0);
+            if kl != vl
+                || (!owns && kl != 0)
+                || (owns && (per == 0 || kl % per != 0 || stored > self.cfg.context))
+                || first + stored > pos.max(first)
+                || (stored > 0 && first + stored != pos)
+            {
+                return None;
+            }
+            let bytes = (kl + vl).checked_mul(4)?;
+            let data = b.get(o..o.checked_add(bytes)?)?;
+            o += bytes;
+            let f = |s: &[u8]| -> Vec<f32> {
+                s.chunks_exact(4)
+                    .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+                    .collect()
+            };
+            caches.push(Cache {
+                k: f(&data[..kl * 4]),
+                v: f(&data[kl * 4..]),
+                first,
+            });
+        }
+        (o == b.len()).then_some(Gemma4State { caches, pos })
+    }
+
     /// Feed `tokens`, return the logits of the last one. After an `Err` the state must be discarded.
     pub fn forward_batch(
         &self,
@@ -1385,6 +1457,7 @@ pub mod demo {
         pub seed: u64,
         pub window: u64,
         pub vocab: usize,
+        pub context: u64,
     }
     impl Opt {
         pub fn full() -> Opt {
@@ -1397,6 +1470,7 @@ pub mod demo {
                 seed: 7,
                 window: 4,
                 vocab: 40,
+                context: 64,
             }
         }
     }
@@ -1529,7 +1603,7 @@ pub mod demo {
         let meta: Vec<(String, M)> = vec![
             ("general.architecture".into(), M::str("gemma4")),
             ("gemma4.block_count".into(), M::U32(layers as u32)),
-            ("gemma4.context_length".into(), M::U32(64)),
+            ("gemma4.context_length".into(), M::U32(o.context as u32)),
             ("gemma4.embedding_length".into(), M::U32(H as u32)),
             ("gemma4.attention.key_length".into(), M::U32(HD_F as u32)),
             (
@@ -1708,6 +1782,35 @@ mod tests {
                 close(&next, &g.forward_batch(&mut st, &[2]).unwrap(), tol);
             }
         }
+    }
+
+    #[test]
+    fn a_saved_state_comes_back_and_goes_on_the_same_and_bad_files_are_refused() {
+        let (m, _) = open(&Opt::full(), true);
+        let g = g4(&m);
+        let toks: Vec<usize> = (0..30).map(|i| (i * 3 + 1) % V).collect();
+        let mut a = g.new_state();
+        g.forward_batch(&mut a, &toks).unwrap();
+        let bytes = g.state_to_bytes(&a);
+        let mut b = g.state_from_bytes(&bytes).expect("round trip");
+        assert_eq!(b.pos, a.pos);
+        assert_eq!(b.bytes(), a.bytes());
+        assert_eq!(
+            g.forward_batch(&mut a, &[4, 5]).unwrap(),
+            g.forward_batch(&mut b, &[4, 5]).unwrap()
+        );
+        for cut in [0, 3, 12, 19, 20, bytes.len() / 2, bytes.len() - 1] {
+            assert!(g.state_from_bytes(&bytes[..cut]).is_none(), "cut at {cut}");
+        }
+        let mut longer = bytes.clone();
+        longer.push(0);
+        assert!(g.state_from_bytes(&longer).is_none());
+        let mut bad = bytes.clone();
+        bad[0] = b'X';
+        assert!(g.state_from_bytes(&bad).is_none());
+        let mut other_layers = bytes.clone();
+        other_layers[8] = other_layers[8].wrapping_add(1);
+        assert!(g.state_from_bytes(&other_layers).is_none());
     }
 
     #[test]

@@ -827,6 +827,30 @@ pub fn generate<M: LanguageModel + ?Sized>(
 pub const PREFILL_CHUNK: usize = 32;
 const PREFILL_PIECE_SECS: f64 = 3.0;
 
+/// Read `prompt` into `st` in pieces (see [`generate_with_progress`]), calling `report(read, total)`
+/// after each one. Returns the logits of the last token, or `None` when `report` said stop before
+/// the end (`st` then holds a valid prefix of the prompt).
+pub fn read_with_progress<M: LanguageModel + ?Sized>(
+    m: &M,
+    st: &mut M::State,
+    prompt: &[usize],
+    report: &mut dyn FnMut(usize, usize) -> bool,
+) -> Result<Option<Vec<f32>>, ModelError> {
+    let (mut read, mut size, mut last) = (0, PREFILL_CHUNK, Vec::new());
+    while read < prompt.len() {
+        let chunk = &prompt[read..(read + size).min(prompt.len())];
+        let t = Instant::now();
+        last = m.forward_batch(st, chunk)?;
+        read += chunk.len();
+        if !report(read, prompt.len()) && read < prompt.len() {
+            return Ok(None);
+        }
+        let rate = chunk.len() as f64 / t.elapsed().as_secs_f64().max(1e-6);
+        size = ((rate * PREFILL_PIECE_SECS) as usize).clamp(32, 512);
+    }
+    Ok(Some(last))
+}
+
 /// [`generate`] that reads the prompt in pieces of [`PREFILL_CHUNK`] tokens and calls
 /// `progress(read, total)` after each one; a `false` from it stops the reading (the result then
 /// says [`StopReason::Callback`] with nothing generated, and `st` holds what was read so far, a
@@ -849,25 +873,14 @@ pub fn generate_with_progress<M: LanguageModel + ?Sized>(
     };
     let t0 = Instant::now();
     let mut logits = match progress {
-        Some(report) if !prompt.is_empty() => {
-            let mut read = 0;
-            let mut size = PREFILL_CHUNK;
-            let mut last = Vec::new();
-            while read < prompt.len() {
-                let chunk = &prompt[read..(read + size).min(prompt.len())];
-                let t = Instant::now();
-                last = m.forward_batch(st, chunk)?;
-                read += chunk.len();
-                if !report(read, prompt.len()) && read < prompt.len() {
-                    stats.prefill_secs = t0.elapsed().as_secs_f64();
-                    stats.stop = StopReason::Callback;
-                    return Ok(stats);
-                }
-                let rate = chunk.len() as f64 / t.elapsed().as_secs_f64().max(1e-6);
-                size = ((rate * PREFILL_PIECE_SECS) as usize).clamp(32, 512);
+        Some(report) if !prompt.is_empty() => match read_with_progress(m, st, prompt, report)? {
+            Some(last) => last,
+            None => {
+                stats.prefill_secs = t0.elapsed().as_secs_f64();
+                stats.stop = StopReason::Callback;
+                return Ok(stats);
             }
-            last
-        }
+        },
         _ => m.forward_batch(st, prompt)?,
     };
     stats.prefill_secs = t0.elapsed().as_secs_f64();
@@ -996,6 +1009,23 @@ impl AnyState {
         }
     }
 }
+impl AnyModel {
+    /// The state as bytes, for the kinds of model that can keep one on disk (Gemma 4 for now).
+    pub fn state_to_bytes(&self, st: &AnyState) -> Option<Vec<u8>> {
+        match (self, st) {
+            (AnyModel::Gemma4(m), AnyState::Gemma4(s)) => Some(m.state_to_bytes(s)),
+            _ => None,
+        }
+    }
+    /// A state read back from [`AnyModel::state_to_bytes`]; `None` for another kind of model or bad bytes.
+    pub fn state_from_bytes(&self, b: &[u8]) -> Option<AnyState> {
+        match self {
+            AnyModel::Gemma4(m) => m.state_from_bytes(b).map(AnyState::Gemma4),
+            _ => None,
+        }
+    }
+}
+
 impl LanguageModel for AnyModel {
     type State = AnyState;
     fn new_state(&self) -> AnyState {

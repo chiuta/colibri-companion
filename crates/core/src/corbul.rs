@@ -223,6 +223,11 @@ pub fn start(
         .stdin(Stdio::null())
         .stdout(out)
         .stderr(err);
+    // long prompts leave checkpoints here (2 GB at most), so a document read once is not read again;
+    // set CORBUL_STATE_DIR to another folder, or to nothing to switch it off
+    if std::env::var_os("CORBUL_STATE_DIR").is_none() {
+        c.env("CORBUL_STATE_DIR", crate::paths::data_dir().join("state"));
+    }
     hide_window(&mut c);
     Ok(Running {
         child: c.spawn()?,

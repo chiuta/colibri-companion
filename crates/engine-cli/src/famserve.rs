@@ -11,6 +11,7 @@
 use crate::args::Args;
 use crate::famrun::{Fam, open as open_fam, template_of};
 use crate::http::{self, Limits};
+use crate::statestore::{StateStore, fingerprint};
 use crate::template::{ChatTemplate, Message};
 use companion_engine::family::{self, AnyState, LanguageModel};
 use companion_engine::model::{GenerateOptions, Sampler, StopReason};
@@ -40,8 +41,20 @@ pub struct Served {
     top_k: usize,
     ctx: usize,
     cache: Mutex<Option<Cached>>,
+    /// Checkpoints of long prompts on disk (`--state-dir`), when the model can keep them.
+    store: Option<StateStore>,
     busy: Mutex<()>,
     stop: AtomicBool,
+}
+
+/// Where in a prompt of `len` tokens to keep a checkpoint: a little before the end, so that a new
+/// question after the same text (a document, a long system prompt) starts from it. 0 = not worth it.
+fn checkpoint_at(len: usize) -> usize {
+    if len < 768 {
+        0
+    } else {
+        (len - 256) / 128 * 128
+    }
 }
 
 fn now() -> i64 {
@@ -297,7 +310,19 @@ impl Served {
                 let n = k.tokens.len();
                 (k.state, n)
             }
-            None => (self.fam.model.new_state(), 0),
+            None => match self
+                .store
+                .as_ref()
+                .and_then(|s| s.find(ids, &self.fam.model))
+            {
+                Some((n, state)) => {
+                    logline(&format!(
+                        "#{rid} restored the first {n} prompt tokens from a checkpoint on disk"
+                    ));
+                    (state, n)
+                }
+                None => (self.fam.model.new_state(), 0),
+            },
         };
         let new = &ids[fed..];
         logline(&format!(
@@ -347,10 +372,41 @@ impl Served {
             }
             true
         };
+        // a long prompt: read it up to a point a little before its end, keep the state there on disk
+        // (a later question about the same text starts from it), then read the rest
+        let mut tail = new;
+        if let Some(store) = &self.store {
+            let at = checkpoint_at(ids.len());
+            if at > fed && !store.has(ids, at) {
+                let head = &ids[fed..at];
+                let r = family::read_with_progress(&self.fam.model, &mut st, head, &mut progress)
+                    .map_err(|e| {
+                    logline(&format!("#{rid} failed: {e}"));
+                    (500, e.to_string())
+                })?;
+                let have = self.fam.model.position(&st);
+                sampler.observe_all(&ids[fed..have]);
+                tail = &ids[have..];
+                if r.is_some()
+                    && have == at
+                    && let Some(b) = self.fam.model.state_to_bytes(&st)
+                {
+                    let t = std::time::Instant::now();
+                    match store.save(&ids[..at], &b) {
+                        Ok(()) => logline(&format!(
+                            "#{rid} kept a checkpoint after {at} prompt tokens ({} MB, {:.1}s)",
+                            b.len() >> 20,
+                            t.elapsed().as_secs_f64()
+                        )),
+                        Err(e) => logline(&format!("#{rid} could not keep a checkpoint: {e}")),
+                    }
+                }
+            }
+        }
         let stats = family::generate_with_progress(
             &self.fam.model,
             &mut st,
-            new,
+            tail,
             &mut sampler,
             &opts,
             Some(&mut progress),
@@ -670,6 +726,35 @@ pub fn build(path: &Path, args: &Args) -> Result<Served, String> {
         .num::<usize>("ctx")?
         .filter(|c| *c > 0)
         .unwrap_or(usize::MAX);
+    let store = match args
+        .get("state-dir")
+        .map(str::to_string)
+        .or_else(|| std::env::var("CORBUL_STATE_DIR").ok())
+        .filter(|d| !d.is_empty())
+    {
+        Some(dir) => {
+            let max = args
+                .get("state-max")
+                .map(crate::args::parse_size)
+                .transpose()?
+                .unwrap_or(2 << 30);
+            if fam.model.state_to_bytes(&fam.model.new_state()).is_none() {
+                eprintln!(
+                    "note: this kind of model cannot keep a read prompt on disk; --state-dir is ignored"
+                );
+                None
+            } else {
+                match StateStore::new(Path::new(&dir), max, fingerprint(path)) {
+                    Ok(s) => Some(s),
+                    Err(e) => {
+                        eprintln!("warning: the state folder {dir} cannot be used: {e}");
+                        None
+                    }
+                }
+            }
+        }
+        None => None,
+    };
     Ok(Served {
         name: args
             .get("model-name")
@@ -685,6 +770,7 @@ pub fn build(path: &Path, args: &Args) -> Result<Served, String> {
         top_k: p.top_k,
         ctx,
         cache: Mutex::new(None),
+        store,
         busy: Mutex::new(()),
         stop: AtomicBool::new(false),
     })
@@ -818,6 +904,71 @@ mod tests {
             rest.to_string()
         };
         (code, body)
+    }
+
+    #[test]
+    fn a_long_prompt_leaves_a_checkpoint_and_the_next_question_goes_on_from_it() {
+        let d = tmpdir("famserve-ckpt");
+        write_model(&d, true);
+        let o = demo::Opt {
+            vocab: crate::load::testkit::VOCAB,
+            context: 4096,
+            ..demo::Opt::full()
+        };
+        demo::write(&d.join("m.gguf"), &o, true);
+        let sd = tmpdir("famserve-ckpt-state");
+        let doc = "alpha beta gamma delta ".repeat(60);
+        let say = |a: std::net::SocketAddr, q: &str| -> String {
+            let body = json!({"messages": [{"role": "user", "content": format!("{doc}{q}")}],
+                              "max_tokens": 6, "temperature": 0})
+            .to_string();
+            let (c, r) = ask(a, "POST", "/v1/chat/completions", &body);
+            assert_eq!(c, 200, "{r}");
+            let r: Value = serde_json::from_str(&r).unwrap();
+            r["choices"][0]["message"]["content"]
+                .as_str()
+                .unwrap()
+                .to_string()
+        };
+        let files = || {
+            std::fs::read_dir(&sd)
+                .unwrap()
+                .filter(|e| {
+                    e.as_ref()
+                        .unwrap()
+                        .path()
+                        .extension()
+                        .is_some_and(|x| x == "ckpt")
+                })
+                .count()
+        };
+        let sdir = sd.to_string_lossy().to_string();
+        let (a, stop) = start(&d, &["--state-dir", &sdir]);
+        let first = say(a, " one?");
+        assert_eq!(files(), 1, "the first long prompt leaves a checkpoint");
+        let second = say(a, " and what about two?");
+        stop();
+        // a new server (a restart) with the folder: the same question, the same answer
+        let (b, stop2) = start(&d, &["--state-dir", &sdir]);
+        assert_eq!(say(b, " and what about two?"), second);
+        assert_eq!(say(b, " one?"), first);
+        stop2();
+        // and the same answers as a server that has no folder at all
+        let (c, stop3) = start(&d, &[]);
+        assert_eq!(say(c, " one?"), first);
+        assert_eq!(say(c, " and what about two?"), second);
+        stop3();
+        // a damaged checkpoint is ignored, not trusted
+        for e in std::fs::read_dir(&sd).unwrap() {
+            let p = e.unwrap().path();
+            let mut b = std::fs::read(&p).unwrap();
+            let n = b.len();
+            b[n - 5] ^= 0xff;
+            std::fs::write(&p, b).unwrap();
+        }
+        let (e, stop4) = start(&d, &["--state-dir", &sdir]);
+        assert_eq!(say(e, " one?"), first);
+        stop4();
     }
 
     #[test]
