@@ -151,6 +151,6 @@ Deschide `http://127.0.0.1:8080/` pentru interfața web (și `/ui`). Pagina este
 
 ## Indisponibile în `corbul` (încă)
 
-- Modele cu atenție latentă multi-cap (în stil DeepSeek), RWKV în formă GGUF, Zamba/Zamba2, celelalte i-quant-uri (IQ1–IQ3), modele RoBERTa/XLM-R.
-- Intrări de imagine și sunet (biblioteca are blocurile), back end-ul GPU.
+- RWKV în formă GGUF, Zamba/Zamba2. Atenția de tip DeepSeek, toate i-cuantizările și RoBERTa/XLM-R sunt implementate, dar nu au rulat pe un fișier real.
+- Back end-ul GPU. Imaginile (`--mmproj`) și sunetul (`--whisper`) merg în `corbul serve`, nu în serverul pentru Gemma 4, modele cu stări și hibride; niciuna nu a rulat pe un fișier real.
 - Identitatea bit cu bit a prefill-ului cuantizat obișnuit (vezi ENGINE.md, „Exactitate”).

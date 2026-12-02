@@ -8,6 +8,14 @@
 
 O aplicație desktop simplă pentru [colibri](https://github.com/JustVugg/colibri): alege un model potrivit calculatorului tău, descarcă-l cu un clic, apoi conversează — modelul rulează pe calculatorul tău, fără cont și fără serviciu cloud.
 
+## Capturi de ecran
+
+![Fereastra de chat cu butonul Jurnal de depanare în bara laterală și jurnalul deschis](assets/img/debug-log.webp)
+![Setări: cele 27 de limbi](assets/img/languages.webp)
+![Setări > Foldere: arhive de modele .gguf](assets/img/folders.webp)
+
+*Capturi reale ale ferestrei (alpha.24), făcute pe un ecran virtual cu motorul demonstrativ `--demo`, fără model real; jurnalul arată acolo doar antetul. Textul din imagini este în engleză.*
+
 ## Pornire
 
 ```bash
@@ -26,6 +34,8 @@ Chat: răspunsuri în flux, Stop instant, Markdown, raționament pliabil, conver
 
 **corbul în aplicație (alpha.20):** în **Modele**, fiecare intrare din „Recomandate pentru motorul corbul” are un buton de descărcare (necesită Python 3.10 sau mai nou): aduce fișierele listate pentru model din depozitul lui Hugging Face în dosarul de modele din Setări (`<dosar modele>/<proprietar>__<nume>`), verifică spațiul liber, arată progresul, poate fi anulată, reia un fișier scris pe jumătate și verifică dimensiunile după lista depozitului. Un **comutator de motor** (Modele și Setări) alege dacă un `.gguf` rulează pe corbul (implicit, când e instalat) sau pe colibri (convertește mai întâi). **Alege folderul…** deschide dialogul de foldere al sistemului, iar **Încarcă modele dintr-un dosar** scanează un dosar de arhivă (și dosarele de sub el) și listează modelele găsite. corbul răspunde acum la adresa din Setări (`server_url`, implicit `http://127.0.0.1:8000`), deci CartaColibri și alte programe îl pot vedea; dacă portul e ocupat, corbul folosește altul și aplicația spune asta. Fișierele HQQ `view_as_float` se deschid acum. Neverificate încă: un desktop real (dialogul de foldere), o descărcare de pe Hugging Face însuși și viteza pe placa grafică.
 
+**Nou în alpha.24:** un buton **Jurnal de depanare** în bara laterală a chatului (deasupra Istoricului) deschide oricând jurnalul motorului, îl urmărește live și începe cu un antet (versiune, sistem, motor, fișierul modelului și mărimea, adresa, starea); pentru Gemma 4 și celelalte modele servite de serverul de familie al corbul, notează fiecare întrebare (mărime, așteptarea răspunsului anterior, tokeni citiți, timpul până la primul token, viteza). **Setări > Foldere** arată modelele `.gguf` din fiecare folder-arhivă, cu buton Încarcă, iar tragerea unui fișier `.gguf` sau a unui folder peste fereastra Modele funcționează. corbul citește i-cuantizările IQ1–IQ3 și rulează encodere RoBERTa/XLM-R, iar serverul lui primește imagini și sunet (vezi `docs/CORBUL.ro.md`; aplicația nu pornește încă aceste opțiuni). Cele 27 de limbi sunt trecute în prezentare și în documentație. Niciuna dintre adăugirile corbul nu a rulat pe un fișier real, iar ferestrele noi au fost văzute doar pe un ecran virtual, cu motorul demonstrativ.
+
 **Nou în alpha.23:** ferestrele și butoanele aplicației sunt acum în **27 de limbi** (primele opt plus 19, de la albaneză la latină, cu armeană și idiș; idișul se scrie de la dreapta la stânga, dar numai etichetele scurte sunt așezate în ordinea de afișare, paragrafele lungi care se rup pe rânduri nu se văd încă corect; traducerile s-au făcut cu ajutor AI și nu au fost verificate de vorbitori nativi). corbul are acum propriul format de conversație pentru Gemma 4, comutatorul de gândire ajunge la corbul, răspunsurile nu mai sunt tăiate la 512 jetoane, iar un model care se repetă este oprit. **Modelele ușoare pentru memoria ta** se pot descărca direct de pe Hugging Face, fără Ollama, în cea mai bună cuantizare dintre Q8_0, Q6_K și Q4_K_M care încape în memorie, și rulează cu corbul. **Setări > Foldere** conține o listă de arhive de modele `.gguf`. Memoria nu mai readuce un fragment fără legătură din cauza unui singur cuvânt comun. Încă neverificate: fișiere Gemma 4 pe un model real, un desktop real, o descărcare reală de pe Hugging Face și viteza pe o placă video.
 
 ## Cum funcționează
@@ -42,7 +52,7 @@ corbul capabilities                          # what works and what does not
 corbul generate ./model --prompt "Hello"     # a folder with safetensors or a .gguf file
 ```
 
-**Stare sinceră:** testat doar pe modele sintetice minuscule și pe fișiere de referință ale tokenizatorului (12 familii de modele, 46 din 46 de cazuri egale cu datele de referință ale llama.cpp). Niciun model real descărcat, nicio placă grafică și niciun calculator Windows, macOS sau ARM nu l-au rulat încă; vitezele sunt estimări. Modelele dense și cu amestec de experți se încarcă; Mamba, RWKV și Jamba/Bamba rulează ca simplă continuare de text; atenția în stil DeepSeek, imaginile, sunetul și GPU nu sunt disponibile în `corbul`; embeddings funcționează, iar reranking-ul merge cu un cross-encoder BERT prin `--encoder`. i-quant-urile în afară de IQ4_NL și IQ4_XS, precum și encoderele de tip RoBERTa, nu sunt suportate.
+**Stare sinceră:** testat doar pe modele sintetice minuscule și pe fișiere de referință ale tokenizatorului (12 familii de modele, 46 din 46 de cazuri egale cu datele de referință ale llama.cpp). Niciun model real descărcat, nicio placă grafică și niciun calculator Windows, macOS sau ARM nu l-au rulat încă; vitezele sunt estimări. Modelele dense și cu amestec de experți se încarcă; Mamba, RWKV și Jamba/Bamba rulează ca simplă continuare de text; atenția în stil DeepSeek, toate i-cuantizările (IQ1–IQ4) și encoderele RoBERTa/XLM-R sunt implementate, iar `corbul serve` primește imagini (`--mmproj`) și transcrie sunet WAV (`--whisper`), dar niciuna nu a rulat pe un fișier real; GPU nu este disponibil în `corbul`. Embeddings funcționează, iar reranking-ul merge cu un cross-encoder BERT sau RoBERTa prin `--encoder`.
 
 Documentație: [ce este și ce nu face](docs/engine/ENGINE.ro.md) · [pornire rapidă și fiecare flag](docs/engine/QUICKSTART.ro.md) · [funcții diferite](docs/engine/INNOVATIONS.ro.md) · [procesul clean-room](docs/engine/CLEANROOM.ro.md) · [modificări de securitate](docs/engine/CHANGES-SECURITY.ro.md).
 

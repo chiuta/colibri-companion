@@ -7,7 +7,7 @@ if [ "$1" = fresh ]; then rm -rf "$H" && mkdir -p "$H"; fi
 shift
 export LIBGL_ALWAYS_SOFTWARE=1 HOME=$H XDG_CONFIG_HOME=$H/.config XDG_DATA_HOME=$H/.local
 mkdir -p /tmp/cc-shot
-target/debug/colibri-companion >/tmp/cc-run.log 2>&1 &
+target/debug/colibri-companion $CCARGS >/tmp/cc-run.log 2>&1 &
 P=$!
 sleep 10
 python3 -I "$DIR/drive.py" "$@"

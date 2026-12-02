@@ -151,6 +151,6 @@ A webes felülethez nyisd meg a `http://127.0.0.1:8080/` címet (a `/ui` is jó)
 
 ## A `corbul` programban (még) nem érhető el
 
-- Többfejes látens figyelmet használó (DeepSeek-stílusú) modellek, GGUF formátumú RWKV, Zamba/Zamba2, a többi i-kvantum (IQ1–IQ3), RoBERTa/XLM-R-modellek.
-- Látás- és hangbemenetek (a könyvtárban megvannak az építőelemek), a GPU-háttérrendszer.
+- RWKV GGUF formában, Zamba/Zamba2. A DeepSeek-stílusú figyelem, az összes i-kvantum és a RoBERTa/XLM-R megvalósult, de valódi fájlon nem futott.
+- A GPU-háttérrendszer. A képek (`--mmproj`) és a hang (`--whisper`) a `corbul serve` parancsban működnek, a Gemma 4, állapottér- és hibrid modellek szerverében nem; egyik sem futott valódi fájlon.
 - A szokásos kvantált előtöltés bitazonossága (lásd az ENGINE.md „Pontosság” szakaszát).

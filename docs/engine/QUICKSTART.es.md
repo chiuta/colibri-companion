@@ -151,6 +151,6 @@ Abre `http://127.0.0.1:8080/` para la interfaz web (también `/ui`). La página 
 
 ## No disponible en `corbul` (todavía)
 
-- Modelos de atención latente multicabezal (al estilo DeepSeek), RWKV en formato GGUF, Zamba/Zamba2, las demás i-quants (IQ1–IQ3), modelos RoBERTa/XLM-R.
-- Entradas de visión y audio (la biblioteca tiene los bloques), el back end de GPU.
+- RWKV en formato GGUF, Zamba/Zamba2. La atención al estilo DeepSeek, todas las i-quants y RoBERTa/XLM-R están implementados pero no se han ejecutado con un archivo real.
+- El back end de GPU. Las imágenes (`--mmproj`) y el sonido (`--whisper`) funcionan en `corbul serve`, no en el servidor para Gemma 4, modelos de espacio de estados e híbridos; ninguno se ha ejecutado con un archivo real.
 - Identidad bit a bit del prefill cuantizado ordinario (véase ENGINE.es.md, «Exactitud»).

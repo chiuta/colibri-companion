@@ -8,6 +8,14 @@
 
 A friendly desktop app for [colibri](https://github.com/JustVugg/colibri): pick a model that fits your computer, download it in one click, then chat — the model runs on your computer; no account, no cloud service.
 
+## Screenshots
+
+![The chat window with the Debug log button in the sidebar and the log window open](assets/img/debug-log.webp)
+![Settings: the 27 languages](assets/img/languages.webp)
+![Settings > Folders: archives of .gguf models](assets/img/folders.webp)
+
+*Real captures of the window (alpha.24), taken on a virtual screen with the `--demo` stand-in engine and no real model, so the log shows only its header.*
+
 ## Run
 
 ```bash
@@ -34,6 +42,8 @@ Models: keep several on the computer, switch between them or add more from one w
 
 **corbul in the app (alpha.20):** in **Models**, each entry of “Recommended for the corbul engine” has a download button (needs Python 3.10 or newer): it fetches the files listed for the model from its Hugging Face repository into the models folder set in Settings (`<models folder>/<owner>__<name>`), checks free space, shows progress, can be cancelled, resumes a half-written file and checks sizes against the repository's listing. An **engine switch** (Models and Settings) chooses whether a `.gguf` runs on corbul (the default when it is installed) or on colibri (converts first). **Choose folder…** opens the system's own folder dialog, and **Load models from a folder** scans an archive folder (and the folders under it) and lists the models in it. corbul now answers on the address from Settings (`server_url`, default `http://127.0.0.1:8000`), so CartaColibri and other programs can see it; if that port is busy, corbul uses another one and the app says so. HQQ `view_as_float` files now open. Still not verified: a real desktop (folder dialog), a download from Hugging Face itself, and speed on a graphics card.
 
+**New in alpha.24:** a **Debug log** button in the chat sidebar (above History) opens the engine log at any time, follows it live and starts with a header (version, system, engine, model file and size, address, state); for Gemma 4 and the other models served by corbul's family server it records each question (size, waiting for the previous answer, tokens read, time to first token, speed). **Settings > Folders** shows the `.gguf` models inside each archive folder with a Load button, and dropping a `.gguf` file or a folder onto the Models window works. corbul reads the i-quants IQ1 to IQ3 and runs RoBERTa/XLM-R encoders, and its server accepts images and sound (see `docs/CORBUL.md`; the app does not start those options yet). The 27 languages are listed in the presentation and the documentation. None of the corbul additions has run on a real file, and the new windows have only been seen on a virtual screen with the demo engine.
+
 **New in alpha.23:** the app's own windows and buttons are now in **27 languages** (the first eight plus 19 more, from Albanian to Latin, with Armenian and Yiddish; Yiddish is right to left, but only short labels are put in display order, long wrapped paragraphs are not yet shown correctly; translations were made with AI help and not checked by native speakers). corbul now has its own chat layout for Gemma 4, the thinking switch reaches corbul, answers are no longer cut at 512 tokens and a model that repeats itself is stopped. **Light models for your memory** can be downloaded straight from Hugging Face without Ollama, in the best of Q8_0, Q6_K or Q4_K_M that fits your memory, and run with corbul. **Settings > Folders** lists archives of `.gguf` models. Memory no longer brings back an unrelated fragment because of one shared word. Still not verified: Gemma 4 files on a real model, a real desktop, a real Hugging Face download, and speed on a graphics card.
 
 ## How it works
@@ -50,7 +60,7 @@ corbul capabilities                          # what works and what does not
 corbul generate ./model --prompt "Hello"     # a folder with safetensors or a .gguf file
 ```
 
-**Honest status:** tested on tiny synthetic models and on tokenizer reference files only (12 model families, 46 of 46 cases equal to llama.cpp's reference data). No real downloaded model, no GPU and no Windows, macOS or ARM machine has run it yet; speeds are estimates. Dense and mixture-of-experts models are loaded; Mamba, RWKV and Jamba/Bamba run as plain continuation; DeepSeek-style attention, images, sound and the GPU are not available in `corbul`; embeddings work, and reranking works with a BERT cross-encoder via `--encoder`. the i-quants other than IQ4_NL and IQ4_XS, and RoBERTa-style encoders, are not supported.
+**Honest status:** tested on tiny synthetic models and on tokenizer reference files only (12 model families, 46 of 46 cases equal to llama.cpp's reference data). No real downloaded model, no GPU and no Windows, macOS or ARM machine has run it yet; speeds are estimates. Dense and mixture-of-experts models are loaded; Mamba, RWKV and Jamba/Bamba run as plain continuation; DeepSeek-style attention, all the i-quants (IQ1 to IQ4) and RoBERTa/XLM-R encoders are implemented, and `corbul serve` takes pictures (`--mmproj`) and transcribes WAV sound (`--whisper`), but none of these has run on a real file; the GPU is not available in `corbul`. Embeddings work, and reranking works with a BERT or RoBERTa cross-encoder via `--encoder`.
 
 Documentation (English for now, translations in preparation): [what it is and what it does not do](docs/engine/ENGINE.md) · [quick start and every flag](docs/engine/QUICKSTART.md) · [features that are different](docs/engine/INNOVATIONS.md) · [clean-room process](docs/engine/CLEANROOM.md) · [security changes](docs/engine/CHANGES-SECURITY.md).
 
