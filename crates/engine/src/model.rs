@@ -297,24 +297,38 @@ impl Weight {
         yt: &mut [f32],
     ) -> Result<(), ModelError> {
         let mut buf = Vec::new();
-        for i in 0..n {
-            let r = r0 + i;
-            let row: &[f32] = match self {
-                Weight::Dense(w) => &w[r * cols..(r + 1) * cols],
-                Weight::Quant(q) => {
-                    q.row_into(r, &mut buf)?;
-                    &buf
-                }
-            };
-            // decoded rows of a quantised weight go to the CPU-feature-selected dot (AVX2/FMA...)
-            let quant = matches!(self, Weight::Quant(_));
-            for t in 0..b {
-                let xt = &x[t * cols..(t + 1) * cols];
-                yt[i * b + t] = if quant {
-                    crate::simd::dot_f32(row, xt)
-                } else {
-                    dot8(row, xt)
+        // tokens in blocks, so the block's vectors stay in the cache while every row passes over
+        // them (the row is decoded once per block, which costs little next to the products)
+        const TOKENS: usize = 64;
+        for t0 in (0..b).step_by(TOKENS) {
+            let t1 = (t0 + TOKENS).min(b);
+            for i in 0..n {
+                let r = r0 + i;
+                let row: &[f32] = match self {
+                    Weight::Dense(w) => &w[r * cols..(r + 1) * cols],
+                    Weight::Quant(q) => {
+                        q.row_into(r, &mut buf)?;
+                        &buf
+                    }
                 };
+                if matches!(self, Weight::Quant(_)) {
+                    // decoded rows of a quantised weight go to the CPU-feature-selected dot, four
+                    // tokens per pass over the row (it is loaded once for the four)
+                    let mut t = t0;
+                    while t + 4 <= t1 {
+                        let xs = |k: usize| &x[(t + k) * cols..(t + k + 1) * cols];
+                        let r = crate::simd::dot_f32_x4(row, [xs(0), xs(1), xs(2), xs(3)]);
+                        yt[i * b + t..i * b + t + 4].copy_from_slice(&r);
+                        t += 4;
+                    }
+                    for t in t..t1 {
+                        yt[i * b + t] = crate::simd::dot_f32(row, &x[t * cols..(t + 1) * cols]);
+                    }
+                } else {
+                    for t in t0..t1 {
+                        yt[i * b + t] = dot8(row, &x[t * cols..(t + 1) * cols]);
+                    }
+                }
             }
         }
         Ok(())

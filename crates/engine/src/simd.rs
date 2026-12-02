@@ -2698,3 +2698,151 @@ mod tests {
         assert!(detmath::sin_cos(123_456.789).0.is_finite());
     }
 }
+
+// ------------------------------------------------------------------- one row, four vectors
+
+/// `[a·x0, a·x1, a·x2, a·x3]`: the row `a` is loaded once and used for four vectors, which keeps the
+/// multiply units busy instead of waiting for loads (the product of a decoded weight row with a batch
+/// of tokens). Follows the active kernel variant: the scalar variants and reproducible mode use
+/// [`dot_f32`] four times, so what they promise is kept.
+pub fn dot_f32_x4(a: &[f32], x: [&[f32]; 4]) -> [f32; 4] {
+    #[cfg(target_arch = "x86_64")]
+    if !is_reproducible() {
+        let name = active();
+        if name.starts_with("avx512") {
+            // SAFETY: the variant name says this CPU has AVX-512F (it was detected before it was listed).
+            return unsafe { tile::dot4_avx512(a, x) };
+        }
+        if name.starts_with("avx2") {
+            // SAFETY: as above for AVX2 and FMA.
+            return unsafe { tile::dot4_avx2(a, x) };
+        }
+    }
+    [
+        dot_f32(a, x[0]),
+        dot_f32(a, x[1]),
+        dot_f32(a, x[2]),
+        dot_f32(a, x[3]),
+    ]
+}
+
+#[cfg(target_arch = "x86_64")]
+mod tile {
+    use std::arch::x86_64::*;
+
+    fn common(a: &[f32], x: &[&[f32]; 4]) -> usize {
+        x.iter().fold(a.len(), |n, v| n.min(v.len()))
+    }
+
+    #[target_feature(enable = "avx2,fma")]
+    unsafe fn hsum256(v: __m256) -> f32 {
+        let s = _mm_add_ps(_mm256_castps256_ps128(v), _mm256_extractf128_ps(v, 1));
+        let s = _mm_add_ps(s, _mm_movehl_ps(s, s));
+        let s = _mm_add_ss(s, _mm_shuffle_ps(s, s, 1));
+        _mm_cvtss_f32(s)
+    }
+
+    #[target_feature(enable = "avx2,fma")]
+    pub unsafe fn dot4_avx2(a: &[f32], x: [&[f32]; 4]) -> [f32; 4] {
+        let n = common(a, &x);
+        let (mut p, mut q) = ([_mm256_setzero_ps(); 4], [_mm256_setzero_ps(); 4]);
+        let mut i = 0;
+        // SAFETY: every load reads inside the first `n` elements of the slices.
+        unsafe {
+            while i + 16 <= n {
+                let a0 = _mm256_loadu_ps(a.as_ptr().add(i));
+                let a1 = _mm256_loadu_ps(a.as_ptr().add(i + 8));
+                for t in 0..4 {
+                    p[t] = _mm256_fmadd_ps(a0, _mm256_loadu_ps(x[t].as_ptr().add(i)), p[t]);
+                    q[t] = _mm256_fmadd_ps(a1, _mm256_loadu_ps(x[t].as_ptr().add(i + 8)), q[t]);
+                }
+                i += 16;
+            }
+            if i + 8 <= n {
+                let a0 = _mm256_loadu_ps(a.as_ptr().add(i));
+                for t in 0..4 {
+                    p[t] = _mm256_fmadd_ps(a0, _mm256_loadu_ps(x[t].as_ptr().add(i)), p[t]);
+                }
+                i += 8;
+            }
+            let mut out = [0f32; 4];
+            for t in 0..4 {
+                out[t] = hsum256(_mm256_add_ps(p[t], q[t]));
+                for k in i..n {
+                    out[t] += a[k] * x[t][k];
+                }
+            }
+            out
+        }
+    }
+
+    #[target_feature(enable = "avx512f")]
+    pub unsafe fn dot4_avx512(a: &[f32], x: [&[f32]; 4]) -> [f32; 4] {
+        let n = common(a, &x);
+        let (mut p, mut q) = ([_mm512_setzero_ps(); 4], [_mm512_setzero_ps(); 4]);
+        let mut i = 0;
+        // SAFETY: every load reads inside the first `n` elements of the slices.
+        unsafe {
+            while i + 32 <= n {
+                let a0 = _mm512_loadu_ps(a.as_ptr().add(i));
+                let a1 = _mm512_loadu_ps(a.as_ptr().add(i + 16));
+                for t in 0..4 {
+                    p[t] = _mm512_fmadd_ps(a0, _mm512_loadu_ps(x[t].as_ptr().add(i)), p[t]);
+                    q[t] = _mm512_fmadd_ps(a1, _mm512_loadu_ps(x[t].as_ptr().add(i + 16)), q[t]);
+                }
+                i += 32;
+            }
+            if i + 16 <= n {
+                let a0 = _mm512_loadu_ps(a.as_ptr().add(i));
+                for t in 0..4 {
+                    p[t] = _mm512_fmadd_ps(a0, _mm512_loadu_ps(x[t].as_ptr().add(i)), p[t]);
+                }
+                i += 16;
+            }
+            let mut out = [0f32; 4];
+            for t in 0..4 {
+                out[t] = _mm512_reduce_add_ps(_mm512_add_ps(p[t], q[t]));
+                for k in i..n {
+                    out[t] += a[k] * x[t][k];
+                }
+            }
+            out
+        }
+    }
+}
+
+#[cfg(test)]
+mod x4_tests {
+    use super::*;
+
+    #[test]
+    fn four_vectors_at_once_agree_with_four_single_dots_for_odd_lengths() {
+        for n in [0usize, 1, 7, 8, 15, 16, 17, 31, 32, 33, 100, 257] {
+            let a: Vec<f32> = (0..n).map(|i| ((i * 7 % 13) as f32 - 6.0) * 0.1).collect();
+            let xs: Vec<Vec<f32>> = (0..4)
+                .map(|t| {
+                    (0..n)
+                        .map(|i| ((i * (3 + t) % 11) as f32 - 5.0) * 0.1)
+                        .collect()
+                })
+                .collect();
+            let got = dot_f32_x4(&a, [&xs[0], &xs[1], &xs[2], &xs[3]]);
+            for t in 0..4 {
+                let want: f64 = a
+                    .iter()
+                    .zip(&xs[t])
+                    .map(|(p, q)| *p as f64 * *q as f64)
+                    .sum();
+                assert!(
+                    (got[t] as f64 - want).abs() <= 1e-4 * (1.0 + want.abs()),
+                    "n={n} t={t}: {} vs {want}",
+                    got[t]
+                );
+            }
+        }
+        // unequal lengths use the shortest, like a zip
+        let a = vec![1.0f32; 20];
+        let b = vec![1.0f32; 10];
+        assert_eq!(dot_f32_x4(&a, [&b, &b, &b, &b]), [10.0; 4]);
+    }
+}
