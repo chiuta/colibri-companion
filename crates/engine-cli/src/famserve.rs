@@ -950,8 +950,9 @@ mod tests {
                 .count()
         };
         let sdir = sd.to_string_lossy().to_string();
-        // by default a text that was read in well under 5 seconds is not worth a file
-        let (q, stop0) = start(&d, &["--state-dir", &sdir]);
+        // a text read in less time than the limit is not worth a file (the limit is set far above
+        // any reading time here, so a slow computer cannot make this test flaky)
+        let (q, stop0) = start(&d, &["--state-dir", &sdir, "--state-min-secs", "100000"]);
         say(q, " one?");
         assert_eq!(files(), 0, "a quick reading leaves no checkpoint");
         stop0();
