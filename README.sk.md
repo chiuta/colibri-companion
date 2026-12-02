@@ -40,6 +40,8 @@ Modely: na počítači môžete mať viac modelov, prepínať medzi nimi alebo p
 
 Aplikácia neobsahuje colibri. Spúšťa príkazy JSON programu colibri (`setup --list --json`, `status --json`, `setup`, `start`, `stop`) a komunikuje s jeho bránou kompatibilnou s OpenAI na `127.0.0.1`. Nikdy neinštaluje systémové balíky: ak niečo chýba, ukáže vám príkaz na skopírovanie. Vaše údaje (nastavenia, rozhovory) zostávajú lokálne v používateľskom dátovom priečinku; `COLIBRI_COMPANION_HOME` ho môže zmeniť.
 
+**Nové v alpha.26:** Gemma 4 teraz číta otázku po častiach do 256 tokenov namiesto token po tokene a uchováva na disku stav dlhého textu, aby ho ďalšia otázka znova nečítala. `corbul bench` zmeria rýchlosť čítania a písania na vašom počítači. Zatiaľ zmerané len na jednej matici malého počítača, nie na skutočnom modeli.
+
 ## corbul: motor vytvorený „clean-room“ (alfa)
 
 Okrem desktopovej aplikácie obsahuje repozitár inferenčný motor napísaný od základu v jazyku Rust a `corbul`, jeho príkazový riadok a lokálny server (v štýloch OpenAI, Ollama a Anthropic, s webovým rozhraním na `/`). V aplikácii colibri nenahrádza.

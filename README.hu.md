@@ -32,6 +32,8 @@ Csevegés: folyamatos válaszok, azonnali leállítás, Markdown, összecsukhat�
 
 Az alkalmazás nem tartalmazza a colibrit. A colibri JSON-parancsait futtatja (`setup --list --json`, `status --json`, `setup`, `start`, `stop`), és a `127.0.0.1`-en lévő OpenAI-kompatibilis átjárójával beszélget. Soha nem telepít rendszercsomagokat: ha valami hiányzik, megmutatja a másolható parancsot. Az adataid (beállítások, beszélgetések) helyben maradnak a felhasználói adatmappában; a `COLIBRI_COMPANION_HOME` ezt megváltoztathatja.
 
+**Újdonság az alpha.26-ban:** A Gemma 4 mostantól legfeljebb 256 tokenes darabokban olvassa a kérdést, nem token-token után, és a lemezen tartja egy hosszú szöveg állapotát, így a következő kérdés nem olvassa újra. A `corbul bench` megméri az olvasási és írási sebességet a gépeden. Eddig csak egy mátrixon mértük egy kis gépen, nem valódi modellen.
+
 ## corbul: a clean-room motor (alfa)
 
 Az asztali alkalmazás mellett a tároló tartalmaz egy nulláról, Rustban írt következtető motort, valamint a `corbul` programot, annak parancssorát és helyi szerverét (OpenAI-, Ollama- és Anthropic-stílusban, a `/` címen elérhető webes felülettel). Nem váltja le a colibrit az alkalmazásban.

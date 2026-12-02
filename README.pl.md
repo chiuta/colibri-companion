@@ -40,6 +40,8 @@ Modele: trzymaj kilka na komputerze, przełączaj się między nimi lub dodawaj 
 
 Aplikacja nie zawiera colibri. Uruchamia polecenia JSON colibri (`setup --list --json`, `status --json`, `setup`, `start`, `stop`) i komunikuje się z jego bramą zgodną z OpenAI pod adresem `127.0.0.1`. Nigdy nie instaluje pakietów systemowych: jeśli czegoś brakuje, pokazuje polecenie do skopiowania. Twoje dane (ustawienia, rozmowy) pozostają lokalnie w folderze danych użytkownika; można go zmienić za pomocą `COLIBRI_COMPANION_HOME`.
 
+**Nowość w alpha.26:** Gemma 4 czyta teraz pytanie we fragmentach do 256 tokenów zamiast token po tokenie i trzyma na dysku stan długiego tekstu, aby kolejne pytanie o niego nie czytało go od nowa. `corbul bench` mierzy szybkość czytania i pisania na twoim komputerze. Dotąd zmierzono tylko na jednej macierzy małego komputera, nie na prawdziwym modelu.
+
 ## corbul: silnik clean-room (alfa)
 
 Poza aplikacją desktopową repozytorium zawiera silnik wnioskowania napisany od zera w Rust oraz `corbul` — jego wiersz poleceń i serwer lokalny (style OpenAI, Ollama i Anthropic, z interfejsem webowym pod `/`). Nie zastępuje on colibri w aplikacji.

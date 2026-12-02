@@ -40,6 +40,8 @@ Modeller: bir qaç modelni kompüterde saqlañız, olar arasında deñiştiriñi
 
 Programma colibri’ni içine almay. colibri’niñ JSON komandalarını (`setup --list --json`, `status --json`, `setup`, `start`, `stop`) çalıştıra ve `127.0.0.1` üzerindeki OpenAI-uyumlı gateway ile söyleşe. Sistema paketlerini asla qurmay: bir şey yoq olsa, köçürmek içün komandanı köstere. Malümatıñız (sazlamalar, sohbetler) malümat papkasında yerli qala; `COLIBRI_COMPANION_HOME` onı deñiştire bile.
 
+**alpha.26-da yañı:** Gemma 4 endi suálıñıznı bir token yerine 256 tokenge qadar parçalar ile oquy ve uzun metinniñ alını diskte saqlay, onıñ aqqında soñraki suál onı tekrar oqumasın dep. `corbul bench` kompyuteriñizde oqumaq ve yazmaq sür'atini ölçe. Şimdige qadar yalıñız kiçik kompyuterniñ bir matritsasında ölçülgen, hakiki modelde degil.
+
 ## corbul: temiz-oda motor (alpha)
 
 Masaüstü programmadan ğayrı, repozitoriyada Rust’ta sıfırdan yazılğan inference motorı bar, ve `corbul` — onıñ komanda satırı ve yerli serveri (OpenAI, Ollama ve Anthropic üslüplerinde, `/` adresinde veb interfeys ile). Programmada colibri’niñ yerine keçmey.

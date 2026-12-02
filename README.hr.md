@@ -40,6 +40,8 @@ Modeli: držite više njih na računalu, prebacujte se između njih ili dodajte 
 
 Aplikacija ne uključuje colibri. Pokreće JSON naredbe programa colibri (`setup --list --json`, `status --json`, `setup`, `start`, `stop`) i komunicira s njegovim OpenAI-kompatibilnim pristupnikom na `127.0.0.1`. Nikad ne instalira sistemske pakete: ako nešto nedostaje, prikazuje vam naredbu za kopiranje. Vaši podaci (postavke, razgovori) ostaju lokalno u korisničkoj podatkovnoj mapi; `COLIBRI_COMPANION_HOME` može je promijeniti.
 
+**Novo u alpha.26:** Gemma 4 sada čita pitanje u dijelovima do 256 tokena umjesto token po token i čuva na disku stanje dugog teksta kako ga sljedeće pitanje o njemu ne bi ponovno čitalo. `corbul bench` mjeri brzinu čitanja i pisanja na vašem računalu. Do sada izmjereno samo na jednoj matrici malog računala, ne na pravom modelu.
+
 ## corbul: pogonski sustav izrađen od nule (alfa)
 
 Osim stolne aplikacije, repozitorij sadrži inferencijski pogonski sustav napisan od nule u Rustu i `corbul`, njegov naredbeni redak i lokalni poslužitelj (u stilu OpenAI, Ollama i Anthropic, s web-sučeljem na `/`). Ne zamjenjuje colibri u aplikaciji.

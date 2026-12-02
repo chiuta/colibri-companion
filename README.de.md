@@ -32,6 +32,8 @@ Chat: Antworten im Datenstrom, sofortiger Stopp, Markdown, einklappbares Denken,
 
 Die App enthält colibri nicht. Sie führt die JSON-Befehle von colibri aus (`setup --list --json`, `status --json`, `setup`, `start`, `stop`) und spricht mit dessen OpenAI-kompatiblem Gateway auf `127.0.0.1`. Sie installiert nie Systempakete: Fehlt etwas, zeigt sie dir den Befehl zum Kopieren. Deine Daten (Einstellungen, Unterhaltungen) bleiben lokal im Datenordner des Benutzers; `COLIBRI_COMPANION_HOME` kann ihn ändern.
 
+**Neu in alpha.26:** Gemma 4 liest Ihre Frage jetzt in Stücken von bis zu 256 Tokens statt Token für Token und hält den Zustand eines langen Textes auf der Festplatte, damit die nächste Frage dazu ihn nicht erneut liest. `corbul bench` misst Lese- und Schreibgeschwindigkeit auf Ihrem Computer. Bisher nur an einer Matrix auf einem kleinen Rechner gemessen, nicht an einem echten Modell.
+
 ## corbul: die Clean-Room-Engine (Alpha)
 
 Neben der Desktop-App enthält das Repository eine von Grund auf in Rust geschriebene Inferenz-Engine und `corbul`, ihre Kommandozeile und ihren lokalen Server (im Stil von OpenAI, Ollama und Anthropic, mit einer Weboberfläche unter `/`). Sie ersetzt colibri in der App nicht.

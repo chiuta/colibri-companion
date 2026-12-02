@@ -40,6 +40,8 @@ Modelja: rakh but pe kompjuteri, pharuv maškar lende vaj thav aver andar jekh p
 
 I aplikacija ni si le colibri andre. Startil e JSON komande le colibri (`setup --list --json`, `status --json`, `setup`, `start`, `stop`) thaj vakerel lesko OpenAI-kompatibilo gateway pe `127.0.0.1`. Khonikor ni instalisarel sistemo-paketurja: te naj nešto, sikavel tut i komanda te kopirisares la. Tire data (setari, vakeripena) ačhen lokale ando foldero le userosko; `COLIBRI_COMPANION_HOME` šaj te pharuvel les.
 
+**Neve ando alpha.26:** Gemma 4 akana cinel o puchipen ando kotora ji ki 256 tokenura, na jekh token jekhe-jekhe, thaj rakhel pe disko o than le baro lekhipnasko, so o aver puchipen pe leste te na cinel les pale. `corbul bench` maril sar sigo cinel thaj ladinel pe ti kompjuteri. Maripen dino dur numa pe jekh matritsa pe jekh cikno kompjuteri, na pe chacho model.
+
 ## corbul: o motori „clean-room” (alfa)
 
 Avri andar i desktop aplikacija, o repozitorjo si les jekh motori vaš inferenca ramome katar o začetko ande Rust, thaj `corbul`, lesko linija de komande thaj lokalo server (stilurja OpenAI, Ollama thaj Anthropic, le web interfejsosa ko `/`). Ni thol colibri ande aplikacija.

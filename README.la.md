@@ -40,6 +40,8 @@ Exemplaria: plura in computatro serva, inter ea muta vel ex una fenestra (**Mode
 
 Programma colibri non continet. Mandata JSON colibri (`setup --list --json`, `status --json`, `setup`, `start`, `stop`) curret et cum porta eius OpenAI-compatibili in `127.0.0.1` colloquitur. Numquam pacta systematis instituit: si quid deest, mandatum ad exscribendum tibi ostendit. Data tua (optiones, colloquia) localiter in plica datorum usoris manent; `COLIBRI_COMPANION_HOME` eam mutare potest.
 
+**Novum in alpha.26:** Gemma 4 nunc quaestionem tuam in partibus usque ad CCLVI signa legit, non unum signum simul, et statum longi textus in disco servat, ut proxima de eo quaestio eum non iterum legat. `corbul bench` celeritatem legendi et scribendi in computatro tuo metitur. Adhuc tantum in una matrice parvi computatri mensum est, non in exemplari vero.
+
 ## corbul: machina clean-room (alpha)
 
 Praeter programma ipsum, repositorium continet machinam inferentiae ab initio in Rust scriptam, et `corbul`, lineam imperativam et servitorem localem eius (stylis OpenAI, Ollama et Anthropic, cum interfacie interretiali in `/`). Colibri in programmate non substituit.

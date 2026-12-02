@@ -40,6 +40,8 @@ Modeloj: tenu plurajn en la komputilo, ŝanĝu inter ili aŭ aldonu pliajn el un
 
 La aplikaĵo ne inkluzivas colibri. Ĝi rulas la JSON-komandojn de colibri (`setup --list --json`, `status --json`, `setup`, `start`, `stop`) kaj komunikas kun ĝia OpenAI-kongrua pordego en `127.0.0.1`. Ĝi neniam instalas sistemajn pakaĵojn: se io mankas, ĝi montras al vi la komandon por kopii. Viaj datumoj (agordoj, konversacioj) restas lokaj en la dosierujo de uzantodatumoj; `COLIBRI_COMPANION_HOME` povas ŝanĝi ĝin.
 
+**Nova en alpha.26:** Gemma 4 nun legas vian demandon en pecoj ĝis 256 ĵetonoj anstataŭ unu ĵetono samtempe kaj konservas sur disko la staton de longa teksto, por ke la sekva demando pri ĝi ne relegu ĝin. `corbul bench` mezuras la rapidon de legado kaj skribado en via komputilo. Ĝis nun mezurite nur sur unu matrico de malgranda komputilo, ne sur reala modelo.
+
 ## corbul: la motoro «clean-room» (alfa)
 
 Krom la labortabla aplikaĵo, la deponejo enhavas inferencan motoron verkitan de nulo en Rust, kaj `corbul`, ĝian komandlinion kaj lokan servilon (stiloj de OpenAI, Ollama kaj Anthropic, kun retinterfaco ĉe `/`). Ĝi ne anstataŭas colibri en la aplikaĵo.
