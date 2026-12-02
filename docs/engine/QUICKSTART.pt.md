@@ -50,7 +50,7 @@ corbul plan ./my-model --ram-budget 8g --calibrate   # pretend you have 8 GB; ti
 corbul capabilities [--json]                   # what this build can and cannot do (alias: corbul features)
 ```
 
-As velocidades são estimativas, não medições do teu modelo. `ENGINE_SIMD` força um kernel, `ENGINE_REPRODUCIBLE=1` ativa o modo reprodutível, `ENGINE_BACKEND=cpu|gpu|auto` é lido pela biblioteca (`corbul` calcula sempre na CPU).
+As velocidades são estimativas, não medições do teu modelo. `ENGINE_SIMD` força um kernel, `ENGINE_REPRODUCIBLE=1` ativa o modo reprodutível, `ENGINE_BACKEND=cpu|gpu|auto` é lido pela biblioteca e pelo `corbul` (`ENGINE_BACKEND=cpu` mantém o `corbul` longe da placa gráfica).
 
 ## Maior do que a RAM
 

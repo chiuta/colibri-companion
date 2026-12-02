@@ -50,7 +50,7 @@ corbul plan ./my-model --ram-budget 8g --calibrate   # pretend you have 8 GB; ti
 corbul capabilities [--json]                   # what this build can and cannot do (alias: corbul features)
 ```
 
-Vitezele sunt estimări, nu măsurători ale modelului tău. `ENGINE_SIMD` forțează un nucleu, `ENGINE_REPRODUCIBLE=1` pornește modul reproductibil, `ENGINE_BACKEND=cpu|gpu|auto` este citit de bibliotecă (`corbul` calculează întotdeauna pe procesor).
+Vitezele sunt estimări, nu măsurători ale modelului tău. `ENGINE_SIMD` forțează un nucleu, `ENGINE_REPRODUCIBLE=1` pornește modul reproductibil, `ENGINE_BACKEND=cpu|gpu|auto` este citit de bibliotecă și de `corbul` (`ENGINE_BACKEND=cpu` ține `corbul` departe de placa video).
 
 ## Mai mare decât RAM-ul
 

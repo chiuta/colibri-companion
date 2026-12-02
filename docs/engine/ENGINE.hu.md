@@ -14,7 +14,7 @@ Nyelvi modellek helyi következtető motorja, nulláról, Rustban írva, nyilvá
 |---|---|
 | `crates/engine` (`companion-engine`) | A könyvtár: fájlformátumok, tokenizáló, kvantálás, előre menő számítások, mintavételezés és az INNOVATIONS.md kiegészítő eszközei. Futásidejű függőségei: csak a `serde_json` és a `memmap2`. |
 | `crates/engine-cli` (`corbul`) | A parancssor és egy OpenAI-, Ollama- és Anthropic-kompatibilis helyi szerver beépített webes felülettel. A könyvtártól és a `serde_json` crate-től függ. |
-| `crates/engine-gpu` (`companion-engine-gpu`) | WGSL-kernelek és CPU-s emulációjuk. Az eszközfuttató (`wgpu`, `pollster`) a `wgpu` cargo-képesség mögött van, amely alapértelmezés szerint ki van kapcsolva. **A `corbul` nem fut rajta; `--features gpu` kapcsolóval építve a `corbul doctor` csak a képességjelentését írja ki.** |
+| `crates/engine-gpu` (`companion-engine-gpu`) | WGSL-kernelek és CPU-s emulációjuk. Az eszközfuttató (`wgpu`, `pollster`) a `wgpu` cargo-képesség mögött van, amely alapértelmezés szerint ki van kapcsolva. **A `corbul` kiadott változatai a `--features wgpu` kapcsolóval készülnek: a sűrű modellek és a Gemma 4 a nagy mátrixaikat a kártyára teszik egy memóriakereten belül (a kártya 90 %-a, mindig 1,5 GB szabadon hagyva), a többi a CPU-n marad; a kapcsoló nélkül a `corbul doctor` csak a képességjelentést írja ki.** |
 
 Különálló a Colibri Companion asztali alkalmazástól, és nem váltja le azt; az alkalmazás továbbra is JustVugg colibrijét vezérli. Hogy ez a motor az alkalmazás alternatív háttérrendszere legyen, tervben van, de nincs kész.
 
@@ -63,7 +63,7 @@ Különálló a Colibri Companion asztali alkalmazástól, és nem váltja le az
 | Valódi Hugging Face-modell a `corbul` programmal (bármely család) | **A szerzők nem futtatták.** Az építési homokozó nem érte el a huggingface.co-t. Egy kézi CI-feladat egy apró llama GGUF-et (`stories260K`) futtat a parancssoron át; még nem futott |
 | llama.cpp-stílusú Q/K sorpermutáció, GGUF-metaadat-változatok | Nyilvános leírások alapján megvalósítva; valódi fájlokon nem ellenőrizve |
 | Kvantálók és dekvantálók | Kézzel kiszámolt blokkok és körutak; más eszközök által írt fájlokkal nem hasonlítottuk össze |
-| GPU-futtatás | **Nem futott.** A kerneleket csak a `naga` és egy Rust-emuláció validálja; a `corbul` nem használja őket |
+| GPU-futtatás | **Részben futott.** A magokat a `naga` és egy Rust-emuláció ellenőrzi; a `corbul` a kártyán önellenőrzéssel indul, és a mag nélküli mátrixoknál a CPU-ra tér vissza. Egy tesztelő naplója (RTX 2080) 329 mátrixból 181-et mutat a kártyán; a sebesség, a CPU-hoz mért pontosság és más gyártók nincsenek ellenőrizve |
 | ARM / NEON, macOS, Windows | **Itt nem futtatva.** A szondákat rögzített mintaszövegen teszteltük. A CI-munkafolyamatban van rájuk mátrix, de sosem futott |
 | Mamba, RWKV, Jamba/Bamba, MLA, látás, hang | Csak belső konzisztenciát vizsgáló tesztek; valódi ellenőrzőpontot nem használtunk |
 | Háló (mesh) | Csak loopback; hitelesített, nem titkosított; sebességmérés nincs |
@@ -78,8 +78,8 @@ Különálló a Colibri Companion asztali alkalmazástól, és nem váltja le az
 | `COLIBRI_THREADS` | A globális szálkészlet mérete (alapértelmezés: a használható magok). A könyvtár olvassa elsőként |
 | `ENGINE_SIMD` | Névvel kikényszerít egy kernelváltozatot (teljesítménymérések, hibajelentések) |
 | `ENGINE_REPRODUCIBLE` | `1`, `true` vagy `on`: a reprodukálható mód az elejétől |
-| `ENGINE_BACKEND` | `cpu`, `gpu` vagy `auto` (beállítatlan = auto). A `corbul` mindkét esetben a CPU-n számol |
-| `ENGINE_GPU`, `ENGINE_GPU_API`, `ENGINE_GPU_SOFTWARE` | Adapterválasztás a GPU-crate-hez: index, grafikus API, szoftveres adapter engedélyezése. A `corbul` nem használja |
+| `ENGINE_BACKEND` | `cpu`, `gpu` vagy `auto` (beállítatlan = auto). A `corbul` is olvassa: az `ENGINE_BACKEND=cpu` mindent a CPU-n tart (sebességek összehasonlításához vagy a videókártya kizárásához) |
+| `ENGINE_GPU`, `ENGINE_GPU_API`, `ENGINE_GPU_SOFTWARE` | Adapterválasztás a GPU-crate-hez: index, grafikus API, szoftveres adapter engedélyezése. A `corbul doctor` képességjelentése olvassa őket; maga a motor az alapértelmezett szabályok szerint választ adaptert |
 | `HF_TOKEN`, `HUGGING_FACE_HUB_TOKEN` | Hozzáférési token a védett tárolókhoz (`download`, `inspect owner/repo`) |
 | `HF_ENDPOINT` | A Hugging Face gazdagép tükre |
 | `CORBUL_TOKEN` | A `corbul serve` közös bearer tokenje (ugyanaz, mint a `--token`) |

@@ -14,7 +14,7 @@ Un motor local de inferență pentru modele de limbaj, scris de la zero în Rust
 |---|---|
 | `crates/engine` (`companion-engine`) | Biblioteca: formate de fișiere, tokenizator, cuantizare, treceri înainte, eșantionare și uneltele suplimentare din INNOVATIONS.md. Dependențe la rulare: doar `serde_json` și `memmap2`. |
 | `crates/engine-cli` (`corbul`) | Linia de comandă și un server local compatibil OpenAI / Ollama / Anthropic, cu interfață web încorporată. Depinde de bibliotecă și de `serde_json`. |
-| `crates/engine-gpu` (`companion-engine-gpu`) | Nuclee WGSL și o emulare a lor pe procesor. Rulatorul pe dispozitiv (`wgpu`, `pollster`) se află în spatele funcției cargo `wgpu`, dezactivată implicit. **`corbul` nu rulează pe el; construit cu `--features gpu`, `corbul doctor` doar afișează raportul lui de capabilități.** |
+| `crates/engine-gpu` (`companion-engine-gpu`) | Nuclee WGSL și o emulare a lor pe procesor. Rulatorul pe dispozitiv (`wgpu`, `pollster`) se află în spatele funcției cargo `wgpu`, dezactivată implicit. **Versiunile de lansare ale `corbul` folosesc `--features wgpu`: modelele dense și Gemma 4 pun matricile mari pe placă, într-un buget de memorie (90 % din placă, lăsând mereu liberi 1,5 GB), iar restul rămâne pe procesor; fără funcție, `corbul doctor` doar afișează raportul de capabilități.** |
 
 Este separat de aplicația desktop Colibri Companion și nu o înlocuiește; aceasta continuă să controleze colibri al lui JustVugg. Folosirea acestui motor ca alternativă de back end a aplicației este planificată, nu făcută.
 
@@ -63,7 +63,7 @@ Este separat de aplicația desktop Colibri Companion și nu o înlocuiește; ace
 | Un model real Hugging Face prin `corbul` (orice familie) | **Nerulat de autori.** Mediul de construire nu a putut ajunge la huggingface.co. Un job CI manual rulează prin CLI un mic GGUF llama (`stories260K`); nu a rulat încă |
 | Permutarea rândurilor Q/K în stil llama.cpp, variante de metadate GGUF | Implementate după descrieri publice; neverificate pe fișiere reale |
 | Cuantizatoare și decuantizatoare | Blocuri calculate de mână și parcursuri dus-întors; necomparate cu fișiere scrise de alte unelte |
-| Execuție pe GPU | **Nerulată.** Nucleele sunt validate doar de `naga` și de o emulare în Rust; `corbul` nu le folosește |
+| Execuție pe GPU | **Rulată în parte.** Nucleele sunt validate de `naga` și de o emulare în Rust; `corbul` pornește cu o autoverificare pe placă și revine pe procesor pentru matricile fără nucleu. Jurnalul unui tester (RTX 2080) arată 181 din 329 de matrici pe placă; viteza, exactitatea față de procesor și alți producători nu sunt verificate |
 | ARM / NEON, macOS, Windows | **Nerulate aici.** Sondele sunt testate pe text de probă înregistrat. Fluxul CI are o matrice pentru ele, dar nu a rulat niciodată |
 | Mamba, RWKV, Jamba/Bamba, MLA, viziune, audio | Doar teste de consistență internă; nu s-a folosit niciun punct de control real |
 | Mesh | Doar pe loopback; autentificat, necriptat; fără măsurători de viteză |
@@ -78,8 +78,8 @@ Este separat de aplicația desktop Colibri Companion și nu o înlocuiește; ace
 | `COLIBRI_THREADS` | Dimensiunea grupului global de fire (implicit: nucleele utilizabile). Citită prima de bibliotecă |
 | `ENGINE_SIMD` | Forțează o variantă de nucleu după nume (măsurători, rapoarte de erori) |
 | `ENGINE_REPRODUCIBLE` | `1`, `true` sau `on`: modul reproductibil de la început |
-| `ENGINE_BACKEND` | `cpu`, `gpu` sau `auto` (nesetat = auto). `corbul` rulează pe procesor în ambele cazuri |
-| `ENGINE_GPU`, `ENGINE_GPU_API`, `ENGINE_GPU_SOFTWARE` | Alegerea adaptorului pentru crate-ul GPU: indice, API grafic, permite un adaptor software. Nefolosite de `corbul` |
+| `ENGINE_BACKEND` | `cpu`, `gpu` sau `auto` (nesetat = auto). Îl citește și `corbul`: `ENGINE_BACKEND=cpu` ține totul pe procesor (util pentru a compara vitezele sau a exclude placa video) |
+| `ENGINE_GPU`, `ENGINE_GPU_API`, `ENGINE_GPU_SOFTWARE` | Alegerea adaptorului pentru crate-ul GPU: indice, API grafic, permite un adaptor software. Citite de raportul de capabilități din `corbul doctor`; motorul însuși alege adaptorul după regulile implicite |
 | `HF_TOKEN`, `HUGGING_FACE_HUB_TOKEN` | Token de acces pentru depozite cu acces restricționat (`download`, `inspect owner/repo`) |
 | `HF_ENDPOINT` | Oglindă a gazdei Hugging Face |
 | `CORBUL_TOKEN` | Tokenul bearer partajat al `corbul serve` (la fel ca `--token`) |

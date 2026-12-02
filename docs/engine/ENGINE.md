@@ -78,8 +78,8 @@ It is separate from, and does not replace, the Colibri Companion desktop app, wh
 | `COLIBRI_THREADS` | Size of the global thread pool (default: usable cores). Read first by the library |
 | `ENGINE_SIMD` | Force a kernel variant by name (benchmarks, bug reports) |
 | `ENGINE_REPRODUCIBLE` | `1`, `true` or `on`: reproducible mode from the start |
-| `ENGINE_BACKEND` | `cpu`, `gpu` or `auto` (unset = auto). `corbul` runs on the CPU either way |
-| `ENGINE_GPU`, `ENGINE_GPU_API`, `ENGINE_GPU_SOFTWARE` | Adapter selection for the GPU crate: index, graphics API, allow a software adapter. Not used by `corbul` |
+| `ENGINE_BACKEND` | `cpu`, `gpu` or `auto` (unset = auto). `corbul` reads it too: `ENGINE_BACKEND=cpu` keeps everything on the CPU (useful to compare speeds or to rule the graphics card out) |
+| `ENGINE_GPU`, `ENGINE_GPU_API`, `ENGINE_GPU_SOFTWARE` | Adapter selection for the GPU crate: index, graphics API, allow a software adapter. Read by the capability report of `corbul doctor`; the engine itself picks the adapter by its default rules |
 | `HF_TOKEN`, `HUGGING_FACE_HUB_TOKEN` | Access token for gated repositories (`download`, `inspect owner/repo`) |
 | `HF_ENDPOINT` | Mirror of the Hugging Face host |
 | `CORBUL_TOKEN` | Shared bearer token of `corbul serve` (same as `--token`) |

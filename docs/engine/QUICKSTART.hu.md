@@ -50,7 +50,7 @@ corbul plan ./my-model --ram-budget 8g --calibrate   # tégy úgy, mintha 8 GB-o
 corbul capabilities [--json]                   # mit tud és mit nem tud ez a build (álnév: corbul features)
 ```
 
-A sebességek becslések, nem a te modelled mérései. Az `ENGINE_SIMD` kikényszerít egy kernelt, az `ENGINE_REPRODUCIBLE=1` bekapcsolja a reprodukálható módot, az `ENGINE_BACKEND=cpu|gpu|auto` változót a könyvtár olvassa (a `corbul` mindig a CPU-n számol).
+A sebességek becslések, nem a te modelled mérései. Az `ENGINE_SIMD` kikényszerít egy kernelt, az `ENGINE_REPRODUCIBLE=1` bekapcsolja a reprodukálható módot, az `ENGINE_BACKEND=cpu|gpu|auto` változót a könyvtár és a `corbul` is olvassa (az `ENGINE_BACKEND=cpu` távol tartja a `corbul`-t a videókártyától).
 
 ## Nagyobb a memóriánál
 

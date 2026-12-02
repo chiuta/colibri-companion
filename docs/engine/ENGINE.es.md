@@ -14,7 +14,7 @@ Un motor local de inferencia para modelos de lenguaje, escrito desde cero en Rus
 |---|---|
 | `crates/engine` (`companion-engine`) | La biblioteca: formatos de archivo, tokenizador, cuantización, pasadas hacia delante, muestreo y las herramientas adicionales de INNOVATIONS.es.md. Dependencias en tiempo de ejecución: solo `serde_json` y `memmap2`. |
 | `crates/engine-cli` (`corbul`) | La línea de comandos y un servidor local compatible con OpenAI / Ollama / Anthropic con interfaz web integrada. Depende de la biblioteca y de `serde_json`. |
-| `crates/engine-gpu` (`companion-engine-gpu`) | Kernels WGSL y una emulación de ellos en CPU. El ejecutor en dispositivo (`wgpu`, `pollster`) queda tras la característica de cargo `wgpu`, desactivada por defecto. **`corbul` no se ejecuta sobre él; compilado con `--features gpu`, `corbul doctor` solo imprime su informe de capacidades.** |
+| `crates/engine-gpu` (`companion-engine-gpu`) | Kernels WGSL y una emulación de ellos en CPU. El ejecutor en dispositivo (`wgpu`, `pollster`) queda tras la característica de cargo `wgpu`, desactivada por defecto. **Las versiones publicadas de `corbul` usan `--features wgpu`: los modelos densos y Gemma 4 ponen sus matrices grandes en la tarjeta, dentro de un presupuesto de memoria (90 % de la tarjeta, dejando siempre libre 1,5 GB), y dejan el resto en la CPU; sin la feature, `corbul doctor` solo imprime su informe de capacidades.** |
 
 Es independiente de la aplicación de escritorio Colibri Companion y no la sustituye; esta sigue manejando el colibri de JustVugg. Usar este motor como back end alternativo de la aplicación está planeado, no hecho.
 
@@ -63,7 +63,7 @@ Es independiente de la aplicación de escritorio Colibri Companion y no la susti
 | Modelo real de Hugging Face a través de `corbul` (cualquier familia) | **No lo han ejecutado los autores.** El sandbox de compilación no podía llegar a huggingface.co. Un job manual de CI ejecuta un llama GGUF diminuto (`stories260K`) por la CLI; todavía no se ha ejecutado |
 | Permutación de filas Q/K al estilo llama.cpp, variantes de metadatos GGUF | Implementadas a partir de descripciones públicas; no comprobadas con archivos reales |
 | Cuantizadores y decuantizadores | Bloques calculados a mano y ciclos de ida y vuelta; no comparados con archivos escritos por otras herramientas |
-| Ejecución en GPU | **No ejecutada.** Los kernels se validan solo con `naga` y con una emulación en Rust; `corbul` no los usa |
+| Ejecución en GPU | **Ejecutada en parte.** Los núcleos están validados por `naga` y por una emulación en Rust; `corbul` arranca con una autocomprobación en la tarjeta y vuelve a la CPU para las matrices sin núcleo. El registro de un probador (RTX 2080) muestra 181 de 329 matrices en la tarjeta; la velocidad, la exactitud frente a la CPU y otros fabricantes no están verificadas |
 | ARM / NEON, macOS, Windows | **No ejecutados aquí.** Las sondas se prueban con texto de muestra grabado. El workflow de CI tiene una matriz para ellos pero nunca se ha ejecutado |
 | Mamba, RWKV, Jamba/Bamba, MLA, visión, audio | Solo pruebas de coherencia interna; no se usó ningún checkpoint real |
 | Malla | Solo loopback; autenticada, no cifrada; sin medición de velocidad |
@@ -78,8 +78,8 @@ Es independiente de la aplicación de escritorio Colibri Companion y no la susti
 | `COLIBRI_THREADS` | Tamaño del pool de hilos global (por defecto: núcleos utilizables). La biblioteca la lee primero |
 | `ENGINE_SIMD` | Fuerza una variante de kernel por nombre (benchmarks, informes de errores) |
 | `ENGINE_REPRODUCIBLE` | `1`, `true` o `on`: modo reproducible desde el principio |
-| `ENGINE_BACKEND` | `cpu`, `gpu` o `auto` (sin definir = auto). `corbul` se ejecuta en la CPU en ambos casos |
-| `ENGINE_GPU`, `ENGINE_GPU_API`, `ENGINE_GPU_SOFTWARE` | Selección de adaptador para el crate de GPU: índice, API gráfica, permitir un adaptador por software. No los usa `corbul` |
+| `ENGINE_BACKEND` | `cpu`, `gpu` o `auto` (sin definir = auto). `corbul` también la lee: `ENGINE_BACKEND=cpu` mantiene todo en la CPU (útil para comparar velocidades o descartar la tarjeta gráfica) |
+| `ENGINE_GPU`, `ENGINE_GPU_API`, `ENGINE_GPU_SOFTWARE` | Selección de adaptador para el crate de GPU: índice, API gráfica, permitir un adaptador por software. Las lee el informe de capacidades de `corbul doctor`; el motor elige el adaptador con sus reglas por defecto |
 | `HF_TOKEN`, `HUGGING_FACE_HUB_TOKEN` | Token de acceso para repositorios restringidos (`download`, `inspect owner/repo`) |
 | `HF_ENDPOINT` | Espejo del host de Hugging Face |
 | `CORBUL_TOKEN` | Token bearer compartido de `corbul serve` (igual que `--token`) |
