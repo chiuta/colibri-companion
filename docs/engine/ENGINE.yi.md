@@ -85,6 +85,7 @@
 | `CORBUL_TOKEN` | געמיינזאַמער bearer־טאָקען פֿון `corbul serve` (דאָס זעלבע ווי `--token`) |
 | `CORBUL_MESH_KEY` | מעש־שליסל פֿאַר `worker` און `--workers`/`--discover` (דאָס זעלבע ווי `--key`) |
 | `CORBUL_CONFIG_DIR` | וווּ Modelfiles געמאַכט דורך `POST /api/create` ווערן אָפּגעהיט (דאָס זעלבע ווי `--config-dir`; סטאַנדאַרטיק `~/.config/corbul`) |
+| `CORBUL_STATE_DIR` | מאַפּע פֿון די קאָנטראָל־פּינקטן פֿון פֿראַגעס װאָס װערן געהאַלטן אױף דער דיסק (װי `--state-dir`; די אַפּ שטעלט עס אױף דער `state` מאַפּע פֿון אירע דאַטן; גרײס־גרענעץ `--state-max`, סטאַנדאַרט 2 GB). נאָר Gemma 4 היט זײַן צושטאַנד |
 | `NUMBER_OF_PROCESSORS`, `PROCESSOR_IDENTIFIER` | ווערן געלייענט אויף Windows פֿון דער הארדווער־פּראָבע; דו שטעלסט זיי נישט אײַן |
 | `ENGINE_VOCAB_DIR`, `ENGINE_VOCAB_ONLY`, `ENGINE_REQUIRE_VOCAB`, `ENGINE_REQUIRE_TOOLS`, `ENGINE_PRINT_GOLDEN`, `ADVERSARIAL_N` | קאָנטראָלן פֿון טעסט־סוויטע: וואָקאַבולאַר־פּאַפּקע, באַגרענעצן משפּחות, מאַכן אַ איבערגעשפּרונגענעם טעסט פֿאַלן, מאַכן אַז אַ פֿעלנדיקער `curl`/`wget` זאָל פֿאַלן, ווידער שאַפֿן golden־האַשעס, גרייס פֿון דעם לויף מיט שעדלעכע אײַנגאַבן |
 

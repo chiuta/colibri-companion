@@ -85,6 +85,7 @@ Odvojen je od stolne aplikacije Colibri Companion i ne zamjenjuje je; ona i dalj
 | `CORBUL_TOKEN` | Zajednički bearer token programa `corbul serve` (isto kao `--token`) |
 | `CORBUL_MESH_KEY` | Ključ mreže za `worker` i `--workers`/`--discover` (isto kao `--key`) |
 | `CORBUL_CONFIG_DIR` | Gdje se čuvaju Modelfile datoteke stvorene pomoću `POST /api/create` (isto kao `--config-dir`; zadano `~/.config/corbul`) |
+| `CORBUL_STATE_DIR` | Mapa s kontrolnim točkama pitanja pohranjenim na disku (isto kao `--state-dir`; aplikacija je postavlja na mapu `state` u svojim podacima; ograničenje veličine `--state-max`, zadano 2 GB). Samo Gemma 4 sprema svoje stanje |
 | `NUMBER_OF_PROCESSORS`, `PROCESSOR_IDENTIFIER` | Na Windowsu ih čita sonda sklopovlja; ne postavljate ih vi |
 | `ENGINE_VOCAB_DIR`, `ENGINE_VOCAB_ONLY`, `ENGINE_REQUIRE_VOCAB`, `ENGINE_REQUIRE_TOOLS`, `ENGINE_PRINT_GOLDEN`, `ADVERSARIAL_N` | Upravljanje paketom testova: mapa rječnika, ograničavanje na obitelji, test koji je preskočen postaje neuspjeh, nedostatak `curl`/`wget` postaje neuspjeh, ponovna izrada zlatnih sažetaka (hash), veličina protivničkog pokretanja |
 

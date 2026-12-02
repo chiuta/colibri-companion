@@ -85,6 +85,7 @@ It is separate from, and does not replace, the Colibri Companion desktop app, wh
 | `CORBUL_TOKEN` | Shared bearer token of `corbul serve` (same as `--token`) |
 | `CORBUL_MESH_KEY` | Mesh key for `worker` and `--workers`/`--discover` (same as `--key`) |
 | `CORBUL_CONFIG_DIR` | Where Modelfiles created by `POST /api/create` are kept (same as `--config-dir`; default `~/.config/corbul`) |
+| `CORBUL_STATE_DIR` | Folder of the prompt checkpoints kept on disk (same as `--state-dir`; the app sets it to the `state` folder of its data; size limit `--state-max`, default 2 GB). Only Gemma 4 saves its state |
 | `NUMBER_OF_PROCESSORS`, `PROCESSOR_IDENTIFIER` | Read on Windows by the hardware probe; you do not set them |
 | `ENGINE_VOCAB_DIR`, `ENGINE_VOCAB_ONLY`, `ENGINE_REQUIRE_VOCAB`, `ENGINE_REQUIRE_TOOLS`, `ENGINE_PRINT_GOLDEN`, `ADVERSARIAL_N` | Test-suite controls: vocabulary folder, restrict families, make a skipped test fail, make missing `curl`/`wget` fail, regenerate golden hashes, size of the adversarial run |
 

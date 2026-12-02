@@ -85,6 +85,7 @@ Loka inferenca motoro por lingvomodeloj, verkita de nulo en Rust laŭ publikaj p
 | `CORBUL_TOKEN` | Komuna portanta ĵetono de `corbul serve` (same kiel `--token`) |
 | `CORBUL_MESH_KEY` | Maŝa ŝlosilo por `worker` kaj `--workers`/`--discover` (same kiel `--key`) |
 | `CORBUL_CONFIG_DIR` | Kie estas konservataj Modelfile-oj kreitaj de `POST /api/create` (same kiel `--config-dir`; implicite `~/.config/corbul`) |
+| `CORBUL_STATE_DIR` | Dosierujo de la kontrolpunktoj de demandoj konservitaj sur disko (kiel `--state-dir`; la aplikaĵo agordas ĝin al la dosierujo `state` de siaj datumoj; grandeca limo `--state-max`, defaŭlte 2 GB). Nur Gemma 4 konservas sian staton |
 | `NUMBER_OF_PROCESSORS`, `PROCESSOR_IDENTIFIER` | Legataj en Windows de la aparataro-sondo; vi ne agordas ilin |
 | `ENGINE_VOCAB_DIR`, `ENGINE_VOCAB_ONLY`, `ENGINE_REQUIRE_VOCAB`, `ENGINE_REQUIRE_TOOLS`, `ENGINE_PRINT_GOLDEN`, `ADVERSARIAL_N` | Regiloj de la testaro: vortardosierujo, limigi familiojn, igi preterlasitan teston malsukcesi, igi mankantan `curl`/`wget` malsukcesi, regeneri referencajn haketojn, grandeco de la kontraŭula ruligo |
 

@@ -85,6 +85,7 @@ Különálló a Colibri Companion asztali alkalmazástól, és nem váltja le az
 | `CORBUL_TOKEN` | A `corbul serve` közös bearer tokenje (ugyanaz, mint a `--token`) |
 | `CORBUL_MESH_KEY` | Hálókulcs a `worker` parancshoz és a `--workers`/`--discover` kapcsolókhoz (ugyanaz, mint a `--key`) |
 | `CORBUL_CONFIG_DIR` | Hol tárolódnak a `POST /api/create` által létrehozott Modelfile-ok (ugyanaz, mint a `--config-dir`; alapértelmezés `~/.config/corbul`) |
+| `CORBUL_STATE_DIR` | A lemezen tartott kérdés-ellenőrzőpontok mappája (mint a `--state-dir`; az alkalmazás az adatai `state` mappájára állítja; méretkorlát `--state-max`, alapértelmezetten 2 GB). Csak a Gemma 4 menti az állapotát |
 | `NUMBER_OF_PROCESSORS`, `PROCESSOR_IDENTIFIER` | Windowson a hardverszonda olvassa; nem te állítod be |
 | `ENGINE_VOCAB_DIR`, `ENGINE_VOCAB_ONLY`, `ENGINE_REQUIRE_VOCAB`, `ENGINE_REQUIRE_TOOLS`, `ENGINE_PRINT_GOLDEN`, `ADVERSARIAL_N` | A tesztcsomag vezérlői: szótármappa, családok szűkítése, kihagyott teszt megbuktatása, hiányzó `curl`/`wget` megbuktatása, aranyhashek újragenerálása, az adverzális futás mérete |
 

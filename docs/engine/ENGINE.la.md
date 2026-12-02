@@ -85,6 +85,7 @@ Separata est ab applicatione scrinii Colibri Companion neque eam substituit; ea 
 | `CORBUL_TOKEN` | Indicium bearer commune `corbul serve` (idem quod `--token`) |
 | `CORBUL_MESH_KEY` | Clavis mesh pro `worker` et `--workers`/`--discover` (idem quod `--key`) |
 | `CORBUL_CONFIG_DIR` | Ubi Modelfiles per `POST /api/create` creati servantur (idem quod `--config-dir`; ex defectu `~/.config/corbul`) |
+| `CORBUL_STATE_DIR` | Plica punctorum inspectionis quaestionum in disco servatorum (ut `--state-dir`; applicatio eam ad plicam `state` suorum datorum ponit; modus magnitudinis `--state-max`, ex more 2 GB). Solus Gemma 4 statum suum servat |
 | `NUMBER_OF_PROCESSORS`, `PROCESSOR_IDENTIFIER` | In Windows a sonda apparatus leguntur; non tu eas ponis |
 | `ENGINE_VOCAB_DIR`, `ENGINE_VOCAB_ONLY`, `ENGINE_REQUIRE_VOCAB`, `ENGINE_REQUIRE_TOOLS`, `ENGINE_PRINT_GOLDEN`, `ADVERSARIAL_N` | Moderamina seriei probationum: plica vocabulari, familias circumscribere, probationem omissam deficere cogere, deficere cogere si `curl`/`wget` desunt, hash aureos regenerare, magnitudo cursus adversarii |
 

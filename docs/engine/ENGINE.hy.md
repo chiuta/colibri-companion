@@ -85,6 +85,7 @@
 | `CORBUL_TOKEN` | `corbul serve`-ի ընդհանուր bearer թոքեն (նույնն է, ինչ `--token`) |
 | `CORBUL_MESH_KEY` | Mesh-ի բանալի `worker`-ի և `--workers`/`--discover`-ի համար (նույնն է, ինչ `--key`) |
 | `CORBUL_CONFIG_DIR` | Որտեղ են պահվում `POST /api/create`-ով ստեղծված Modelfile-ները (նույնն է, ինչ `--config-dir`. լռելյայն՝ `~/.config/corbul`) |
+| `CORBUL_STATE_DIR` | Սկավառակի վրա պահվող հարցերի կետերի պանակը (ինչպես `--state-dir`-ը․ հավելվածը դնում է իր տվյալների `state` պանակը․ չափի սահման `--state-max`, լռելյայն 2 ԳԲ)։ Միայն Gemma 4-ն է պահում իր վիճակը |
 | `NUMBER_OF_PROCESSORS`, `PROCESSOR_IDENTIFIER` | Windows-ում կարդում է սարքակազմի զոնդը. դուք դրանք չեք սահմանում |
 | `ENGINE_VOCAB_DIR`, `ENGINE_VOCAB_ONLY`, `ENGINE_REQUIRE_VOCAB`, `ENGINE_REQUIRE_TOOLS`, `ENGINE_PRINT_GOLDEN`, `ADVERSARIAL_N` | Թեստային փաթեթի կառավարում՝ բառապաշարի պանակ, ընտանիքների սահմանափակում, բաց թողնված թեստը ձախողված դարձնել, բացակայող `curl`/`wget`-ը ձախողված դարձնել, ոսկե հեշերի վերաստեղծում, հակառակորդական աշխատեցման չափը |
 

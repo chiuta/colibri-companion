@@ -85,6 +85,7 @@
 | `CORBUL_TOKEN` | Заједнички bearer токен за `corbul serve` (исто као `--token`) |
 | `CORBUL_MESH_KEY` | Mesh кључ за `worker` и `--workers`/`--discover` (исто као `--key`) |
 | `CORBUL_CONFIG_DIR` | Где се чувају Modelfile-ови направљени са `POST /api/create` (исто као `--config-dir`; подразумевано `~/.config/corbul`) |
+| `CORBUL_STATE_DIR` | Фасцикла контролних тачака питања чуваних на диску (као `--state-dir`; апликација је поставља на фасциклу `state` у својим подацима; ограничење величине `--state-max`, подразумевано 2 GB). Своје стање чува само Gemma 4 |
 | `NUMBER_OF_PROCESSORS`, `PROCESSOR_IDENTIFIER` | Чита их хардверска сонда на Windows-у; не постављате их ви |
 | `ENGINE_VOCAB_DIR`, `ENGINE_VOCAB_ONLY`, `ENGINE_REQUIRE_VOCAB`, `ENGINE_REQUIRE_TOOLS`, `ENGINE_PRINT_GOLDEN`, `ADVERSARIAL_N` | Контроле скупа тестова: фасцикла речника, ограничавање породица, натерати прескочени тест да падне, натерати да падне када недостаје `curl`/`wget`, поновно стварање „golden“ хешева, величина адверзарног покретања |
 

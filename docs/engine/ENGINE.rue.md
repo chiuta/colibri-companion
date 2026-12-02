@@ -85,6 +85,7 @@
 | `CORBUL_TOKEN` | Спільный bearer-токен `corbul serve` (то саме як `--token`) |
 | `CORBUL_MESH_KEY` | Ключ мережі про `worker` і `--workers`/`--discover` (то саме як `--key`) |
 | `CORBUL_CONFIG_DIR` | Де ся зберають Modelfile, створены через `POST /api/create` (то саме як `--config-dir`; за замовчаніём `~/.config/corbul`) |
+| `CORBUL_STATE_DIR` | Пріцінок контрольных точок питань, што ся хоронят на диску (як `--state-dir`; апликація го становит на пріцінок `state` своїх дат; ліміт розміру `--state-max`, стандардно 2 ҐБ). Свій стан зберат лем Gemma 4 |
 | `NUMBER_OF_PROCESSORS`, `PROCESSOR_IDENTIFIER` | Чітає їх на Windows проба желіза; ты їх не наставляш |
 | `ENGINE_VOCAB_DIR`, `ENGINE_VOCAB_ONLY`, `ENGINE_REQUIRE_VOCAB`, `ENGINE_REQUIRE_TOOLS`, `ENGINE_PRINT_GOLDEN`, `ADVERSARIAL_N` | Керованя набором тестів: папка словників, обмежіня родин, зробити пропущеный тест неудачным, зробити неудачным брак `curl`/`wget`, наново ґенеровати золоты хеші, розмір запуску на вороже наставленый вступ |
 

@@ -85,6 +85,7 @@
 | `CORBUL_TOKEN` | Κοινό διακριτικό φορέα (bearer token) του `corbul serve` (ίδιο με το `--token`) |
 | `CORBUL_MESH_KEY` | Κλειδί mesh για το `worker` και τα `--workers`/`--discover` (ίδιο με το `--key`) |
 | `CORBUL_CONFIG_DIR` | Πού φυλάσσονται τα Modelfiles που δημιουργούνται με `POST /api/create` (ίδιο με το `--config-dir`· προεπιλογή `~/.config/corbul`) |
+| `CORBUL_STATE_DIR` | Φάκελος με τα σημεία ελέγχου των ερωτήσεων που κρατούνται στον δίσκο (όπως το `--state-dir`· η εφαρμογή τον ορίζει στον φάκελο `state` των δεδομένων της· όριο μεγέθους `--state-max`, προεπιλογή 2 GB). Μόνο το Gemma 4 αποθηκεύει την κατάστασή του |
 | `NUMBER_OF_PROCESSORS`, `PROCESSOR_IDENTIFIER` | Διαβάζονται στα Windows από τον ανιχνευτή υλικού· δεν τις ορίζετε εσείς |
 | `ENGINE_VOCAB_DIR`, `ENGINE_VOCAB_ONLY`, `ENGINE_REQUIRE_VOCAB`, `ENGINE_REQUIRE_TOOLS`, `ENGINE_PRINT_GOLDEN`, `ADVERSARIAL_N` | Χειριστήρια της σουίτας δοκιμών: φάκελος λεξιλογίου, περιορισμός οικογενειών, αποτυχία μιας δοκιμής που παραλείφθηκε, αποτυχία όταν λείπει το `curl`/`wget`, αναδημιουργία golden hashes, μέγεθος της εκτέλεσης επιτιθέμενου |
 

@@ -85,6 +85,7 @@
 | `CORBUL_TOKEN` | Спільний токен-носій `corbul serve` (те саме, що `--token`) |
 | `CORBUL_MESH_KEY` | Ключ mesh для `worker` і `--workers`/`--discover` (те саме, що `--key`) |
 | `CORBUL_CONFIG_DIR` | Де зберігаються Modelfile, створені через `POST /api/create` (те саме, що `--config-dir`; за замовчуванням `~/.config/corbul`) |
+| `CORBUL_STATE_DIR` | Тека контрольних точок запитань, що зберігаються на диску (як `--state-dir`; застосунок задає її як теку `state` своїх даних; ліміт розміру `--state-max`, типово 2 ГБ). Свій стан зберігає лише Gemma 4 |
 | `NUMBER_OF_PROCESSORS`, `PROCESSOR_IDENTIFIER` | Читаються у Windows апаратною пробою; ви їх не задаєте |
 | `ENGINE_VOCAB_DIR`, `ENGINE_VOCAB_ONLY`, `ENGINE_REQUIRE_VOCAB`, `ENGINE_REQUIRE_TOOLS`, `ENGINE_PRINT_GOLDEN`, `ADVERSARIAL_N` | Керування набором тестів: тека зі словниками, обмеження родин, змусити пропущений тест завершитися помилкою, змусити відсутність `curl`/`wget` завершитися помилкою, перегенерувати еталонні хеші, розмір змагального прогону |
 

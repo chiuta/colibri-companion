@@ -85,6 +85,7 @@ Bu, Colibri Companion masaüstü programmasından ayrıdır ve onı almaştırma
 | `CORBUL_TOKEN` | `corbul serve`niñ ortaq bearer token’i (`--token` kibi) |
 | `CORBUL_MESH_KEY` | `worker` ve `--workers`/`--discover` içün mesh açarı (`--key` kibi) |
 | `CORBUL_CONFIG_DIR` | `POST /api/create` yaratqan Modelfile’lar qayda saqlana (`--config-dir` kibi; kendi ayarı `~/.config/corbul`) |
+| `CORBUL_STATE_DIR` | Diskte saqlanğan suál kontrol noqtalarınıñ papkası (`--state-dir` kibi; ilova onı öz malümatınıñ `state` papkasına qoya; ölçü ğadı `--state-max`, kelişim boyunca 2 GB). Yalıñız Gemma 4 öz alını saqlay |
 | `NUMBER_OF_PROCESSORS`, `PROCESSOR_IDENTIFIER` | Windows’ta cihaz probe’ı tarafından oqula; siz olarnı qoymaysıñız |
 | `ENGINE_VOCAB_DIR`, `ENGINE_VOCAB_ONLY`, `ENGINE_REQUIRE_VOCAB`, `ENGINE_REQUIRE_TOOLS`, `ENGINE_PRINT_GOLDEN`, `ADVERSARIAL_N` | Sınaq paketi idaresi: leğat papkası, aileler ile sıñırlamaq, atlanğan sınaqnı muvafaqiyetsiz saymaq, eksik `curl`/`wget`ni muvafaqiyetsiz saymaq, golden hash’lerni yañıdan yaratmaq, adversarial çalışuvnıñ ölçüsi |
 
