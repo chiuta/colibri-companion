@@ -4,7 +4,7 @@
 
 Other documents: [INNOVATIONS.md](INNOVATIONS.md) · [QUICKSTART.md](QUICKSTART.md) · [CLEANROOM.md](CLEANROOM.md) · [CHANGES-SECURITY.md](CHANGES-SECURITY.md)
 
-**Status: alpha.** Everything below was tested on small synthetic checkpoints, on tokenizer reference files and on recorded sample text. **No real model downloaded from Hugging Face has been run through this engine by its authors**, no GPU has executed any of it, and the ARM, macOS and Windows code paths have not been run here. Read "Verified and unverified" before you trust a claim. `corbul capabilities` prints the same limits from the binary itself.
+**Status: alpha.** Everything below was tested on small synthetic checkpoints, on tokenizer reference files and on recorded sample text. **No real model downloaded from Hugging Face has been run through this engine by its authors**, a graphics card has run it only in one tester's log (an RTX 2080: part of a Gemma 4 model's matrices; exactness against the CPU and speed were not measured), and the ARM, macOS and Windows code paths have not been run here. Read "Verified and unverified" before you trust a claim. `corbul capabilities` prints the same limits from the binary itself.
 
 ## What it is
 
@@ -14,7 +14,7 @@ A local inference engine for language models, written from scratch in Rust from 
 |---|---|
 | `crates/engine` (`companion-engine`) | The library: file formats, tokenizer, quantisation, forward passes, sampling, and the extra tools in INNOVATIONS.md. Runtime dependencies: `serde_json` and `memmap2` only. |
 | `crates/engine-cli` (`corbul`) | The command line and an OpenAI / Ollama / Anthropic-compatible local server with a built-in web interface. Depends on the library and `serde_json`. |
-| `crates/engine-gpu` (`companion-engine-gpu`) | WGSL kernels and a CPU emulation of them. The device runner (`wgpu`, `pollster`) sits behind the cargo feature `wgpu`, which is off by default. **`corbul` does not run on it; built with `--features gpu`, `corbul doctor` only prints its capability report.** |
+| `crates/engine-gpu` (`companion-engine-gpu`) | WGSL kernels and a CPU emulation of them. The device runner (`wgpu`, `pollster`) sits behind the cargo feature `wgpu`, which is off by default. **Release builds of `corbul` use `--features wgpu`: dense and Gemma 4 models put their big matrices on the card within a memory budget (90 % of the card, always leaving 1.5 GB free) and keep the rest on the CPU; without the feature, `corbul doctor` only prints its capability report.** |
 
 It is separate from, and does not replace, the Colibri Companion desktop app, which still drives JustVugg's colibri. Using this engine as an alternative back end of the app is planned, not done.
 
@@ -63,7 +63,7 @@ It is separate from, and does not replace, the Colibri Companion desktop app, wh
 | Real Hugging Face model through `corbul` (any family) | **Not run by the authors.** The build sandbox could not reach huggingface.co. A manual CI job runs a tiny llama GGUF (`stories260K`) through the CLI; it has not run yet |
 | llama.cpp-style Q/K row permutation, GGUF metadata variants | Implemented from public descriptions; not checked on real files |
 | Quantisers and dequantisers | Hand-computed blocks and round trips; not compared with files written by other tools |
-| GPU execution | **Not run.** Kernels are validated by `naga` and by a Rust emulation only; `corbul` does not use them |
+| GPU execution | **Partly run.** Kernels are validated by `naga` and by a Rust emulation; `corbul` starts with a self-check on the card and falls back to the CPU for matrices without a kernel. One tester's log (RTX 2080) shows 181 of 329 matrices on the card; speed, exactness against the CPU and other vendors are unverified |
 | ARM / NEON, macOS, Windows | **Not run here.** Probes are tested on recorded sample text. The CI workflow has a matrix for them but has never run |
 | Mamba, RWKV, Jamba/Bamba, MLA, vision, audio | Internal-consistency tests only; no real checkpoint was used |
 | Mesh | Loopback only; authenticated, not encrypted; no speed measurement |

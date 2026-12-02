@@ -151,6 +151,6 @@ corbul serve --encoder ./bge-small --port 8081                                  
 
 ## Не е достапно во `corbul` (сè уште)
 
-- Модели со multi-head latent attention (во стил на DeepSeek), RWKV во GGUF-форма, Zamba/Zamba2, другите i-квантови (IQ1–IQ3), модели RoBERTa/XLM-R.
-- Влезови за слика и звук (библиотеката ги има блоковите), GPU back end-от.
+- RWKV во формат GGUF, Zamba/Zamba2. Вниманието во стил на DeepSeek, сите i-квантизации и RoBERTa/XLM-R се имплементирани, но не работеле со вистинска датотека.
+- Целосно покривање на GPU. Сликите (`--mmproj`) и звукот (`--whisper`) работат во `corbul serve`, но не во серверот за Gemma 4, моделите со состојби и хибридните; ниту едното не работело со вистинска датотека.
 - Битна идентичност на обичниот квантизиран prefill (видете ENGINE.md, „Точност (exactness)“).

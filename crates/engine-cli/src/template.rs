@@ -891,14 +891,24 @@ enum Node {
         orelse: Vec<Node>,
     },
     Set(Target, E),
+    Macro(std::sync::Arc<MacroDef>),
     Break,
     Continue,
+}
+
+/// `{% macro name(a, b=1) %}...{% endmacro %}`: called as `name(x)`, it gives back its output.
+#[derive(Debug)]
+struct MacroDef {
+    name: String,
+    params: Vec<(String, Option<E>)>,
+    body: Vec<Node>,
 }
 
 enum Open {
     If(Vec<(E, Vec<Node>)>, Option<E>),
     For(Vec<String>, E, Option<E>, Option<Vec<Node>>),
     Generation,
+    Macro(String, MacroParams),
 }
 
 type CallArgs = (Vec<E>, Vec<(String, E)>);
@@ -1062,6 +1072,24 @@ impl Template {
                             };
                             cur.push(Node::Set(target, whole_expr(rest(eq + 1))?));
                         }
+                        "macro" => {
+                            if stack.len() >= MAX_DEPTH {
+                                return syn("blocks nested too deeply");
+                            }
+                            let (name, params) = parse_macro_head(&t)?;
+                            stack.push((Open::Macro(name, params), std::mem::take(&mut cur)));
+                        }
+                        "endmacro" => {
+                            let Some((Open::Macro(name, params), outer)) = stack.pop() else {
+                                return syn("`endmacro` without `macro`");
+                            };
+                            let body = std::mem::replace(&mut cur, outer);
+                            cur.push(Node::Macro(std::sync::Arc::new(MacroDef {
+                                name,
+                                params,
+                                body,
+                            })));
+                        }
                         "break" => cur.push(Node::Break),
                         "continue" => cur.push(Node::Continue),
                         other => return syn(format!("unsupported statement `{other}`")),
@@ -1081,6 +1109,8 @@ impl Template {
             scopes: vec![vars.iter().map(|(k, v)| (k.clone(), v.clone())).collect()],
             steps: 0,
             out: String::new(),
+            macros: HashMap::new(),
+            macro_depth: 0,
         };
         match c.run(&self.nodes)? {
             Flow::Next => {}
@@ -1088,6 +1118,46 @@ impl Template {
         }
         Ok(c.out)
     }
+}
+
+/// `macro name(a, b=1)`: the name and the parameters with their default expressions.
+type MacroParams = Vec<(String, Option<E>)>;
+
+fn parse_macro_head(t: &[Tok]) -> R<(String, MacroParams)> {
+    let (Some(Tok::Name(name)), Some(Tok::Op("(")), Some(Tok::Op(")"))) =
+        (t.get(1), t.get(2), t.last())
+    else {
+        return syn("`macro` needs a name and a parameter list in parentheses");
+    };
+    let inner = &t[3..t.len() - 1];
+    let mut params = vec![];
+    let mut depth = 0i32;
+    let mut from = 0;
+    let mut pieces: Vec<&[Tok]> = vec![];
+    for (i, x) in inner.iter().enumerate() {
+        match x {
+            Tok::Op("(") | Tok::Op("[") | Tok::Op("{") => depth += 1,
+            Tok::Op(")") | Tok::Op("]") | Tok::Op("}") => depth -= 1,
+            Tok::Op(",") if depth == 0 => {
+                pieces.push(&inner[from..i]);
+                from = i + 1;
+            }
+            _ => {}
+        }
+    }
+    if from < inner.len() {
+        pieces.push(&inner[from..]);
+    }
+    for piece in pieces {
+        match piece {
+            [Tok::Name(n)] => params.push((n.clone(), None)),
+            [Tok::Name(n), Tok::Op("="), rest @ ..] if !rest.is_empty() => {
+                params.push((n.clone(), Some(whole_expr(rest.to_vec())?)))
+            }
+            _ => return syn("bad macro parameter"),
+        }
+    }
+    Ok((name.clone(), params))
 }
 
 fn whole_expr(t: Vec<Tok>) -> R<E> {
@@ -1111,6 +1181,8 @@ struct Ctx {
     scopes: Vec<HashMap<String, V>>,
     steps: usize,
     out: String,
+    macros: HashMap<String, std::sync::Arc<MacroDef>>,
+    macro_depth: usize,
 }
 
 impl Ctx {
@@ -1180,6 +1252,9 @@ impl Ctx {
                             _ => return rt(format!("`{n}` is not a namespace")),
                         },
                     }
+                }
+                Node::Macro(m) => {
+                    self.macros.insert(m.name.clone(), m.clone());
                 }
                 Node::Break => return Ok(Flow::Break),
                 Node::Continue => return Ok(Flow::Continue),
@@ -1252,6 +1327,44 @@ impl Ctx {
             }
         }
         Ok(Flow::Next)
+    }
+    fn call_macro(&mut self, m: &MacroDef, args: Vec<V>, kw: Vec<(String, V)>) -> R<V> {
+        if self.macro_depth >= MAX_DEPTH {
+            return rt("macros call each other too deeply");
+        }
+        if args.len() > m.params.len() {
+            return rt(format!("macro `{}` got too many arguments", m.name));
+        }
+        if let Some((k, _)) = kw
+            .iter()
+            .find(|(k, _)| !m.params.iter().any(|(p, _)| p == k))
+        {
+            return rt(format!("macro `{}` has no parameter `{k}`", m.name));
+        }
+        let mut scope = HashMap::new();
+        for (i, (name, default)) in m.params.iter().enumerate() {
+            let v = if let Some(v) = args.get(i) {
+                v.clone()
+            } else if let Some((_, v)) = kw.iter().find(|(k, _)| k == name) {
+                v.clone()
+            } else if let Some(d) = default {
+                self.eval(d)?
+            } else {
+                V::Undefined
+            };
+            scope.insert(name.clone(), v);
+        }
+        self.scopes.push(scope);
+        self.macro_depth += 1;
+        let outer = std::mem::take(&mut self.out);
+        let flow = self.run(&m.body);
+        let made = std::mem::replace(&mut self.out, outer);
+        self.macro_depth -= 1;
+        self.scopes.pop();
+        match flow? {
+            Flow::Next => Ok(V::Str(made)),
+            _ => rt("`break`/`continue` outside a loop"),
+        }
     }
     fn bind(&mut self, vars: &[String], item: &V) -> R<()> {
         let Some(s) = self.scopes.last_mut() else {
@@ -1377,7 +1490,10 @@ impl Ctx {
                     kv.push((k.clone(), self.eval(a)?));
                 }
                 match &**f {
-                    E::Var(n) => call_global(n, &av, &kv)?,
+                    E::Var(n) => match self.macros.get(n).cloned() {
+                        Some(m) => self.call_macro(&m, av, kv)?,
+                        None => call_global(n, &av, &kv)?,
+                    },
                     E::Attr(obj, m) => {
                         let o = self.eval(obj)?;
                         call_method(&o, m, &av)?
@@ -3033,6 +3149,32 @@ mod tests {
         assert!(render("{{ x | nosuch }}", &[]).is_err());
         assert!(render("{{ f() }}", &[]).is_err());
         assert!(render("{% break %}", &[]).is_err());
+    }
+
+    #[test]
+    fn macros_are_defined_and_called() {
+        let t = "{% macro item(name, n=2) %}{{ name }}x{{ n }};{% endmacro %}{{ item('a') }}{{ item('b', 5) }}{{ item('c', n=9) }}";
+        assert_eq!(render(t, &[]).unwrap(), "ax2;bx5;cx9;");
+        // a macro can use a macro defined before it, and its output is a string
+        let t = "{% macro a() %}[{{ 'x' }}]{% endmacro %}{% macro b() %}{{ a() }}{{ a() }}{% endmacro %}{{ b() | length }}";
+        assert_eq!(render(t, &[]).unwrap(), "6");
+        // a missing argument is undefined, not an error
+        assert_eq!(
+            render(
+                "{% macro m(x) %}{{ x is defined }}{% endmacro %}{{ m() }}",
+                &[]
+            )
+            .unwrap(),
+            "False"
+        );
+        // a recursive macro stops at the depth limit instead of overflowing the stack
+        let e = render("{% macro r() %}{{ r() }}{% endmacro %}{{ r() }}", &[]).unwrap_err();
+        assert!(matches!(e, TemplateError::Runtime(_)), "{e}");
+        assert!(render("{% macro m(x) %}{% endmacro %}{{ m(1, 2) }}", &[]).is_err());
+        assert!(render("{% macro m(x) %}{% endmacro %}{{ m(y=1) }}", &[]).is_err());
+        assert!(Template::parse("{% macro m( %}{% endmacro %}").is_err());
+        assert!(Template::parse("{% macro m() %}").is_err());
+        assert!(Template::parse("{% endmacro %}").is_err());
     }
 
     #[test]

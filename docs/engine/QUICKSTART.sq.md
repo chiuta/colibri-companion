@@ -151,6 +151,6 @@ Hap `http://127.0.0.1:8080/` për ndërfaqen e uebit (edhe `/ui`). Faqja është
 
 ## Nuk ofrohet në `corbul` (ende)
 
-- Modele me vëmendje latente me shumë koka (në stilin DeepSeek), RWKV në formë GGUF, Zamba/Zamba2, i-quant-et e tjera (IQ1–IQ3), modele RoBERTa/XLM-R.
-- Hyrje shikimi dhe zëri (biblioteka i ka blloqet), pjesa e prapme GPU.
+- RWKV në formën GGUF, Zamba/Zamba2. Vëmendja e stilit DeepSeek, të gjitha i-quants dhe RoBERTa/XLM-R janë zbatuar, por nuk kanë punuar me skedar real.
+- Mbulim i plotë i GPU-së. Imazhet (`--mmproj`) dhe zëri (`--whisper`) funksionojnë në `corbul serve`, jo në serverin për Gemma 4, modelet e hapësirës së gjendjeve dhe ato hibride; asnjëri nuk ka punuar me skedar real.
 - Identiteti bit për bit i prefill-it të zakonshëm të kuantizuar (shih ENGINE.md, “Exactness”).

@@ -1292,7 +1292,7 @@ pub fn doctor(args: &Args) -> Result<(), String> {
         }
     }
     outln!(
-        "              (the engine computes on the CPU; the wgpu GPU backend is a separate crate and is not used by corbul)"
+        "              (release builds put part of the matrices on the GPU; `corbul serve` says how many at load)"
     );
     let r = SystemSensors.read();
     outln!(
@@ -1464,11 +1464,13 @@ pub const CAPABILITIES: &[(&str, &str, &str)] = &[
     ),
     (
         "GPU",
-        "no",
-        if cfg!(feature = "gpu") {
-            "built with --features gpu: `doctor` prints the GPU report; inference still runs on the CPU"
+        if cfg!(feature = "wgpu") { "yes" } else { "no" },
+        if cfg!(feature = "wgpu") {
+            "part of the big matrices of dense and Gemma 4 models go to the card (Vulkan, Metal or DX12), within a memory budget that leaves 1.5 GB free; the rest stays on the CPU; seen in one tester's log only, speed and exactness unmeasured"
+        } else if cfg!(feature = "gpu") {
+            "built with --features gpu only: `doctor` prints the GPU report; inference runs on the CPU (the release builds use --features wgpu)"
         } else {
-            "the engine-gpu crate exists but corbul does not run on it (build with --features gpu for the report in `doctor`)"
+            "built without the GPU feature: inference runs on the CPU (the release builds use --features wgpu)"
         },
     ),
     (

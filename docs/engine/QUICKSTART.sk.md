@@ -151,6 +151,6 @@ Webové rozhranie otvoríte na `http://127.0.0.1:8080/` (aj `/ui`). Stránka je 
 
 ## V `corbul` (zatiaľ) nie je k dispozícii
 
-- Modely s multi-head latent attention (v štýle DeepSeek), RWKV vo forme GGUF, Zamba/Zamba2, ostatné i-kvanty (IQ1–IQ3), modely RoBERTa/XLM-R.
-- Vstupy s obrazom a zvukom (knižnica má bloky), back-end GPU.
+- RWKV vo formáte GGUF, Zamba/Zamba2. Pozornosť v štýle DeepSeek, všetky i-kvanty a RoBERTa/XLM-R sú implementované, ale neboli spustené na skutočnom súbore.
+- Úplné pokrytie GPU. Obrázky (`--mmproj`) a zvuk (`--whisper`) fungujú v `corbul serve`, nie však v serveri pre Gemma 4, stavové a hybridné modely; ani jedno nebolo spustené na skutočnom súbore.
 - Bitová zhoda bežného kvantizovaného prefillu (pozri ENGINE.md, „Presnosť“).

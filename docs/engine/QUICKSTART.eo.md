@@ -151,6 +151,6 @@ Malfermu `http://127.0.0.1:8080/` por la reta interfaco (ankaŭ `/ui`). La paĝo
 
 ## Ne disponebla en `corbul` (ankoraŭ)
 
-- Modeloj kun plurkapa latenta atento (laŭ DeepSeek), RWKV en GGUF-formo, Zamba/Zamba2, la aliaj i-kvantigoj (IQ1–IQ3), modeloj RoBERTa/XLM-R.
-- Vidaj kaj sonaj enigoj (la biblioteko havas la blokojn), la GPU-malantaŭa parto.
+- RWKV en formo GGUF, Zamba/Zamba2. Atento de speco DeepSeek, ĉiuj i-kvantigoj kaj RoBERTa/XLM-R estas realigitaj, sed ne funkciis per reala dosiero.
+- Plena kovro de la GPU. Bildoj (`--mmproj`) kaj sono (`--whisper`) funkcias en `corbul serve`, ne en la servilo por Gemma 4, statspacaj kaj hibridaj modeloj; neniu funkciis per reala dosiero.
 - Bita identeco de ordinara kvantigita antaŭplenigo (vidu ENGINE.md, «Ĝusteco»).

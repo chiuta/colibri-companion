@@ -151,6 +151,6 @@ Otwórz `http://127.0.0.1:8080/`, aby zobaczyć interfejs internetowy (także `/
 
 ## Niedostępne w `corbul` (jeszcze)
 
-- Modele z wielogłowicową uwagą utajoną (w stylu DeepSeek), RWKV w postaci GGUF, Zamba/Zamba2, pozostałe i-kwanty (IQ1–IQ3), modele RoBERTa/XLM-R.
-- Wejścia wizyjne i dźwiękowe (biblioteka ma bloki), zaplecze GPU.
+- RWKV w formie GGUF, Zamba/Zamba2. Uwaga w stylu DeepSeek, wszystkie i-quanty i RoBERTa/XLM-R są zaimplementowane, ale nie działały na prawdziwym pliku.
+- Pełne pokrycie GPU. Obrazy (`--mmproj`) i dźwięk (`--whisper`) działają w `corbul serve`, a nie w serwerze dla Gemma 4, modeli stanowo-przestrzennych i hybrydowych; żadne nie działało na prawdziwym pliku.
 - Identyczność co do bitu zwykłego skwantyzowanego wstępnego przetwarzania promptu (zob. ENGINE.md, „Dokładność”).

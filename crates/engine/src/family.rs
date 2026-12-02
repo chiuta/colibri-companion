@@ -818,6 +818,28 @@ pub fn generate<M: LanguageModel + ?Sized>(
     opts: &GenerateOptions,
     on_token: &mut dyn FnMut(usize) -> bool,
 ) -> Result<GenerateStats, ModelError> {
+    generate_with_progress(m, st, prompt, sampler, opts, None, on_token)
+}
+
+/// The first piece of a prompt read by [`generate_with_progress`]; later pieces are sized to take
+/// about [`PREFILL_PIECE_SECS`] each (at least 4 and at most 512 tokens), so that a slow reading
+/// can still be stopped within seconds and a fast one is not cut into many small batches.
+pub const PREFILL_CHUNK: usize = 16;
+const PREFILL_PIECE_SECS: f64 = 2.0;
+
+/// [`generate`] that reads the prompt in pieces of [`PREFILL_CHUNK`] tokens and calls
+/// `progress(read, total)` after each one; a `false` from it stops the reading (the result then
+/// says [`StopReason::Callback`] with nothing generated, and `st` holds what was read so far, a
+/// valid prefix of the prompt). Without `progress` the prompt is read in one go, as before.
+pub fn generate_with_progress<M: LanguageModel + ?Sized>(
+    m: &M,
+    st: &mut M::State,
+    prompt: &[usize],
+    sampler: &mut Sampler,
+    opts: &GenerateOptions,
+    progress: Option<&mut dyn FnMut(usize, usize) -> bool>,
+    on_token: &mut dyn FnMut(usize) -> bool,
+) -> Result<GenerateStats, ModelError> {
     let mut stats = GenerateStats {
         prompt_tokens: prompt.len(),
         generated: 0,
@@ -826,7 +848,28 @@ pub fn generate<M: LanguageModel + ?Sized>(
         stop: StopReason::MaxTokens,
     };
     let t0 = Instant::now();
-    let mut logits = m.forward_batch(st, prompt)?;
+    let mut logits = match progress {
+        Some(report) if !prompt.is_empty() => {
+            let mut read = 0;
+            let mut size = PREFILL_CHUNK;
+            let mut last = Vec::new();
+            while read < prompt.len() {
+                let chunk = &prompt[read..(read + size).min(prompt.len())];
+                let t = Instant::now();
+                last = m.forward_batch(st, chunk)?;
+                read += chunk.len();
+                if !report(read, prompt.len()) && read < prompt.len() {
+                    stats.prefill_secs = t0.elapsed().as_secs_f64();
+                    stats.stop = StopReason::Callback;
+                    return Ok(stats);
+                }
+                let rate = chunk.len() as f64 / t.elapsed().as_secs_f64().max(1e-6);
+                size = ((rate * PREFILL_PIECE_SECS) as usize).clamp(4, 512);
+            }
+            last
+        }
+        _ => m.forward_batch(st, prompt)?,
+    };
     stats.prefill_secs = t0.elapsed().as_secs_f64();
     sampler.observe_all(prompt);
     let t1 = Instant::now();
@@ -2282,6 +2325,64 @@ mod tests {
         assert!(other.forward(&mut st, 1).is_err());
         std::fs::remove_dir_all(d).unwrap();
         std::fs::remove_dir_all(d2).unwrap();
+    }
+
+    #[test]
+    fn reading_in_pieces_gives_the_same_answer_and_can_be_stopped() {
+        let (d, _) = make("mamba1", 8);
+        let m = load_any(&d).unwrap();
+        let prompt: Vec<usize> = (0..300).map(|i| 1 + i % 5).collect();
+        let opts = GenerateOptions {
+            max_tokens: 6,
+            ..Default::default()
+        };
+        let run = |piecewise: bool| {
+            let mut out = vec![];
+            let mut seen = vec![];
+            let mut report = |r: usize, t: usize| {
+                seen.push((r, t));
+                true
+            };
+            let progress: Option<&mut dyn FnMut(usize, usize) -> bool> =
+                if piecewise { Some(&mut report) } else { None };
+            generate_with_progress(
+                &m,
+                &mut m.new_state(),
+                &prompt,
+                &mut Sampler::new(0.0, 0, 1),
+                &opts,
+                progress,
+                &mut |t| {
+                    out.push(t);
+                    true
+                },
+            )
+            .unwrap();
+            (out, seen)
+        };
+        let (whole, none) = run(false);
+        let (pieces, seen) = run(true);
+        assert_eq!(whole, pieces);
+        assert!(none.is_empty());
+        assert_eq!(seen[0], (PREFILL_CHUNK, prompt.len()));
+        assert_eq!(*seen.last().unwrap(), (prompt.len(), prompt.len()));
+        assert!(seen.windows(2).all(|w| w[0].0 < w[1].0));
+        // a `false` stops the reading after that piece; the state keeps what was read
+        let mut st = m.new_state();
+        let mut stop_now = |_: usize, _: usize| false;
+        let s = generate_with_progress(
+            &m,
+            &mut st,
+            &prompt,
+            &mut Sampler::new(0.0, 0, 1),
+            &opts,
+            Some(&mut stop_now),
+            &mut |_| panic!("nothing may be generated"),
+        )
+        .unwrap();
+        assert_eq!(s.stop, StopReason::Callback);
+        assert_eq!(s.generated, 0);
+        assert_eq!(m.position(&st), PREFILL_CHUNK);
     }
 
     #[test]

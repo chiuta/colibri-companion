@@ -152,5 +152,5 @@ corbul serve --encoder ./bge-small --port 8081                                  
 ## In `corbul` (noch) nicht verfügbar
 
 - RWKV in GGUF-Form, Zamba/Zamba2. Attention im DeepSeek-Stil, alle i-Quants und RoBERTa/XLM-R sind umgesetzt, liefen aber nicht an einer echten Datei.
-- Das GPU-Back-End. Bilder (`--mmproj`) und Ton (`--whisper`) funktionieren in `corbul serve`, nicht im Server für Gemma 4, Zustandsraum- und Hybridmodelle; beides lief nicht an einer echten Datei.
+- Volle GPU-Abdeckung. Bilder (`--mmproj`) und Ton (`--whisper`) funktionieren in `corbul serve`, nicht im Server für Gemma 4, Zustandsraum- und Hybridmodelle; beides lief nicht an einer echten Datei.
 - Bitidentität des gewöhnlichen quantisierten Prefills (siehe ENGINE.md, „Exaktheit“).

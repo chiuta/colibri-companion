@@ -151,6 +151,6 @@ Webové rozhraní otevřete na `http://127.0.0.1:8080/` (také `/ui`). Stránka 
 
 ## V `corbul` zatím není k dispozici
 
-- Modely s multi-head latent attention (ve stylu DeepSeek), RWKV ve formě GGUF, Zamba/Zamba2, ostatní i-kvanty (IQ1–IQ3), modely RoBERTa/XLM-R.
-- Vstupy obrazu a zvuku (knihovna má bloky), back end pro GPU.
+- RWKV ve formátu GGUF, Zamba/Zamba2. Pozornost ve stylu DeepSeek, všechny i-kvantizace a RoBERTa/XLM-R jsou implementovány, ale nebyly spuštěny na skutečném souboru.
+- Úplné pokrytí GPU. Obrázky (`--mmproj`) a zvuk (`--whisper`) fungují v `corbul serve`, ne však v serveru pro Gemma 4, stavové a hybridní modely; ani jedno nebylo spuštěno na skutečném souboru.
 - Shoda bit po bitu u běžného kvantizovaného prefillu (viz ENGINE.md, „Přesnost“).

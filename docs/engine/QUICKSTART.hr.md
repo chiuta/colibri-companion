@@ -151,6 +151,6 @@ Otvorite `http://127.0.0.1:8080/` za web-sučelje (također `/ui`). Stranica je 
 
 ## Nije dostupno u `corbul` (još)
 
-- Modeli s višeglavom latentnom pažnjom (u stilu DeepSeeka), RWKV u GGUF obliku, Zamba/Zamba2, ostali i-kvanti (IQ1–IQ3), modeli RoBERTa/XLM-R.
-- Ulazi za sliku i zvuk (biblioteka ima blokove), GPU pozadinska komponenta.
+- RWKV u obliku GGUF, Zamba/Zamba2. Pažnja u stilu DeepSeek, sve i-kvantizacije i RoBERTa/XLM-R implementirani su, ali nisu pokrenuti na stvarnoj datoteci.
+- Potpuna pokrivenost GPU-a. Slike (`--mmproj`) i zvuk (`--whisper`) rade u `corbul serve`, ne u poslužitelju za Gemma 4, modele stanja i hibridne modele; ništa od toga nije pokrenuto na stvarnoj datoteci.
 - Bit-identičnost običnog kvantiziranog predpopunjavanja (prefill) (vidi ENGINE.md, „Točnost“).

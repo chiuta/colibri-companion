@@ -152,5 +152,5 @@ Abre `http://127.0.0.1:8080/` para a interface web (também `/ui`). A página é
 ## Não disponível em `corbul` (ainda)
 
 - RWKV em formato GGUF, Zamba/Zamba2. A atenção ao estilo DeepSeek, todas as i-quants e RoBERTa/XLM-R estão implementados mas não correram num ficheiro real.
-- O back end de GPU. As imagens (`--mmproj`) e o som (`--whisper`) funcionam em `corbul serve`, não no servidor para Gemma 4, modelos de espaço de estados e híbridos; nenhum correu num ficheiro real.
+- Cobertura completa da GPU. As imagens (`--mmproj`) e o som (`--whisper`) funcionam em `corbul serve`, não no servidor para Gemma 4, modelos de espaço de estados e híbridos; nenhum correu num ficheiro real.
 - Identidade bit a bit do prefill quantizado normal (ver ENGINE.pt.md, «Exatidão»).

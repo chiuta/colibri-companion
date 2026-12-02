@@ -20,7 +20,7 @@ pub struct Report {
     pub notes: Vec<String>,
 }
 
-/// Memory the engine may take on the chosen device: 90 % of what the profile reports for a GPU
+/// Memory the engine may take on the chosen device: 90 % (and at least 1.5 GB left over) of what the profile reports for a GPU
 /// whose name matches, two thirds of RAM for unified memory (Apple's own guidance is of that
 /// order), else `None` and the caller picks a default.
 pub fn vram_budget(profile: &HardwareProfile, adapter_name: &str) -> Option<u64> {
@@ -37,8 +37,15 @@ pub fn vram_budget(profile: &HardwareProfile, adapter_name: &str) -> Option<u64>
     } else {
         None
     })?;
-    g.vram.map(|v| v / 10 * 9)
+    // 90 % of the card, but never so much that under 1.5 GB is left for the desktop, the other
+    // programs and the engine's own buffers: when the card is full Windows moves memory to RAM
+    // over the slow bus and everything gets many times slower
+    g.vram
+        .map(|v| (v / 10 * 9).min(v.saturating_sub(HEADROOM)).max(v / 2))
 }
+
+/// Memory kept free on a discrete card.
+const HEADROOM: u64 = 1536 << 20;
 
 impl Report {
     pub fn build(
@@ -272,7 +279,7 @@ mod tests {
         let r = Report::build(list, true, "linux", &Selection::default(), Some(&p));
         assert!(r.usable());
         assert_eq!(r.selected, Some(0));
-        assert_eq!(r.vram_budget, Some((12u64 << 30) / 10 * 9));
+        assert_eq!(r.vram_budget, Some((12u64 << 30) - HEADROOM));
         let t = r.text();
         assert!(t.contains("usable through Vulkan"), "{t}");
         assert!(t.contains("*#0") && t.contains(" #1"), "{t}");
@@ -334,7 +341,7 @@ mod tests {
         );
         assert_eq!(
             vram_budget(&two, "Intel Arc A380 Graphics"),
-            Some((4u64 << 30) / 10 * 9)
+            Some((4u64 << 30) - HEADROOM)
         );
         assert_eq!(
             vram_budget(&two, "unrelated"),
@@ -437,5 +444,32 @@ mod tests {
         assert!(r.json().starts_with('{'));
         #[cfg(not(feature = "wgpu"))]
         assert!(!r.compiled);
+    }
+
+    #[test]
+    fn the_budget_leaves_room_for_the_desktop_on_small_cards() {
+        let one = |gb: u64| {
+            profile(
+                vec![Gpu {
+                    name: "Some Card".into(),
+                    vram: Some(gb << 30),
+                    kind: GpuKind::Nvidia,
+                }],
+                false,
+                None,
+            )
+        };
+        // 8 GB: 90 % would leave 0.8 GB, so 1.5 GB stays free
+        assert_eq!(
+            vram_budget(&one(8), "Some Card"),
+            Some((8u64 << 30) - HEADROOM)
+        );
+        // 48 GB: 90 % already leaves more than 1.5 GB
+        assert_eq!(
+            vram_budget(&one(48), "Some Card"),
+            Some((48u64 << 30) / 10 * 9)
+        );
+        // 2 GB: never less than half the card
+        assert_eq!(vram_budget(&one(2), "Some Card"), Some(1u64 << 30));
     }
 }

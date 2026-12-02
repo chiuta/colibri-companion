@@ -151,6 +151,6 @@ Veb arayüz içün `http://127.0.0.1:8080/` adresini açıñız (ayrıca `/ui`).
 
 ## `corbul`’da (daa) yoq
 
-- Multi-head latent attention (DeepSeek tarzı) modeller, GGUF şeklindeki RWKV, Zamba/Zamba2, diger i-quant’lar (IQ1–IQ3), RoBERTa/XLM-R modelleri.
-- Körüv ve ses kirişleri (kitaphanede bloklar bar), GPU arqa qatlamı.
+- RWKV GGUF şeklinde, Zamba/Zamba2. DeepSeek tarzı diqqat, bütün i-quant’lar ve RoBERTa/XLM-R tatbiq etilgen, amma tamam bir fayl üzerinde çalışmadı.
+- GPU içün tam qaplama. Resimler (`--mmproj`) ve ses (`--whisper`) `corbul serve`’de çalışa, Gemma 4, hal-fezası ve gibrid modeller içün olğan serverde yoq; ekisi de tamam bir fayl üzerinde çalışmadı.
 - Adiy kvantlaşqan prefill’niñ bit-bit birdeyligi (ENGINE.md’deki "Exactness"ge baqıñız).

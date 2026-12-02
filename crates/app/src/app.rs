@@ -1985,8 +1985,7 @@ impl CompanionApp {
 
     pub fn fetch_logs(&mut self, install: bool) {
         if self.corbul.is_some() {
-            let text =
-                std::fs::read_to_string(paths::logs_dir().join("corbul.log")).unwrap_or_default();
+            let text = tail_lossy(&paths::logs_dir().join("corbul.log"), 256 * 1024);
             let lines: Vec<&str> = text.lines().collect();
             self.logs_view = Some(lines[lines.len().saturating_sub(120)..].join("\n"));
             return;
@@ -3521,5 +3520,65 @@ mod tail_tests {
             old.0, new.0
         );
         let _ = std::fs::remove_file(p);
+    }
+}
+
+/// The last `max` bytes of a text file as text. The log is read once a second while its window is
+/// open, so only its end is read; bytes that are not UTF-8 (a localized Windows message) become
+/// the replacement mark instead of hiding the whole log, and a first line cut in the middle of a
+/// character or a line is dropped.
+pub(crate) fn tail_lossy(path: &std::path::Path, max: u64) -> String {
+    use std::io::{Read, Seek, SeekFrom};
+    let Ok(mut f) = std::fs::File::open(path) else {
+        return String::new();
+    };
+    let len = f.metadata().map(|m| m.len()).unwrap_or(0);
+    let start = len.saturating_sub(max);
+    if f.seek(SeekFrom::Start(start)).is_err() {
+        return String::new();
+    }
+    let mut buf = Vec::new();
+    if f.take(max).read_to_end(&mut buf).is_err() {
+        return String::new();
+    }
+    let text = String::from_utf8_lossy(&buf).into_owned();
+    if start > 0 {
+        // the first line is most likely cut: drop it
+        return text
+            .split_once('\n')
+            .map(|(_, r)| r.to_string())
+            .unwrap_or_default();
+    }
+    text
+}
+
+#[cfg(test)]
+mod log_tail_tests {
+    use super::tail_lossy;
+
+    #[test]
+    fn the_log_tail_survives_bad_bytes_and_is_bounded() {
+        let d = std::env::temp_dir().join(format!("cc-tail-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("x.log");
+        let mut data = b"first\nsecond \xE8 ok\n".to_vec();
+        std::fs::write(&f, &data).unwrap();
+        let t = tail_lossy(&f, 1024);
+        assert!(
+            t.starts_with("first\n") && t.contains("second \u{FFFD} ok"),
+            "{t:?}"
+        );
+        for i in 0..2000 {
+            data.extend(format!("line {i}\n").bytes());
+        }
+        std::fs::write(&f, &data).unwrap();
+        let t = tail_lossy(&f, 1000);
+        assert!(t.len() <= 1000 && t.ends_with("line 1999\n"), "{}", t.len());
+        assert!(
+            t.lines().all(|l| l.starts_with("line ")),
+            "no cut first line"
+        );
+        assert_eq!(tail_lossy(&d.join("missing.log"), 10), "");
+        let _ = std::fs::remove_dir_all(&d);
     }
 }

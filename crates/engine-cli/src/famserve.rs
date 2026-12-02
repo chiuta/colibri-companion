@@ -244,6 +244,7 @@ impl Served {
         &self,
         ids: &[usize],
         p: &Params,
+        gone: &dyn Fn() -> bool,
         piece: &mut dyn FnMut(&str) -> bool,
     ) -> Result<Done, (u16, String)> {
         let rid = REQUESTS.fetch_add(1, Ordering::Relaxed);
@@ -327,12 +328,32 @@ impl Served {
                 }
             }
         };
-        let stats = family::generate(
+        // read the question in pieces: say how far it is (a slow reading must not look like a
+        // hang) and stop at once when the client has left, instead of reading it to the end
+        let mut last_said = std::time::Instant::now();
+        let mut left_while_reading = false;
+        let mut progress = |read: usize, total: usize| {
+            if gone() {
+                left_while_reading = true;
+                return false;
+            }
+            if last_said.elapsed().as_secs() >= 10 {
+                last_said = std::time::Instant::now();
+                let secs = t_read.elapsed().as_secs_f64().max(0.001);
+                logline(&format!(
+                    "#{rid} reading: {read} of {total} prompt tokens after {secs:.0}s ({:.1} tok/s)",
+                    read as f64 / secs
+                ));
+            }
+            true
+        };
+        let stats = family::generate_with_progress(
             &self.fam.model,
             &mut st,
             new,
             &mut sampler,
             &opts,
+            Some(&mut progress),
             &mut |t| {
                 if produced.is_empty() {
                     logline(&format!(
@@ -352,6 +373,12 @@ impl Served {
             logline(&format!("#{rid} failed: {e}"));
             (500, e.to_string())
         })?;
+        if left_while_reading {
+            alive = false;
+            logline(&format!(
+                "#{rid} the client left while the question was being read; the part read is kept"
+            ));
+        }
         let tail = dec.finish();
         if !tail.is_empty() {
             emit(&tail, &mut text, &mut alive, &mut filter);
@@ -373,8 +400,10 @@ impl Served {
                 _ => "length",
             }
         };
-        // keep the state for the next turn: what it has read is the prompt plus what it generated
-        if alive {
+        // keep the state for the next turn: what it has read is the prompt plus what it generated.
+        // Also when the client stopped the answer or left: the next message (often "continue")
+        // starts with the same words, and reading everything again can take minutes.
+        {
             let have = self.fam.model.position(&st);
             let mut all = ids.to_vec();
             all.extend(&produced);
@@ -405,6 +434,18 @@ impl Served {
 fn usage(d: &Done) -> Value {
     json!({"prompt_tokens": d.prompt_tokens, "completion_tokens": d.completion_tokens,
            "total_tokens": d.prompt_tokens + d.completion_tokens})
+}
+
+/// Has the other end closed the connection? A peek that never waits and never takes bytes.
+/// Only used for streamed answers, whose clients keep reading until the end.
+fn client_left(stream: &TcpStream) -> bool {
+    if stream.set_nonblocking(true).is_err() {
+        return false;
+    }
+    let mut b = [0u8; 1];
+    let gone = matches!(stream.peek(&mut b), Ok(0));
+    let _ = stream.set_nonblocking(false);
+    gone
 }
 
 fn complete(s: &Served, req: &http::Request, stream: &TcpStream, chat: bool) {
@@ -456,7 +497,8 @@ fn complete(s: &Served, req: &http::Request, stream: &TcpStream, chat: bool) {
     if p.stream {
         let mut started = false;
         let mut w2 = stream;
-        let r = s.generate(&ids, &p, &mut |t| {
+        let left = || client_left(stream);
+        let r = s.generate(&ids, &p, &left, &mut |t| {
             if !started {
                 started = true;
                 if http::start_chunked(&mut w2, 200, "text/event-stream", &[]).is_err() {
@@ -494,7 +536,9 @@ fn complete(s: &Served, req: &http::Request, stream: &TcpStream, chat: bool) {
             }
         }
     } else {
-        match s.generate(&ids, &p, &mut |_| true) {
+        // no peeking here: a client that sent its request and closed its sending side (some do)
+        // is still waiting for the answer
+        match s.generate(&ids, &p, &|| false, &mut |_| true) {
             Ok(d) => {
                 let choice = if chat {
                     json!({"index": 0, "message": {"role": "assistant", "content": d.text}, "finish_reason": d.finish})
@@ -774,6 +818,23 @@ mod tests {
             rest.to_string()
         };
         (code, body)
+    }
+
+    #[test]
+    fn a_closed_connection_is_noticed_without_waiting_or_taking_bytes() {
+        use std::io::Write;
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let client = TcpStream::connect(l.local_addr().unwrap()).unwrap();
+        let (server, _) = l.accept().unwrap();
+        assert!(!client_left(&server), "still open and quiet");
+        (&client).write_all(b"x").unwrap();
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(!client_left(&server), "bytes waiting are not a goodbye");
+        let mut one = [0u8; 1];
+        assert_eq!(std::io::Read::read(&mut &server, &mut one).unwrap(), 1);
+        drop(client);
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(client_left(&server), "the other end closed");
     }
 
     #[test]

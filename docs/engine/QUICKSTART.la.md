@@ -151,6 +151,6 @@ Aperi `http://127.0.0.1:8080/` pro facie interretiali (etiam `/ui`). Pagina publ
 
 ## In `corbul` (adhuc) non praesto
 
-- Exemplaria attentionis latentis multicapitatae (stili DeepSeek), RWKV in forma GGUF, Zamba/Zamba2, reliqua i-quants (IQ1–IQ3), exemplaria RoBERTa/XLM-R.
-- Ingressus visionis et soni (bibliotheca blocos habet), finis posterior GPU.
+- RWKV forma GGUF, Zamba/Zamba2. Attentio DeepSeek-modo, omnes i-quants et RoBERTa/XLM-R perfecti sunt, sed in vero fasciculo non cucurrerunt.
+- Plena GPU tegmen. Imagines (`--mmproj`) et sonus (`--whisper`) in `corbul serve` operantur, non in servitore pro Gemma 4, exemplaribus status-spatii et hybridis; neutrum in vero fasciculo cucurrit.
 - Bit-identitas prefill quantizati ordinarii (vide ENGINE.md, “Exactitudo”).

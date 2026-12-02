@@ -151,6 +151,6 @@ Phundrav `http://127.0.0.1:8080/` vaš o web interfejso (vi `/ui`). I patrin si 
 
 ## Naj ando `corbul` (dži akana)
 
-- Modelja le multi-head latent attention (stilo DeepSeek), RWKV ande forma GGUF, Zamba/Zamba2, e aver i-kvantizacije (IQ1–IQ3), RoBERTa/XLM-R modelja.
-- Vision thaj audio inputurja (i biblioteka si les e blokurja), o GPU back end.
+- RWKV ande forma GGUF, Zamba/Zamba2. Attention sar DeepSeek, sa e i-kvantizacije thaj RoBERTa/XLM-R si kerde, ali ni phirde pe čačipnaskero fišieri.
+- Sasto GPU. E slike (`--mmproj`) thaj o glaso (`--whisper`) keren buči ande `corbul serve`, na ando server vaš Gemma 4, vaš modelja le stanjenge thaj vaš hibridnone; khanči katar lende ni phirda pe čačipnaskero fišieri.
 - Bit-jekhipen le sade kvantizisarde prefill (dikh ENGINE.md, “Exactness”).

@@ -151,6 +151,6 @@ Web arayüzü için `http://127.0.0.1:8080/` adresini açın (`/ui` de). Sayfa h
 
 ## `corbul`'da (henüz) bulunmayanlar
 
-- Çok başlı örtük dikkat (DeepSeek tarzı) modelleri, GGUF biçiminde RWKV, Zamba/Zamba2, diğer i-nicelemeler (IQ1–IQ3), RoBERTa/XLM-R modelleri.
-- Görüntü ve ses girdileri (kütüphanede bloklar var), GPU arka ucu.
+- GGUF biçiminde RWKV, Zamba/Zamba2. DeepSeek tarzı dikkat, tüm i-niceleme türleri ve RoBERTa/XLM-R gerçekleştirilmiştir ama gerçek bir dosyada çalıştırılmadı.
+- GPU için tam kapsama. Görüntüler (`--mmproj`) ve ses (`--whisper`) `corbul serve` içinde çalışır; Gemma 4, durum uzayı ve hibrit modeller için olan sunucuda çalışmaz; ikisi de gerçek bir dosyada çalıştırılmadı.
 - Sıradan nicelenmiş ön doldurmanın (prefill) bit eşitliği (bkz. ENGINE.md, “Kesinlik”).
