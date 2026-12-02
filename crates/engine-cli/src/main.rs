@@ -27,6 +27,7 @@ USAGE
   corbul plan     <model> [--context N] [--ram-budget 8g] [--calibrate]   will it run here, and how fast (estimate)
   corbul doctor   [<model>] [--calibrate]                                 this machine: kernels, memory, sensors
   corbul capabilities [--json]                                            what works, what does not
+  corbul bench MODEL [--prompt-tokens 32,128,512] [--gen-tokens 24]       how fast it reads and writes here
   corbul worker   <model> --key SECRET [--bind 0.0.0.0:7471]              serve layers to a mesh coordinator
   corbul run      <model> --workers h:p,h:p | --discover --key SECRET     generate across machines (= generate)
   corbul verify-receipt <receipt.json> [--key K|--key-file F] [--model M]            check a generation receipt
@@ -141,6 +142,7 @@ fn run(argv: &[String]) -> Result<(), String> {
         "generate" | "run" => cmds::generate(&args),
         "chat" => cmds::chat(&args),
         "serve" => serve_cmd(&args),
+        "bench" => corbul::famrun::bench(&args),
         "plan" => cmds::plan(&args),
         "doctor" => cmds::doctor(&args),
         "capabilities" | "features" => cmds::capabilities(&args),

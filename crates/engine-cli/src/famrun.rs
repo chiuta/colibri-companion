@@ -314,6 +314,116 @@ fn refuse(args: &Args) -> Result<(), String> {
     Ok(())
 }
 
+/// `corbul bench MODEL`: how fast the model reads a prompt and how fast it writes, on this computer.
+/// Prints a block the tester can paste back. `--prompt-tokens 32,128,512` sets the prompt sizes,
+/// `--gen-tokens N` how many tokens to write after each. `ENGINE_BACKEND=cpu` keeps it off the card.
+pub fn bench(args: &Args) -> Result<(), String> {
+    let path = model_path(args, "bench")?;
+    let n_out = args.num::<usize>("gen-tokens")?.unwrap_or(24).max(2);
+    let sizes: Vec<usize> = match args.get("prompt-tokens") {
+        Some(l) => l
+            .split(',')
+            .map(|v| {
+                v.trim()
+                    .parse::<usize>()
+                    .map_err(|_| format!("--prompt-tokens: `{v}` is not a number"))
+            })
+            .collect::<Result<_, _>>()?,
+        None => vec![32, 128, 512],
+    };
+    if sizes.is_empty() || sizes.contains(&0) {
+        return Err("--prompt-tokens: give sizes above 0".into());
+    }
+    let f = open(&path)?;
+    let ctx = f.model.context();
+    let text = "The Carpathian mountains curve through central and eastern Europe, and their \
+        forests, valleys and old villages have been described by travellers for centuries. ";
+    let one: Vec<usize> = f
+        .tok
+        .encode(text, false)
+        .into_iter()
+        .map(|i| i as usize)
+        .collect();
+    if one.is_empty() {
+        return Err("the tokenizer produced no tokens for the test text".into());
+    }
+    let need = sizes.iter().copied().max().unwrap_or(0);
+    let mut pool: Vec<usize> = f
+        .tok
+        .encode("", true)
+        .into_iter()
+        .map(|i| i as usize)
+        .collect();
+    while pool.len() < need {
+        pool.extend_from_slice(&one);
+    }
+    eprintln!(
+        "bench {}: {} threads, kernels {}, ENGINE_BACKEND={}",
+        f.name,
+        companion_engine::pool::global().threads(),
+        companion_engine::simd::active(),
+        std::env::var("ENGINE_BACKEND").unwrap_or_else(|_| "(auto)".into())
+    );
+    let mut rows = vec![];
+    for &n in &sizes {
+        if n + n_out > ctx {
+            eprintln!("skipping {n}: the model's context is {ctx}");
+            continue;
+        }
+        let mut st = f.model.new_state();
+        let mut sampler = Sampler::new(0.0, 1, 1);
+        let opts = GenerateOptions {
+            max_tokens: n_out,
+            stop_tokens: vec![],
+            cancel: None,
+        };
+        let mut wrote = 0usize;
+        let stats = family::generate(
+            &f.model,
+            &mut st,
+            &pool[..n],
+            &mut sampler,
+            &opts,
+            &mut |_| {
+                wrote += 1;
+                true
+            },
+        )
+        .map_err(|e| e.to_string())?;
+        let read = n as f64 / stats.prefill_secs.max(1e-9);
+        let write = if stats.decode_secs > 0.0 {
+            wrote.saturating_sub(1) as f64 / stats.decode_secs
+        } else {
+            0.0
+        };
+        eprintln!(
+            "  {n:>5} tokens read in {:.1}s ({read:.1} tok/s), {wrote} written ({write:.1} tok/s)",
+            stats.prefill_secs
+        );
+        rows.push((n, stats.prefill_secs, read, wrote, write));
+    }
+    let Some(&(_, _, best, _, w)) = rows.last() else {
+        return Err("nothing was measured".into());
+    };
+    crate::outln!("corbul bench {} (v{})", f.name, env!("CARGO_PKG_VERSION"));
+    crate::outln!(
+        "threads {}  kernels {}  ENGINE_BACKEND={}",
+        companion_engine::pool::global().threads(),
+        companion_engine::simd::active(),
+        std::env::var("ENGINE_BACKEND").unwrap_or_else(|_| "(auto)".into())
+    );
+    crate::outln!("prompt tokens   read s   read tok/s   written   write tok/s");
+    for (n, s, r, wr, wt) in &rows {
+        crate::outln!("{n:>13}   {s:>6.1}   {r:>10.1}   {wr:>7}   {wt:>11.1}");
+    }
+    crate::outln!(
+        "a prompt of 4000 tokens would take about {:.0} s to read at {best:.1} tok/s, and {n_out} tokens {:.0} s to write at {w:.1} tok/s",
+        4000.0 / best.max(1e-9),
+        n_out as f64 / w.max(1e-9)
+    );
+    Ok(())
+}
+
 pub fn generate(args: &Args) -> Result<(), String> {
     refuse(args)?;
     let path = model_path(args, "generate")?;
@@ -529,5 +639,38 @@ mod gemma4_route_tests {
         assert!(wants(&file("mamba")));
         assert!(!wants(&file("llama")));
         assert!(!wants(&file("gemma3")));
+    }
+}
+
+#[cfg(test)]
+mod bench_tests {
+    use super::bench;
+    use crate::args::Args;
+    use crate::load::testkit::{tmpdir, write_model};
+    use companion_engine::gemma4::demo;
+
+    fn model(tag: &str) -> String {
+        let d = tmpdir(tag);
+        write_model(&d, true);
+        let o = demo::Opt {
+            vocab: crate::load::testkit::VOCAB,
+            ..demo::Opt::full()
+        };
+        demo::write(&d.join("m.gguf"), &o, true);
+        d.join("m.gguf").to_string_lossy().to_string()
+    }
+
+    #[test]
+    fn bench_reads_and_writes_on_a_small_model_and_refuses_bad_sizes() {
+        let m = model("bench-ok");
+        let ok = |extra: &[&str]| {
+            let mut v = vec![m.clone()];
+            v.extend(extra.iter().map(|s| s.to_string()));
+            bench(&Args::parse(&v))
+        };
+        ok(&["--prompt-tokens", "8,40", "--gen-tokens", "4"]).unwrap();
+        assert!(ok(&["--prompt-tokens", "0"]).is_err());
+        assert!(ok(&["--prompt-tokens", "abc"]).is_err());
+        assert!(bench(&Args::parse(&[])).is_err());
     }
 }
