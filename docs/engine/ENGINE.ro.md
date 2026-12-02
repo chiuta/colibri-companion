@@ -100,6 +100,7 @@ Nu am făcut nicio comparație directă de performanță, deci aici nu există a
 
 - Motoarele consacrate (llama.cpp, Ollama, mistral.rs, vLLM) au rulat mii de puncte de control reale, au back end-uri GPU funcționale, acoperă mai multe arhitecturi și formate de cuantizare, inclusiv i-quant-uri, și se descurcă cu modelele de viziune. Acest motor nu are încă nimic din aceste dovezi. Dacă ai nevoie de ceva care funcționează azi pe un anumit model mare, folosește unul dintre ele.
 - Ce încearcă acest motor să facă altfel: unelte de integritate încorporate (citări blocate pe citat, mod reproductibil cu chitanțe, analiză a incertitudinii, un planificator care spune „asta nu va rula” în loc să se prăbușească), unelte lingvistice cu prioritate pentru română, modele mai mari decât RAM-ul sau decât calculatorul tău, un cod Rust mic, cu două dependențe de bibliotecă, și doar licențe permisive.
+- Din alpha.26 motorul citește o întrebare lungă în bucăți de până la 256 de jetoane, poate face produsele grele pe placa video (le măsoară pe ambele părți și o păstrează pe cea mai rapidă, iar o placă care răspunde greșit este oprită) și păstrează pe disc puncte de control ale întrebărilor lungi, ca o întrebare repetată să nu fie citită din nou. Nimic din toate acestea nu a fost măsurat în comparație cu llama.cpp, Ollama sau LM Studio. Citirea lor pe placa video (CUDA, Vulkan, ROCm) este matură și trebuie presupus că e mai rapidă pe același calculator. Rulați `corbul bench model.gguf` ca să măsurați pe propriul calculator.
 
 ## Harta bibliotecii
 

@@ -100,6 +100,7 @@ Nespravili sme žiadny priamy benchmark, preto tu nie sú žiadne tvrdenia o rý
 
 - Etablované motory (llama.cpp, Ollama, mistral.rs, vLLM) boli spustené na tisíckach skutočných checkpointov, majú fungujúce back-endy GPU, pokrývajú viac architektúr a formátov kvantizácie vrátane i-kvantov a zvládajú vizuálne modely. Tento motor zatiaľ nič z toho nedokladá. Ak potrebujete niečo, čo dnes funguje na konkrétnom veľkom modeli, použite niektorý z nich.
 - V čom sa tento motor snaží byť iný: vstavané nástroje integrity (citácie zamknuté na citát, reprodukovateľný režim s potvrdenkami, analytika neistoty, plánovač, ktorý povie „toto nepobeží“ namiesto pádu), jazykové nástroje s prioritou rumunčiny, modely väčšie než vaša RAM alebo váš stroj, malá kódová základňa v Ruste s dvoma závislosťami knižnice a len liberálne licencie.
+- Od alpha.26 číta motor dlhú otázku po kusoch najviac 256 tokenov, ťažké súčiny môže zveriť grafickej karte (meria obe strany a ponechá rýchlejšiu; karta, ktorá odpovedá chybne, sa vypne) a na disku uchováva kontrolné body dlhých otázok, aby sa opakovaná otázka nečítala znova. Nič z toho nebolo zmerané oproti llama.cpp, Ollama ani LM Studiu. Ich čítanie na grafickej karte (CUDA, Vulkan, ROCm) je vyspelé a na rovnakom počítači treba predpokladať, že je rýchlejšie. Príkazom `corbul bench model.gguf` zmeriate svoj počítač.
 
 ## Mapa knižnice
 

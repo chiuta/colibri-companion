@@ -100,6 +100,7 @@ Non abbiamo eseguito alcun benchmark diretto, quindi qui non si fa alcuna afferm
 
 - I motori affermati (llama.cpp, Ollama, mistral.rs, vLLM) sono stati eseguiti su migliaia di checkpoint reali, hanno back end GPU funzionanti, coprono più architetture e formati di quantizzazione, i-quant incluse, e gestiscono i modelli di visione. Questo motore non ha ancora nulla di tutto ciò come prova. Se ti serve qualcosa che funzioni oggi su un modello grande specifico, usa uno di quelli.
 - Che cosa cerca di fare diversamente questo motore: strumenti di integrità incorporati (citazioni vincolate alla fonte, modalità riproducibile con ricevute, analisi dell'incertezza, un pianificatore che dice «questo non girerà» invece di andare in crash), strumenti linguistici pensati prima di tutto per il rumeno, modelli più grandi della tua RAM o della tua macchina, una piccola base di codice Rust con due dipendenze di libreria e solo licenze permissive.
+- Dalla alpha.26 il motore legge una domanda lunga a pezzi di al massimo 256 token, può affidare i prodotti pesanti alla scheda video (misura entrambi i lati e tiene il più veloce; una scheda che risponde in modo errato viene esclusa) e conserva su disco punti di ripresa delle domande lunghe, così una domanda ripetuta non viene riletta. Nulla di questo è stato misurato rispetto a llama.cpp, Ollama o LM Studio. La loro lettura su scheda video (CUDA, Vulkan, ROCm) è matura e va presunta più veloce sulla stessa macchina. Eseguite `corbul bench model.gguf` per misurare sul vostro computer.
 
 ## Mappa della libreria
 

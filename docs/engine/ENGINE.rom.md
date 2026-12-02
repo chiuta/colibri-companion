@@ -100,6 +100,7 @@ Ni startisardam khanči head-to-head benchmark, aleske kote naj phenipena vaš s
 
 - E pindžarde motorja (llama.cpp, Ollama, mistral.rs, vLLM) sas startisarde pe milje čače checkpointurja, si len GPU back endurja so keren buči, keren buči le maj but arhitekturenca thaj kvantizacija formaturenca, le i-kvantizacijenca vi, thaj keren buči vi le vision modelenca. Kada motori ni si les khanči katar kala dokaza dži akana. Te trebul tut vareso so kerel buči adjes pe jekh konkreto baro modeli, hasnisar jekh lendar.
 - So probil kada motori te kerel aver: integriteteske instrumentura andre (citacije le quote-lock, reproducible mod le receipturenca, uncertainty analitika, jekh planner so phenel “kada ni startil” ando than te del pe crash), Romanian-first čhibakere instrumentura, modelja maj bare sar i tiri RAM vaj sar o tiro kompjuteri, jekh tikno Rust kodo le duj bibliotekake dependencijenca, thaj numa permisive licence.
+- Taro alpha.26 o motori genel jekh bari puchipe taro kotora dži ko 256 tokenuri, šaj del e phare produkturi e grafikane kartake (mothol e duj rig thaj rakhel e maj zoralo; i karta so del bokhalo ćaćipen mudardol) thaj rakhel pe diska kontrolo-ponturi e bare puchipnengere, so te na genel pes palpale i irinde puchipe. Ni jekh kodo na mothodilo maškar llama.cpp, Ollama vaj LM Studio. Lengo genipe pe grafikani karta (CUDA, Vulkan, ROCm) si phuredo thaj trubul te gindis kaj si maj zoralo pe ista kompjutera. Kerdan `corbul bench model.gguf` te mothoves pe ćiro kompjutera.
 
 ## Mapa le bibliotekaki
 

@@ -100,6 +100,7 @@ Neprovedli jsme žádný přímý srovnávací test, takže zde nejsou žádná 
 
 - Zavedené enginy (llama.cpp, Ollama, mistral.rs, vLLM) byly spuštěny na tisících skutečných checkpointů, mají fungující back endy pro GPU, pokrývají více architektur a formátů kvantizace včetně i-kvantů a zvládají modely pro obraz. Tento engine zatím nemá žádný takový důkaz. Pokud potřebujete něco, co dnes funguje na konkrétním velkém modelu, použijte některý z nich.
 - V čem se tento engine snaží být jiný: vestavěné nástroje integrity (citace zamčené na doslovné znění, reprodukovatelný režim se stvrzenkami, analytika nejistoty, plánovač, který řekne „tohle nepoběží“, místo aby spadl), jazykové nástroje s důrazem na rumunštinu, modely větší než vaše RAM nebo váš počítač, malá kódová základna v Rustu se dvěma závislostmi knihovny a jen volné licence.
+- Od alpha.26 čte motor dlouhou otázku po kusech nejvýše 256 tokenů, těžké součiny může svěřit grafické kartě (měří obě strany a ponechá rychlejší; karta, která odpovídá chybně, se vypne) a na disku uchovává kontrolní body dlouhých otázek, aby se opakovaná otázka nečetla znovu. Nic z toho nebylo změřeno proti llama.cpp, Ollama ani LM Studiu. Jejich čtení na grafické kartě (CUDA, Vulkan, ROCm) je vyspělé a na stejném počítači je třeba předpokládat, že je rychlejší. Příkazem `corbul bench model.gguf` změříte vlastní počítač.
 
 ## Mapa knihovny
 

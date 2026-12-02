@@ -100,6 +100,7 @@ Nem futtattunk közvetlen összehasonlító tesztet, ezért itt nincsenek sebess
 
 - A bevált motorokat (llama.cpp, Ollama, mistral.rs, vLLM) több ezer valódi ellenőrzőponton futtatták, működő GPU-háttérrendszerük van, több architektúrát és kvantálási formátumot fednek le, az i-kvantumokat is, és kezelik a látásmodelleket. Ennek a motornak egyelőre egyik sincs bizonyítva. Ha olyasmire van szükséged, ami ma működik egy adott nagy modellel, használj egyet közülük.
 - Amit ez a motor másképp próbál csinálni: beépített integritáseszközök (idézetzáras hivatkozások, reprodukálható mód nyugtákkal, bizonytalansági elemzések, egy tervező, amely összeomlás helyett azt mondja, hogy „ez nem fog futni”), román nyelvet előtérbe helyező nyelvi eszközök, a memóriádnál vagy a gépednél nagyobb modellek, egy kis Rust kódbázis két könyvtárfüggőséggel, és kizárólag megengedő licencek.
+- Az alpha.26 óta a motor a hosszú kérdést legfeljebb 256 tokenes darabokban olvassa, a nehéz szorzatokat a videokártyára bízhatja (mindkét oldalt méri, és a gyorsabbat tartja meg; a hibásan válaszoló kártyát kikapcsolja), és a hosszú kérdések ellenőrzőpontjait lemezen őrzi, hogy az ismételt kérdést ne kelljen újra elolvasni. Mindezt nem mértük össze a llama.cpp-vel, az Ollamával vagy az LM Studióval. Az ő videokártyás olvasásuk (CUDA, Vulkan, ROCm) kiforrott, és ugyanazon a gépen valószínűleg gyorsabb. A `corbul bench model.gguf` paranccsal a saját gépén mérhet.
 
 ## Könyvtártérkép
 

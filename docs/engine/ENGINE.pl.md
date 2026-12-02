@@ -100,6 +100,7 @@ Nie przeprowadziliśmy bezpośredniego porównania wydajności, więc nie ma tu 
 
 - Ugruntowane silniki (llama.cpp, Ollama, mistral.rs, vLLM) uruchamiano na tysiącach prawdziwych checkpointów, mają działające zaplecza GPU, obejmują więcej architektur i formatów kwantyzacji, w tym i-kwanty, i obsługują modele wizyjne. Ten silnik nie ma jeszcze żadnego z tych dowodów. Jeśli potrzebujesz czegoś, co działa już dziś na konkretnym dużym modelu, użyj jednego z nich.
 - Co ten silnik próbuje robić inaczej: wbudowane narzędzia rzetelności (cytaty zablokowane do źródła, tryb powtarzalny z potwierdzeniami, analityka niepewności, planista, który mówi „to się nie uruchomi”, zamiast się wywrócić), narzędzia językowe z priorytetem dla rumuńskiego, modele większe niż Twoja pamięć RAM lub Twój komputer, mała baza kodu w Rust z dwiema zależnościami bibliotecznymi i wyłącznie licencje permisywne.
+- Od alpha.26 silnik czyta długie pytanie kawałkami do 256 tokenów, może powierzyć ciężkie iloczyny karcie graficznej (mierzy obie strony i zostawia szybszą; karta odpowiadająca błędnie jest wyłączana) oraz trzyma na dysku punkty kontrolne długich pytań, by powtórzone pytanie nie było czytane od nowa. Nic z tego nie zostało zmierzone w porównaniu z llama.cpp, Ollamą ani LM Studio. Ich czytanie na karcie graficznej (CUDA, Vulkan, ROCm) jest dojrzałe i na tym samym komputerze należy zakładać, że jest szybsze. Uruchom `corbul bench model.gguf`, aby zmierzyć na własnym komputerze.
 
 ## Mapa biblioteki
 

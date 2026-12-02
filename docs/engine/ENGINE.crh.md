@@ -100,6 +100,7 @@ Doğrudan benchmark yapmadıq, şuña körä bu yerde tezlik yaki keyfiyet aqqı
 
 - Yerleşken motorlar (llama.cpp, Ollama, mistral.rs, vLLM) minglerce real checkpoint’te çalıştırıldı, çalışqan GPU arqa qatlamları bar, daa çoq mimariyanı ve kvantlaştırma formatını, i-quant’lar da kirgen, qaplay ve vision modellerni işley. Bu motorda bunıñ hiç biri içün daa delil yoq. Belli bir büyük modelde şimdi çalışqan bir şey kerek olsa, olarnıñ birini qullanıñız.
 - Bu motor nelerni başqaca yapmağa tırışa: ic qurulğan dürüstlik vastaları (alıntığa bekitilgen sitatalar, qabzlı tekrarlanıp bilgen rejim, belgisizlik analitikası, çöküv yerine "bu çalışmaz" deycek planlayıcı), Romen tilini birinci orunğa qoyğan til vastaları, RAM’ıñızdan yaki maşinañızdan büyük modeller, eki kitaphane bağımlılığı olğan kiçik Rust kod bazası ve yalñız müsaadeli lisenziyalar.
+- alpha.26'den berli motor uzun bir sualni 256 tokenge qadar parçalarnen oqur, avır çarpımlarnı video kartasına berip bilir (eki tarafnı ölçer ve tezini saqlar; yanlış cevap bergen karta ögüşilir) ve uzun suallerniñ kontrol noqtalarını diskte saqlar, tekrarlanğan sual yañıdan oqulmasın dep. Bunıñ ışbirisi llama.cpp, Ollama yaki LM Studio ile qarşılaştırılıp ölçülmedi. Olarnıñ video kartasında oquvı (CUDA, Vulkan, ROCm) olğun ve aynı kompyuterde daa tez olmasını añlamaq kerek. Öz kompyuteriñizde ölçmek içün `corbul bench model.gguf` çalıştırıñız.
 
 ## Kitaphane haritası
 

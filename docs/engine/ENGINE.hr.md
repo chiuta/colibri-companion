@@ -100,6 +100,7 @@ Nismo proveli izravno mjerenje jedan na jedan, pa ovdje nema tvrdnji o brzini ni
 
 - Utvrđeni pogonski sustavi (llama.cpp, Ollama, mistral.rs, vLLM) pokretani su na tisućama stvarnih kontrolnih točaka, imaju radne GPU pozadinske komponente, pokrivaju više arhitektura i formata kvantizacije uključujući i-kvante te podržavaju modele za sliku. Ovaj pogonski sustav za sada nema nijedan od tih dokaza. Ako vam treba nešto što danas radi na određenom velikom modelu, koristite jedan od njih.
 - Što ovaj pogonski sustav pokušava raditi drugačije: ugrađeni alati za cjelovitost (citati zaključani uz izvor, reproducibilni način s potvrdama, analitika nesigurnosti, planer koji kaže „ovo se neće pokrenuti“ umjesto da se sruši), jezični alati s rumunjskim kao prioritetom, modeli veći od vašeg RAM-a ili vašeg računala, mala Rust baza koda s dvije ovisnosti biblioteke i samo permisivne licencije.
+- Od alpha.26 pogon čita dugo pitanje u dijelovima do 256 tokena, teške umnoške može prepustiti grafičkoj kartici (mjeri obje strane i zadržava bržu; kartica koja odgovara pogrešno isključuje se) i na disku čuva kontrolne točke dugih pitanja kako se ponovljeno pitanje ne bi ponovno čitalo. Ništa od toga nije izmjereno u odnosu na llama.cpp, Ollama ili LM Studio. Njihovo čitanje na grafičkoj kartici (CUDA, Vulkan, ROCm) je zrelo i treba pretpostaviti da je na istom računalu brže. Pokrenite `corbul bench model.gguf` za mjerenje na vlastitom računalu.
 
 ## Karta biblioteke
 

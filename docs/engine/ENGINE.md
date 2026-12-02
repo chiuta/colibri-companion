@@ -100,6 +100,7 @@ We ran no head-to-head benchmark, so there are no speed or quality claims here.
 
 - Established engines (llama.cpp, Ollama, mistral.rs, vLLM) have been run on thousands of real checkpoints, have working GPU back ends, cover more architectures and quantisation formats including i-quants, and handle vision models. This engine has none of that evidence yet. If you need something that works today on a specific large model, use one of them.
 - What this engine tries to do differently: integrity tools built in (quote-locked citations, reproducible mode with receipts, uncertainty analytics, a planner that says "this won't run" instead of crashing), Romanian-first language tools, models bigger than your RAM or your machine, a small Rust code base with two library dependencies, and permissive licences only.
+- Since alpha.26 the engine reads a long prompt in pieces of up to 256 tokens, can do the heavy products on the graphics card (it measures both sides and keeps the faster one, and a card that answers wrongly is switched off), and keeps checkpoints of long prompts on disk so a repeated prompt is not read again. None of this has been measured against llama.cpp, Ollama or LM Studio. Their GPU prompt reading (CUDA, Vulkan, ROCm) is mature and should be expected to be faster on the same machine. Run `corbul bench model.gguf` to measure on your own computer.
 
 ## Library map
 

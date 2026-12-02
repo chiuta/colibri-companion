@@ -100,6 +100,7 @@ Wir haben keinen direkten Benchmark durchgeführt, deshalb gibt es hier keine Au
 
 - Etablierte Engines (llama.cpp, Ollama, mistral.rs, vLLM) wurden mit Tausenden echter Checkpoints betrieben, haben funktionierende GPU-Back-Ends, decken mehr Architekturen und Quantisierungsformate ab, einschließlich i-Quants, und verarbeiten Vision-Modelle. Diese Engine hat davon noch nichts nachzuweisen. Wenn du heute etwas brauchst, das mit einem bestimmten großen Modell funktioniert, nimm eine davon.
 - Was diese Engine anders zu machen versucht: eingebaute Integritätswerkzeuge (zitatgesperrte Quellenangaben, reproduzierbarer Modus mit Quittungen, Unsicherheitsanalysen, ein Planer, der „das läuft nicht“ sagt, statt abzustürzen), Sprachwerkzeuge mit Rumänisch an erster Stelle, Modelle, die größer sind als dein RAM oder deine Maschine, eine kleine Rust-Codebasis mit zwei Bibliotheksabhängigkeiten und ausschließlich permissive Lizenzen.
+- Seit alpha.26 liest die Engine eine lange Frage in Stücken von bis zu 256 Token, kann die schweren Produkte auf der Grafikkarte rechnen (sie misst beide Seiten und behält die schnellere; eine Karte, die falsch antwortet, wird abgeschaltet) und legt Prüfpunkte langer Fragen auf der Platte ab, damit eine wiederholte Frage nicht erneut gelesen wird. Nichts davon wurde gegen llama.cpp, Ollama oder LM Studio gemessen. Deren Lesen auf der Grafikkarte (CUDA, Vulkan, ROCm) ist ausgereift und dürfte auf demselben Rechner schneller sein. Mit `corbul bench model.gguf` messen Sie auf Ihrem eigenen Computer.
 
 ## Bibliothekskarte
 

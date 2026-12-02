@@ -100,6 +100,7 @@ Ni faris neniun rektan komparan teston, do ĉi tie estas neniuj asertoj pri rapi
 
 - Establitaj motoroj (llama.cpp, Ollama, mistral.rs, vLLM) estis rulitaj per miloj da realaj kontrolpunktoj, havas funkciantajn GPU-malantaŭajn partojn, kovras pli da arkitekturoj kaj kvantigaj formatoj inkluzive de i-kvantigoj, kaj pritraktas vidajn modelojn. Ĉi tiu motoro ankoraŭ havas nenion el tiu pruvo. Se vi bezonas ion, kio funkcias hodiaŭ per specifa granda modelo, uzu unu el ili.
 - Kion ĉi tiu motoro provas fari alie: enkonstruitaj integrecaj iloj (citaĵoj ŝlositaj al la fonto, reprodukta reĝimo kun kvitancoj, analizo de necerteco, planilo, kiu diras «ĉi tio ne rulos» anstataŭ kraŝi), lingvaj iloj kun prioritato por la rumana, modeloj pli grandaj ol via RAM aŭ via maŝino, malgranda Rust-kodbazo kun du bibliotekaj dependoj, kaj nur permesemaj licencoj.
+- Ekde alpha.26 la motoro legas longan demandon en pecoj ĝis 256 ĵetonoj, povas fidi la pezajn produtojn al la grafika karto (ĝi mezuras ambaŭ flankojn kaj konservas la pli rapidan; karto kiu respondas malĝuste estas malŝaltita) kaj konservas sur disko kontrolpunktojn de longaj demandoj, por ke ripetita demando ne estu relegata. Nenio el tio estis mezurita kompare kun llama.cpp, Ollama aŭ LM Studio. Ilia legado sur grafika karto (CUDA, Vulkan, ROCm) estas matura kaj oni supozu ĝin pli rapida sur la sama komputilo. Rulu `corbul bench model.gguf` por mezuri sur via komputilo.
 
 ## Biblioteka mapo
 

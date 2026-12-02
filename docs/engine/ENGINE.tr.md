@@ -100,6 +100,7 @@ Yüz yüze bir kıyaslama (benchmark) yapmadık; bu yüzden burada hız veya kal
 
 - Yerleşik motorlar (llama.cpp, Ollama, mistral.rs, vLLM) binlerce gerçek kontrol noktasında çalıştırılmıştır, çalışan GPU arka uçları vardır, i-nicelemeler dahil daha çok mimariyi ve niceleme biçimini kapsar ve görüntü modellerini işler. Bu motorun henüz bu kanıtların hiçbiri yok. Belirli bir büyük modelde bugün çalışan bir şeye ihtiyacınız varsa onlardan birini kullanın.
 - Bu motorun farklı yapmaya çalıştığı şeyler: yerleşik bütünlük araçları (alıntı kilitli atıflar, makbuzlu tekrarlanabilir kip, belirsizlik analitiği, çökmek yerine “bu çalışmaz” diyen bir planlayıcı), önce Rumence dil araçları, RAM'inizden veya makinenizden büyük modeller, iki kütüphane bağımlılığı olan küçük bir Rust kod tabanı ve yalnızca izin verici lisanslar.
+- alpha.26'dan beri motor uzun bir soruyu en çok 256 belirteçlik parçalarla okur, ağır çarpımları ekran kartına verebilir (iki tarafı ölçer ve hızlı olanı tutar; yanlış yanıt veren kart devre dışı bırakılır) ve tekrarlanan soru yeniden okunmasın diye uzun soruların denetim noktalarını diskte saklar. Bunların hiçbiri llama.cpp, Ollama veya LM Studio ile karşılaştırılarak ölçülmedi. Onların ekran kartında okuması (CUDA, Vulkan, ROCm) olgundur ve aynı bilgisayarda daha hızlı olduğu varsayılmalıdır. Kendi bilgisayarınızda ölçmek için `corbul bench model.gguf` çalıştırın.
 
 ## Kütüphane haritası
 

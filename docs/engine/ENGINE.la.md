@@ -100,6 +100,7 @@ Nullam comparationem directam (head-to-head) exegimus, itaque hic nullae asserti
 
 - Machinae stabilitae (llama.cpp, Ollama, mistral.rs, vLLM) in milibus punctorum salvorum verorum cucurrerunt, fines posteriores GPU operantes habent, plures architecturas et formas quantizationis comprehendunt (i-quants inclusis), et exemplaria visionis tractant. Haec machina nihil huius testimonii adhuc habet. Si aliquid quaeris quod hodie in exemplari magno certo operetur, una earum utere.
 - Quid haec machina aliter facere conetur: instrumenta integritatis inclusa (citationes clausura citationis firmatae, modus reproducibilis cum apochis, analytica incertitudinis, consiliator qui dicit “hoc non curret” pro eo ut ruat), instrumenta linguae Romanianae in primo loco, exemplaria maiora quam RAM tua vel machina tua, basis codicis Rust parva cum duabus dependentiis bibliothecae, et licentiae permissivae solae.
+- Ab alpha.26 machina longam quaestionem in partibus usque ad CCLVI tokena legit, producta gravia tabulae graphicae committere potest (utrumque latus metitur et celerius servat; tabula quae male respondet excluditur) et in disco puncta custodiae longarum quaestionum servat, ne quaestio repetita iterum legatur. Nihil horum cum llama.cpp, Ollama vel LM Studio comparatum est. Eorum lectio in tabula graphica (CUDA, Vulkan, ROCm) matura est et in eodem computatro celerior esse putanda est. `corbul bench model.gguf` age ut in tuo computatro metiaris.
 
 ## Tabula bibliothecae
 
