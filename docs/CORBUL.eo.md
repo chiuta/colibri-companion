@@ -13,9 +13,9 @@ Colibri importas nur la modelfamiliojn, kiujn ĝi realigas (Qwen3.x, DeepSeek, G
 ## Bildoj, sono, i-quants, RoBERTa (alpha.24)
 Startataj mane per `corbul serve`: `--mmproj PROJEKCIILO.gguf` permesas bildojn en mesaĝoj (`image_url`, nur `data:` URI); `--whisper DOSIERUJO` servas `POST /v1/audio/transcriptions` (nur WAV); i-quant dosieroj (IQ1–IQ3) funkcias sur la procesoro; RoBERTa/XLM-RoBERTa dosierujoj funkcias kun `--encoder`. Kontrolitaj nur per malgrandaj sintezaj modeloj kaj referencaj vektoroj, neniam per vera dosiero.
 
-## Rapide legi longan demandon (alpha.26)
+## Rapide legi longan demandon (alpha.27)
 
-Gemma 4 legas la demandon en pecoj ĝis 256 ĵetonoj: ĉiu pezmatrico estas legata unu fojon por peco, ne unu fojon por ĵetono. La skribado de la respondo daŭre okazas unu ĵetonon post alia.
+Gemma 4 legas la demandon en pecoj ĝis 256 ĵetonoj: ĉiu pezmatrico estas legata unu fojon por peco, ne unu fojon por ĵetono. La skribado de la respondo daŭre okazas unu ĵetonon post alia. Nova en alpha.27: ĉe longa demando la aplikaĵo provas sur la unuaj pecoj kaj la grafikan karton kaj la procesoron, konservas la pli rapidan kaj malŝaltas la karton se ĝia respondo diferencas de tiu de la procesoro; `CORBUL_PREFILL_DEVICE=gpu` aŭ `=cpu` altrudas unu flankon. Kiom pli rapide tio estas sur reala komputilo, ankoraŭ ne estis mezurita.
 
 ```
 corbul bench model.gguf --prompt-tokens 32,128,512

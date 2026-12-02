@@ -40,7 +40,7 @@ Modeller: bir qaç modelni kompüterde saqlañız, olar arasında deñiştiriñi
 
 Programma colibri’ni içine almay. colibri’niñ JSON komandalarını (`setup --list --json`, `status --json`, `setup`, `start`, `stop`) çalıştıra ve `127.0.0.1` üzerindeki OpenAI-uyumlı gateway ile söyleşe. Sistema paketlerini asla qurmay: bir şey yoq olsa, köçürmek içün komandanı köstere. Malümatıñız (sazlamalar, sohbetler) malümat papkasında yerli qala; `COLIBRI_COMPANION_HOME` onı deñiştire bile.
 
-**alpha.26-da yañı:** Gemma 4 endi suálıñıznı bir token yerine 256 tokenge qadar parçalar ile oquy ve uzun metinniñ alını diskte saqlay, onıñ aqqında soñraki suál onı tekrar oqumasın dep. `corbul bench` kompyuteriñizde oqumaq ve yazmaq sür'atini ölçe. Şimdige qadar yalıñız kiçik kompyuterniñ bir matritsasında ölçülgen, hakiki modelde degil.
+**alpha.27-da yañı:** Gemma 4 endi suálıñıznı bir token yerine 256 tokenge qadar parçalar ile oquy ve uzun metinniñ alını diskte saqlay, onıñ aqqında soñraki suál onı tekrar oqumasın dep. `corbul bench` kompyuteriñizde oqumaq ve yazmaq sür'atini ölçe. Şimdige qadar yalıñız kiçik kompyuterniñ bir matritsasında ölçülgen, hakiki modelde degil. alpha.27'de yañılıq: uzun sualde ilova ilk parçalarda video kartasını da, protsessorını da sınap, tezini saqlay ve kartanıñ cevabı protsessornikinden ayrılsa kartanı ögüşley; `CORBUL_PREFILL_DEVICE=gpu` yaki `=cpu` bir tarafnı mejbur ete. Bunıñ cerçek kompyuterde ne qadar tez olğanı daa ölçülmedi.
 
 ## corbul: temiz-oda motor (alpha)
 

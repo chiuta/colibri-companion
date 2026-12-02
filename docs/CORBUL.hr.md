@@ -13,9 +13,9 @@ Colibri uvozi samo obitelji modela koje implementira (Qwen3.x, DeepSeek, GLM, Mi
 ## Slike, zvuk, i-quantovi, RoBERTa (alpha.24)
 Pokreću se ručno s `corbul serve`: `--mmproj PROJEKTOR.gguf` dopušta slike u porukama (`image_url`, samo `data:` URI); `--whisper MAPA` poslužuje `POST /v1/audio/transcriptions` (samo WAV); i-quant datoteke (IQ1–IQ3) rade na procesoru; mape RoBERTa/XLM-RoBERTa rade s `--encoder`. Provjereno samo na malim sintetičkim modelima i referentnim vektorima, nikad na stvarnoj datoteci.
 
-## Brzo čitanje dugog pitanja (alpha.26)
+## Brzo čitanje dugog pitanja (alpha.27)
 
-Gemma 4 čita pitanje u dijelovima do 256 tokena: svaka matrica težina čita se jednom po dijelu, a ne jednom po tokenu. Pisanje odgovora i dalje ide token po token.
+Gemma 4 čita pitanje u dijelovima do 256 tokena: svaka matrica težina čita se jednom po dijelu, a ne jednom po tokenu. Pisanje odgovora i dalje ide token po token. Novo u alpha.27: kod dugog pitanja aplikacija na prvim dijelovima isprobava grafičku karticu i procesor, zadržava bržu stranu i isključuje karticu ako se njezin odgovor razlikuje od procesorskog; `CORBUL_PREFILL_DEVICE=gpu` ili `=cpu` nameće jednu stranu. Koliko je to brže na stvarnom računalu još nije izmjereno.
 
 ```
 corbul bench model.gguf --prompt-tokens 32,128,512

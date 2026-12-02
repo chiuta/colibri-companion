@@ -40,7 +40,7 @@ Modelet: mbaj disa në kompjuter, kalo nga njëri te tjetri ose shto të tjerë 
 
 Aplikacioni nuk e përfshin colibri. Ekzekuton komandat JSON të colibri (`setup --list --json`, `status --json`, `setup`, `start`, `stop`) dhe flet me portën e tij të përputhshme me OpenAI në `127.0.0.1`. Nuk instalon kurrë paketa të sistemit: nëse diçka mungon, të tregon komandën për ta kopjuar. Të dhënat e tua (cilësimet, bisedat) mbeten lokale në dosjen e të dhënave të përdoruesit; `COLIBRI_COMPANION_HOME` mund ta ndryshojë.
 
-**E re në alpha.26:** Gemma 4 tani e lexon pyetjen në pjesë deri në 256 tokenë, jo një token në herë, dhe e ruan në disk gjendjen e një teksti të gjatë, që pyetja pasuese për të mos e rilexojë. `corbul bench` mat shpejtësinë e leximit dhe të shkrimit në kompjuterin tënd. Deri tani është matur vetëm në një matricë të një kompjuteri të vogël, jo në një model real.
+**E re në alpha.27:** Gemma 4 tani e lexon pyetjen në pjesë deri në 256 tokenë, jo një token në herë, dhe e ruan në disk gjendjen e një teksti të gjatë, që pyetja pasuese për të mos e rilexojë. `corbul bench` mat shpejtësinë e leximit dhe të shkrimit në kompjuterin tënd. Deri tani është matur vetëm në një matricë të një kompjuteri të vogël, jo në një model real. E re në alpha.27: për një pyetje të gjatë aplikacioni provon si kartën grafike, ashtu edhe procesorin te copat e para, mban më të shpejtin dhe e fik kartën nëse përgjigjja e saj ndryshon nga ajo e procesorit; `CORBUL_PREFILL_DEVICE=gpu` ose `=cpu` e detyron njërën anë. Sa më i shpejtë është në një kompjuter real nuk është matur ende.
 
 ## corbul: motori clean-room (alfa)
 

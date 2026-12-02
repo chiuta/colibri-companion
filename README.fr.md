@@ -32,7 +32,7 @@ Conversation : réponses en flux, Arrêt immédiat, Markdown, raisonnement repli
 
 L'application n'inclut pas colibri. Elle lance les commandes JSON de colibri (`setup --list --json`, `status --json`, `setup`, `start`, `stop`) et dialogue avec sa passerelle compatible OpenAI sur `127.0.0.1`. Elle n'installe jamais de paquets système : s'il manque quelque chose, elle affiche la commande à copier. Tes données (réglages, conversations) restent en local dans le dossier de données de l'utilisateur ; `COLIBRI_COMPANION_HOME` permet de le changer.
 
-**Nouveau dans alpha.26:** Gemma 4 lit désormais votre question par morceaux de 256 jetons au plus au lieu d'un jeton à la fois, et garde sur le disque l'état d'un long texte pour que la question suivante à son sujet ne le relise pas. `corbul bench` mesure la vitesse de lecture et d'écriture sur votre ordinateur. Mesuré jusqu'ici sur une seule matrice d'un petit ordinateur, pas sur un vrai modèle.
+**Nouveau dans alpha.27:** Gemma 4 lit désormais votre question par morceaux de 256 jetons au plus au lieu d'un jeton à la fois, et garde sur le disque l'état d'un long texte pour que la question suivante à son sujet ne le relise pas. `corbul bench` mesure la vitesse de lecture et d'écriture sur votre ordinateur. Mesuré jusqu'ici sur une seule matrice d'un petit ordinateur, pas sur un vrai modèle. Nouveau dans alpha.27 : pour une longue question, l'application essaie la carte graphique et le processeur sur les premiers morceaux, garde le plus rapide et coupe la carte si sa réponse diffère de celle du processeur ; `CORBUL_PREFILL_DEVICE=gpu` ou `=cpu` impose un côté. Le gain sur un vrai ordinateur n'a pas encore été mesuré.
 
 ## corbul : le moteur clean-room (alpha)
 

@@ -13,9 +13,9 @@ Colibri yalñız öz amelge keçirgen model ailelerini (Qwen3.x, DeepSeek, GLM, 
 ## Resimler, ses, i-quant'lar, RoBERTa (alpha.24)
 `corbul serve` bilen elden başlatıla: `--mmproj PROYEKTOR.gguf` mesajlarda resimlerge izin bere (`image_url`, yalnız `data:` URI); `--whisper PAPKA` `POST /v1/audio/transcriptions` hızmet etá (yalnız WAV); i-quant dosyaları (IQ1–IQ3) işlemcide çalışa; RoBERTa/XLM-RoBERTa papkaları `--encoder` ile çalışa. Yalnız küçük sintetik modellerde ve referans vektörlerde teşkerildi, hiç bir kereden de originel dosyada degil.
 
-## Uzun bir suálni tez oqumaq (alpha.26)
+## Uzun bir suálni tez oqumaq (alpha.27)
 
-Gemma 4 suálni 256 tokenge qadar parçalar ile oquy: er bir añırlıq matritsası parça başına bir kere oqula, token başına degil. Cevapnı yazmaq evelkisi kibi bir-bir token ile olıp qala.
+Gemma 4 suálni 256 tokenge qadar parçalar ile oquy: er bir añırlıq matritsası parça başına bir kere oqula, token başına degil. Cevapnı yazmaq evelkisi kibi bir-bir token ile olıp qala. alpha.27'de yañılıq: uzun sualde ilova ilk parçalarda video kartasını da, protsessorını da sınap, tezini saqlay ve kartanıñ cevabı protsessornikinden ayrılsa kartanı ögüşley; `CORBUL_PREFILL_DEVICE=gpu` yaki `=cpu` bir tarafnı mejbur ete. Bunıñ cerçek kompyuterde ne qadar tez olğanı daa ölçülmedi.
 
 ```
 corbul bench model.gguf --prompt-tokens 32,128,512

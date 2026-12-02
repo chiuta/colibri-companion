@@ -32,7 +32,7 @@ Chat: respuestas en flujo, Detener al instante, Markdown, razonamiento plegable,
 
 La aplicación no incluye colibri. Ejecuta los comandos JSON de colibri (`setup --list --json`, `status --json`, `setup`, `start`, `stop`) y se comunica con su pasarela compatible con OpenAI en `127.0.0.1`. Nunca instala paquetes del sistema: si falta algo, te muestra el comando para copiar. Tus datos (ajustes, conversaciones) se quedan en local, en la carpeta de datos del usuario; `COLIBRI_COMPANION_HOME` permite cambiarla.
 
-**Novedad en alpha.26:** Gemma 4 ahora lee tu pregunta en trozos de hasta 256 tokens en lugar de un token cada vez, y guarda en disco el estado de un texto largo para que la siguiente pregunta sobre él no lo relea. `corbul bench` mide la velocidad de lectura y escritura en tu ordenador. Medido hasta ahora solo en una matriz de un ordenador pequeño, no en un modelo real.
+**Novedad en alpha.27:** Gemma 4 ahora lee tu pregunta en trozos de hasta 256 tokens en lugar de un token cada vez, y guarda en disco el estado de un texto largo para que la siguiente pregunta sobre él no lo relea. `corbul bench` mide la velocidad de lectura y escritura en tu ordenador. Medido hasta ahora solo en una matriz de un ordenador pequeño, no en un modelo real. Novedad de alpha.27: ante una pregunta larga la aplicación prueba la tarjeta gráfica y el procesador en los primeros trozos, se queda con el más rápido y apaga la tarjeta si su respuesta difiere de la del procesador; `CORBUL_PREFILL_DEVICE=gpu` o `=cpu` fuerza un lado. Cuánto más rápido es en un ordenador real aún no se ha medido.
 
 ## corbul: el motor clean-room (alfa)
 

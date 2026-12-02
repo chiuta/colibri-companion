@@ -13,9 +13,9 @@ Colibri importil numa e familije le modelengiri so implementil (Qwen3.x, DeepSee
 ## Fotografie, glaso, i-quants, RoBERTa (alpha.24)
 Startinen vasteste le `corbul serve`: `--mmproj PROJEKTORO.gguf` mukhel fotografie ando mesaji (`image_url`, numaj `data:` URI); `--whisper FOLDERO` del `POST /v1/audio/transcriptions` (numaj WAV); le i-quant fajli (IQ1–IQ3) bešen ko procesoro; le RoBERTa/XLM-RoBERTa foldere kerenpe buti le `--encoder`. Dikhle numaj pe cikne sintetikone modelja thaj referenco vektora, ni jekhvar pe čačipnaskeri fajla.
 
-## Sigo cititcheski dugo puchipen (alpha.26)
+## Sigo cititcheski dugo puchipen (alpha.27)
 
-Gemma 4 cinel o puchipen ando kotora ji ki 256 tokenura: sarin matritsa le kilenge cinel pe jekh bar vash o kotor, na jekh bar vash o token. O ladipen le ghinipnasko sa jekh token jekhe-jekhe.
+Gemma 4 cinel o puchipen ando kotora ji ki 256 tokenura: sarin matritsa le kilenge cinel pe jekh bar vash o kotor, na jekh bar vash o token. O ladipen le ghinipnasko sa jekh token jekhe-jekhe. Neve ando alpha.27: kana si bari puchipe i aplikacija probil pe e angluno kotora haj e grafikani karta haj o procesori, rakhel e maj zoralo thaj mudarel i karta te lakoro ćaćipen si aver katar o procesori; `CORBUL_PREFILL_DEVICE=gpu` vaj `=cpu` zorarel jekh rig. Keci maj zoralo si pe ćaćimos kompjutera, ni mothodilo hari.
 
 ```
 corbul bench model.gguf --prompt-tokens 32,128,512

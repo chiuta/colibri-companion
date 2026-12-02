@@ -13,9 +13,9 @@ Colibri importa solo le famiglie di modelli che implementa (Qwen3.x, DeepSeek, G
 ## Immagini, audio, i-quant, RoBERTa (alpha.24)
 Si avviano a mano con `corbul serve`: `--mmproj PROIETTORE.gguf` permette immagini nei messaggi (`image_url`, solo URI `data:`); `--whisper CARTELLA` serve `POST /v1/audio/transcriptions` (solo WAV); i file i-quant (IQ1–IQ3) girano sulla CPU; le cartelle RoBERTa/XLM-RoBERTa funzionano con `--encoder`. Verificati solo su piccoli modelli sintetici e vettori di riferimento, mai su un file reale.
 
-## Leggere in fretta una domanda lunga (alpha.26)
+## Leggere in fretta una domanda lunga (alpha.27)
 
-Gemma 4 legge la domanda a blocchi di al massimo 256 token: ogni matrice di pesi viene letta una volta per blocco e non una volta per token. La scrittura della risposta resta un token alla volta.
+Gemma 4 legge la domanda a blocchi di al massimo 256 token: ogni matrice di pesi viene letta una volta per blocco e non una volta per token. La scrittura della risposta resta un token alla volta. Novità di alpha.27: per una domanda lunga l'app prova sia la scheda video sia il processore sui primi pezzi, tiene il più veloce e spegne la scheda se la sua risposta differisce da quella del processore; `CORBUL_PREFILL_DEVICE=gpu` o `=cpu` ne impone uno. Quanto sia più veloce su un computer reale non è ancora stato misurato.
 
 ```
 corbul bench model.gguf --prompt-tokens 32,128,512

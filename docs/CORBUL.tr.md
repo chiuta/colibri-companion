@@ -13,9 +13,9 @@ colibri yalnızca uyguladığı model ailelerini içe aktarır (Qwen3.x, DeepSee
 ## Görseller, ses, i-quant'lar, RoBERTa (alpha.24)
 `corbul serve` ile elle başlatılır: `--mmproj PROJEKTÖR.gguf` iletilerde görsellere izin verir (`image_url`, yalnızca `data:` URI); `--whisper KLASÖR` `POST /v1/audio/transcriptions` uç noktasını sunar (yalnızca WAV); i-quant dosyaları (IQ1–IQ3) işlemcide çalışır; RoBERTa/XLM-RoBERTa klasörleri `--encoder` ile çalışır. Yalnızca küçük sentetik modellerde ve referans vektörlerde denendi, hiçbir gerçek dosyada denenmedi.
 
-## Uzun bir soruyu hızlı okumak (alpha.26)
+## Uzun bir soruyu hızlı okumak (alpha.27)
 
-Gemma 4 soruyu en çok 256 tokenlik parçalar hâlinde okur: her ağırlık matrisi token başına bir kez değil, parça başına bir kez okunur. Yanıtın yazılması hâlâ token token ilerler.
+Gemma 4 soruyu en çok 256 tokenlik parçalar hâlinde okur: her ağırlık matrisi token başına bir kez değil, parça başına bir kez okunur. Yanıtın yazılması hâlâ token token ilerler. alpha.27'de yeni: uzun bir soruda uygulama ilk parçalarda hem ekran kartını hem işlemciyi dener, hızlı olanı tutar ve kartın yanıtı işlemcinin yanıtından farklıysa kartı kapatır; `CORBUL_PREFILL_DEVICE=gpu` veya `=cpu` bir tarafı zorlar. Bunun gerçek bir bilgisayarda ne kadar hızlı olduğu henüz ölçülmedi.
 
 ```
 corbul bench model.gguf --prompt-tokens 32,128,512

@@ -40,7 +40,7 @@ Modeller: bilgisayarda birkaç tane tutun, aralarında geçiş yapın veya tek b
 
 Uygulama colibri'yi içermez. colibri'nin JSON komutlarını (`setup --list --json`, `status --json`, `setup`, `start`, `stop`) çalıştırır ve `127.0.0.1` üzerindeki OpenAI uyumlu ağ geçidiyle konuşur. Sistem paketlerini asla kurmaz: bir şey eksikse size kopyalayacağınız komutu gösterir. Verileriniz (ayarlar, sohbetler) kullanıcı veri klasöründe yerel olarak kalır; `COLIBRI_COMPANION_HOME` onu değiştirebilir.
 
-**alpha.26'da yeni:** Gemma 4 artık sorunuzu token token yerine en çok 256 tokenlik parçalar hâlinde okuyor ve uzun bir metnin durumunu diskte tutuyor; böylece onunla ilgili sonraki soru metni yeniden okumuyor. `corbul bench` bilgisayarınızda okuma ve yazma hızını ölçer. Şimdiye kadar yalnızca küçük bir bilgisayarda tek bir matriste ölçüldü, gerçek bir modelde değil.
+**alpha.27'da yeni:** Gemma 4 artık sorunuzu token token yerine en çok 256 tokenlik parçalar hâlinde okuyor ve uzun bir metnin durumunu diskte tutuyor; böylece onunla ilgili sonraki soru metni yeniden okumuyor. `corbul bench` bilgisayarınızda okuma ve yazma hızını ölçer. Şimdiye kadar yalnızca küçük bir bilgisayarda tek bir matriste ölçüldü, gerçek bir modelde değil. alpha.27'de yeni: uzun bir soruda uygulama ilk parçalarda hem ekran kartını hem işlemciyi dener, hızlı olanı tutar ve kartın yanıtı işlemcinin yanıtından farklıysa kartı kapatır; `CORBUL_PREFILL_DEVICE=gpu` veya `=cpu` bir tarafı zorlar. Bunun gerçek bir bilgisayarda ne kadar hızlı olduğu henüz ölçülmedi.
 
 ## corbul: temiz oda (clean-room) motoru (alfa)
 

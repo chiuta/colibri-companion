@@ -32,7 +32,7 @@ Csevegés: folyamatos válaszok, azonnali leállítás, Markdown, összecsukhat�
 
 Az alkalmazás nem tartalmazza a colibrit. A colibri JSON-parancsait futtatja (`setup --list --json`, `status --json`, `setup`, `start`, `stop`), és a `127.0.0.1`-en lévő OpenAI-kompatibilis átjárójával beszélget. Soha nem telepít rendszercsomagokat: ha valami hiányzik, megmutatja a másolható parancsot. Az adataid (beállítások, beszélgetések) helyben maradnak a felhasználói adatmappában; a `COLIBRI_COMPANION_HOME` ezt megváltoztathatja.
 
-**Újdonság az alpha.26-ban:** A Gemma 4 mostantól legfeljebb 256 tokenes darabokban olvassa a kérdést, nem token-token után, és a lemezen tartja egy hosszú szöveg állapotát, így a következő kérdés nem olvassa újra. A `corbul bench` megméri az olvasási és írási sebességet a gépeden. Eddig csak egy mátrixon mértük egy kis gépen, nem valódi modellen.
+**Újdonság az alpha.27-ban:** A Gemma 4 mostantól legfeljebb 256 tokenes darabokban olvassa a kérdést, nem token-token után, és a lemezen tartja egy hosszú szöveg állapotát, így a következő kérdés nem olvassa újra. A `corbul bench` megméri az olvasási és írási sebességet a gépeden. Eddig csak egy mátrixon mértük egy kis gépen, nem valódi modellen. Újdonság az alpha.27-ben: hosszú kérdésnél az alkalmazás az első darabokon a videokártyát és a processzort is kipróbálja, a gyorsabbat tartja meg, és kikapcsolja a kártyát, ha a válasza eltér a processzoréétől; a `CORBUL_PREFILL_DEVICE=gpu` vagy `=cpu` az egyik oldalt kényszeríti. Hogy ez egy valódi gépen mennyivel gyorsabb, azt még nem mértük.
 
 ## corbul: a clean-room motor (alfa)
 
