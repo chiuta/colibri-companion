@@ -12,3 +12,15 @@ Colibri importil numa e familije le modelengiri so implementil (Qwen3.x, DeepSee
 
 ## Fotografie, glaso, i-quants, RoBERTa (alpha.24)
 Startinen vasteste le `corbul serve`: `--mmproj PROJEKTORO.gguf` mukhel fotografie ando mesaji (`image_url`, numaj `data:` URI); `--whisper FOLDERO` del `POST /v1/audio/transcriptions` (numaj WAV); le i-quant fajli (IQ1–IQ3) bešen ko procesoro; le RoBERTa/XLM-RoBERTa foldere kerenpe buti le `--encoder`. Dikhle numaj pe cikne sintetikone modelja thaj referenco vektora, ni jekhvar pe čačipnaskeri fajla.
+
+## Sigo cititcheski dugo puchipen (alpha.26)
+
+Gemma 4 cinel o puchipen ando kotora ji ki 256 tokenura: sarin matritsa le kilenge cinel pe jekh bar vash o kotor, na jekh bar vash o token. O ladipen le ghinipnasko sa jekh token jekhe-jekhe.
+
+```
+corbul bench model.gguf --prompt-tokens 32,128,512
+```
+
+`corbul bench` maril sar sigo cinel thaj ladinel jekh model pe adava kompjuteri. Bichhal leskoro rezultato mishto jekhe lekhipnaha vash i sigopen.
+
+Pala jekh dugo puchipen (768 tokenura vaj buteder) o corbul rakhel o than le modelesko ando dosie `state` le aplikatsiakere datenge (vaj ando `--state-dir` / `CORBUL_STATE_DIR`; limit 2 GB, `--state-max`). Jekh neva puchipen pe o ischi lekhipen shuzhdel katar adaleste, bi te cinel but o lekhipen pale, vi pala o neve startuvipen. Kodo shaj kerel numa Gemma 4. O faili shaj chinen numa lengo develesko, thaj aven katar tiro lekhipen: shin o dosie te nakhaves len.

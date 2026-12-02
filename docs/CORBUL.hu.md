@@ -12,3 +12,15 @@ A colibri csak az általa megvalósított modellcsaládokat importálja (Qwen3.x
 
 ## Képek, hang, i-quantok, RoBERTa (alpha.24)
 Kézzel indítandók a `corbul serve` paranccsal: a `--mmproj VETÍTŐ.gguf` képeket enged a csevegőüzenetekben (`image_url`, csak `data:` URI); a `--whisper MAPPA` a `POST /v1/audio/transcriptions` végpontot adja (csak WAV); az i-quant fájlok (IQ1–IQ3) a processzoron futnak; a RoBERTa/XLM-RoBERTa mappák az `--encoder` kapcsolóval működnek. Csak kis szintetikus modelleken és referenciavektorokon ellenőrizve, valódi fájlon soha.
+
+## Hosszú kérdés gyors beolvasása (alpha.26)
+
+A Gemma 4 legfeljebb 256 tokenes darabokban olvassa a kérdést: minden súlymátrixot darabonként egyszer olvas be, nem tokenenként. A válasz írása továbbra is token-token után történik.
+
+```
+corbul bench model.gguf --prompt-tokens 32,128,512
+```
+
+A `corbul bench` megméri, milyen gyorsan olvas és ír egy modell ezen a számítógépen. A kimenetét a sebességről szóló jelentéssel együtt küldd el.
+
+Hosszú kérdés (768 token vagy több) után a corbul az alkalmazás adatainak `state` mappájában (vagy a `--state-dir` / `CORBUL_STATE_DIR` helyen; korlát 2 GB, `--state-max`) elmenti a modell állapotát. Ugyanarról a szövegről szóló új kérdés innen indul, nem olvassa újra a szöveget, újraindítás után sem. Ezt csak a Gemma 4 tudja. A fájlokat csak a tulajdonosuk olvashatja, és a szövegedből származnak: a mappa törlésével eltávolíthatók.

@@ -69,20 +69,42 @@ impl StateStore {
         n <= ids.len() && self.file(n, hash_tokens(&ids[..n])).is_file()
     }
 
-    /// Keep `bytes` (a state after reading `tokens`). Written under a temporary name, then renamed.
+    /// Keep `bytes` (a state after reading `tokens`). Written under a temporary name that is unique
+    /// to this process, then renamed, so two corbul processes never mix their bytes and a reader
+    /// never sees half a file. A state bigger than the whole limit is not kept at all, and a failed
+    /// write (disk full) leaves no temporary file behind.
     pub fn save(&self, tokens: &[usize], bytes: &[u8]) -> std::io::Result<()> {
+        if bytes.len() as u64 + HEAD as u64 > self.max_bytes {
+            return Err(std::io::Error::other(
+                "the checkpoint is bigger than the folder's limit",
+            ));
+        }
         let (n, h) = (tokens.len(), hash_tokens(tokens));
         let path = self.file(n, h);
-        let tmp = path.with_extension("tmp");
-        let mut f = fs::File::create(&tmp)?;
-        f.write_all(MAGIC)?;
-        for v in [self.fp, n as u64, h, fnv(SEED, bytes)] {
-            f.write_all(&v.to_le_bytes())?;
+        let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
+        let write = || -> std::io::Result<()> {
+            let mut o = fs::OpenOptions::new();
+            o.write(true).create(true).truncate(true);
+            #[cfg(unix)]
+            {
+                // a checkpoint is a copy of what the model read: for its owner only
+                use std::os::unix::fs::OpenOptionsExt;
+                o.mode(0o600);
+            }
+            let mut f = o.open(&tmp)?;
+            f.write_all(MAGIC)?;
+            for v in [self.fp, n as u64, h, fnv(SEED, bytes)] {
+                f.write_all(&v.to_le_bytes())?;
+            }
+            f.write_all(bytes)?;
+            f.flush()?;
+            drop(f);
+            fs::rename(&tmp, &path)
+        };
+        if let Err(e) = write() {
+            let _ = fs::remove_file(&tmp);
+            return Err(e);
         }
-        f.write_all(bytes)?;
-        f.flush()?;
-        drop(f);
-        fs::rename(&tmp, &path)?;
         self.prune(&path);
         Ok(())
     }
@@ -145,7 +167,16 @@ impl StateStore {
                     return None;
                 }
                 let m = e.metadata().ok()?;
-                Some((m.modified().ok()?, m.len(), p))
+                let when = m.modified().ok()?;
+                // a temporary file may be another process writing right now: only old ones go
+                if ext == "tmp"
+                    && when
+                        .elapsed()
+                        .is_ok_and(|d| d < std::time::Duration::from_secs(600))
+                {
+                    return None;
+                }
+                Some((when, m.len(), p))
             })
             .collect();
         let mut total: u64 = files.iter().map(|f| f.1).sum();
@@ -193,5 +224,20 @@ mod tests {
         assert!(left.len() < 5);
         assert!(s.has(&[4, 5], 2), "the newest one stays");
         assert!(!s.has(&[0, 1], 2), "the oldest one went");
+    }
+
+    #[test]
+    fn a_state_bigger_than_the_limit_is_refused_and_leaves_nothing() {
+        let d = tmpdir("store-big");
+        let s = StateStore::new(&d, 100, 7).unwrap();
+        assert!(s.save(&[1, 2], &[0u8; 500]).is_err());
+        assert_eq!(fs::read_dir(&d).unwrap().count(), 0);
+        s.save(&[1, 2], &[0u8; 10]).unwrap();
+        assert!(s.has(&[1, 2], 2));
+        assert_eq!(
+            fs::read_dir(&d).unwrap().count(),
+            1,
+            "no temporary file stays"
+        );
     }
 }

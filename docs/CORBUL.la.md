@@ -12,3 +12,15 @@ Colibri solum familias exemplarium quas ipse implet importat (Qwen3.x, DeepSeek,
 
 ## Imagines, sonus, i-quants, RoBERTa (alpha.24)
 Manu incipiuntur per `corbul serve`: `--mmproj PROIECTOR.gguf` imagines in nuntiis permittit (`image_url`, solum URI `data:`); `--whisper FASCICULUS` praebet `POST /v1/audio/transcriptions` (solum WAV); tabulae i-quant (IQ1–IQ3) in processore currunt; fasciculi RoBERTa/XLM-RoBERTa cum `--encoder` operantur. Probata solum in parvis exemplaribus syntheticis et vectoribus referentiae, numquam in tabula vera.
+
+## Longae quaestionis celeris lectio (alpha.26)
+
+Gemma 4 quaestionem in partibus usque ad CCLVI signa legit: quaeque matrix ponderum semel per partem legitur, non semel per signum. Responsi scriptio adhuc unum signum simul fit.
+
+```
+corbul bench model.gguf --prompt-tokens 32,128,512
+```
+
+`corbul bench` metitur quam celeriter exemplar in hoc computatro legat et scribat. Eventum mitte cum relatione de celeritate.
+
+Post longam quaestionem (DCCLXVIII signa aut plura) corbul statum exemplaris in plica `state` datorum applicationis servat (aut in `--state-dir` / `CORBUL_STATE_DIR`; modus 2 GB, `--state-max`). Nova quaestio de eodem textu inde incipit pro textu iterum legendo, etiam post renovationem. Solus Gemma 4 hoc potest. Tabulas solus dominus legere potest et ex textu tuo oriuntur: plicam dele ut eas removeas.

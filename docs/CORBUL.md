@@ -19,3 +19,15 @@ Run by hand with `corbul serve` (Companion does not start these options for you 
 - **RoBERTa and XLM-RoBERTa** folders work with `--encoder` (embeddings and reranking), including the SentencePiece tokenizer of XLM-R.
 
 **Checked only on small synthetic models and reference vectors** (the i-quant decoder against the reference decoder, the tokenizers against reference ids). No real projector, Whisper checkpoint, IQ file or RoBERTa checkpoint has been run, so the quality of the answers is unknown. Images are supported for ordinary text-model files, not for the Gemma 4 / family servers.
+
+## Reading a long question fast (alpha.26)
+
+Gemma 4 reads the question in pieces of up to 256 tokens: each weight matrix is read once per piece instead of once per token. Writing the answer is still one token at a time.
+
+```
+corbul bench model.gguf --prompt-tokens 32,128,512
+```
+
+`corbul bench` measures how fast a model reads and writes on this computer. Send its output with a report about speed.
+
+After a long question (768 tokens or more) corbul keeps the state of the model in the `state` folder of the app's data (or in `--state-dir` / `CORBUL_STATE_DIR`; limit 2 GB, `--state-max`). A new question about the same text starts from it instead of reading the text again, even after a restart. Only Gemma 4 can do this. The files can be read only by their owner and are derived from your text: delete the folder to remove them.

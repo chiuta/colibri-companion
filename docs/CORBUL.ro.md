@@ -12,3 +12,15 @@ Colibri importă doar familiile de modele pe care le implementează (Qwen3.x, De
 
 ## Imagini, sunet, i-quants, RoBERTa (alpha.24)
 Pornite manual cu `corbul serve`: `--mmproj PROIECTOR.gguf` permite imagini în mesajele de chat (`image_url`, doar URI-uri `data:`); `--whisper FOLDER` oferă `POST /v1/audio/transcriptions` (doar WAV); fișierele i-quant (IQ1–IQ3) rulează pe procesor; folderele RoBERTa/XLM-RoBERTa merg cu `--encoder`. Verificate doar pe modele sintetice mici și pe vectori de referință, niciodată pe un fișier real.
+
+## Citirea rapidă a unei întrebări lungi (alpha.26)
+
+Gemma 4 citește întrebarea în bucăți de până la 256 de tokeni: fiecare matrice de ponderi e citită o dată pe bucată, nu o dată pe token. Scrierea răspunsului rămâne un token pe rând.
+
+```
+corbul bench model.gguf --prompt-tokens 32,128,512
+```
+
+`corbul bench` măsoară cât de repede citește și scrie un model pe acest calculator. Trimite rezultatul odată cu un raport despre viteză.
+
+După o întrebare lungă (768 de tokeni sau mai mult), corbul păstrează starea modelului în folderul `state` din datele aplicației (sau în `--state-dir` / `CORBUL_STATE_DIR`; limită 2 GB, `--state-max`). O întrebare nouă despre același text pornește de aici, fără să recitească textul, chiar și după o repornire. Doar Gemma 4 poate face asta. Fișierele pot fi citite doar de proprietar și provin din textul tău: șterge folderul ca să le elimini.

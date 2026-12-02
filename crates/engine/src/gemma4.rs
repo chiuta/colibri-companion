@@ -584,7 +584,8 @@ pub use crate::accel::AttachReport;
 use crate::accel::{Accel, Item, LruCache, Resident, key_of, mv_res, weight_bytes};
 
 /// Tokens read together in one pass over the weights (bounds the scratch memory).
-const PREFILL_PIECE: usize = 256;
+// (the tests use a small piece so that a short prompt still crosses piece boundaries)
+const PREFILL_PIECE: usize = if cfg!(test) { 16 } else { 256 };
 
 impl Gemma4Model {
     /// `out = W · x`: on the device when the matrix was uploaded and the device still works,
@@ -1347,7 +1348,8 @@ impl Gemma4Model {
             if kl != vl
                 || (!owns && kl != 0)
                 || (owns && (per == 0 || kl % per != 0 || stored > self.cfg.context))
-                || first + stored > pos.max(first)
+                || first > pos
+                || first.checked_add(stored)? > pos
                 || (stored > 0 && first + stored != pos)
             {
                 return None;
@@ -1360,11 +1362,12 @@ impl Gemma4Model {
                     .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
                     .collect()
             };
-            caches.push(Cache {
-                k: f(&data[..kl * 4]),
-                v: f(&data[kl * 4..]),
-                first,
-            });
+            let (k, v) = (f(&data[..kl * 4]), f(&data[kl * 4..]));
+            // a cache with a NaN or an infinity would poison every answer that follows
+            if !k.iter().chain(&v).all(|x| x.is_finite()) {
+                return None;
+            }
+            caches.push(Cache { k, v, first });
         }
         (o == b.len()).then_some(Gemma4State { caches, pos })
     }
@@ -1793,6 +1796,22 @@ mod tests {
         let mut other_layers = bytes.clone();
         other_layers[8] = other_layers[8].wrapping_add(1);
         assert!(g.state_from_bytes(&other_layers).is_none());
+        // damage: every byte of the first 400 set to 0x00, 0xFF and 0x7F in turn must never panic (an
+        // overflow in a length), whatever is accepted; changed numbers in
+        // the caches are the checksum's business (statestore), not this function's
+        let mut accepted = 0;
+        for i in 0..bytes.len().min(400) {
+            for v in [0x00u8, 0xFF, 0x7F] {
+                let mut x = bytes.clone();
+                x[i] = v;
+                if let Some(mut st) = g.state_from_bytes(&x) {
+                    accepted += 1;
+                    // huge but finite numbers may overflow later: only a panic would be a bug
+                    let _ = g.forward_batch(&mut st, &[4]);
+                }
+            }
+        }
+        assert!(accepted > 0);
     }
 
     #[test]

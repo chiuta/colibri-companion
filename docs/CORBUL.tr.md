@@ -12,3 +12,15 @@ colibri yalnızca uyguladığı model ailelerini içe aktarır (Qwen3.x, DeepSee
 
 ## Görseller, ses, i-quant'lar, RoBERTa (alpha.24)
 `corbul serve` ile elle başlatılır: `--mmproj PROJEKTÖR.gguf` iletilerde görsellere izin verir (`image_url`, yalnızca `data:` URI); `--whisper KLASÖR` `POST /v1/audio/transcriptions` uç noktasını sunar (yalnızca WAV); i-quant dosyaları (IQ1–IQ3) işlemcide çalışır; RoBERTa/XLM-RoBERTa klasörleri `--encoder` ile çalışır. Yalnızca küçük sentetik modellerde ve referans vektörlerde denendi, hiçbir gerçek dosyada denenmedi.
+
+## Uzun bir soruyu hızlı okumak (alpha.26)
+
+Gemma 4 soruyu en çok 256 tokenlik parçalar hâlinde okur: her ağırlık matrisi token başına bir kez değil, parça başına bir kez okunur. Yanıtın yazılması hâlâ token token ilerler.
+
+```
+corbul bench model.gguf --prompt-tokens 32,128,512
+```
+
+`corbul bench` bir modelin bu bilgisayarda ne kadar hızlı okuyup yazdığını ölçer. Çıktısını hız hakkındaki bir bildirimle birlikte gönderin.
+
+Uzun bir sorudan sonra (768 token veya daha fazla) corbul modelin durumunu uygulama verilerindeki `state` klasöründe (ya da `--state-dir` / `CORBUL_STATE_DIR` içinde; sınır 2 GB, `--state-max`) saklar. Aynı metinle ilgili yeni bir soru, metni yeniden okumak yerine buradan başlar; yeniden başlatmadan sonra bile. Bunu yalnızca Gemma 4 yapabilir. Dosyaları yalnızca sahibi okuyabilir ve metninizden türetilmiştir: kaldırmak için klasörü silin.

@@ -12,3 +12,15 @@ Colibri uvozi samo obitelji modela koje implementira (Qwen3.x, DeepSeek, GLM, Mi
 
 ## Slike, zvuk, i-quantovi, RoBERTa (alpha.24)
 Pokreću se ručno s `corbul serve`: `--mmproj PROJEKTOR.gguf` dopušta slike u porukama (`image_url`, samo `data:` URI); `--whisper MAPA` poslužuje `POST /v1/audio/transcriptions` (samo WAV); i-quant datoteke (IQ1–IQ3) rade na procesoru; mape RoBERTa/XLM-RoBERTa rade s `--encoder`. Provjereno samo na malim sintetičkim modelima i referentnim vektorima, nikad na stvarnoj datoteci.
+
+## Brzo čitanje dugog pitanja (alpha.26)
+
+Gemma 4 čita pitanje u dijelovima do 256 tokena: svaka matrica težina čita se jednom po dijelu, a ne jednom po tokenu. Pisanje odgovora i dalje ide token po token.
+
+```
+corbul bench model.gguf --prompt-tokens 32,128,512
+```
+
+`corbul bench` mjeri koliko brzo model čita i piše na ovom računalu. Pošaljite izlaz uz izvještaj o brzini.
+
+Nakon dugog pitanja (768 tokena ili više) corbul čuva stanje modela u mapi `state` u podacima aplikacije (ili u `--state-dir` / `CORBUL_STATE_DIR`; ograničenje 2 GB, `--state-max`). Novo pitanje o istom tekstu kreće odatle umjesto da ponovno čita tekst, čak i nakon ponovnog pokretanja. To može samo Gemma 4. Datoteke može čitati samo vlasnik i potječu iz vašeg teksta: obrišite mapu da ih uklonite.

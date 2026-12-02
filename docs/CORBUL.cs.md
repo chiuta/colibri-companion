@@ -12,3 +12,15 @@ Colibri importuje jen rodiny modelů, které implementuje (Qwen3.x, DeepSeek, GL
 
 ## Obrázky, zvuk, i-quanty, RoBERTa (alpha.24)
 Spouštějí se ručně příkazem `corbul serve`: `--mmproj PROJEKTOR.gguf` povolí obrázky ve zprávách (`image_url`, jen URI `data:`); `--whisper SLOŽKA` nabízí `POST /v1/audio/transcriptions` (jen WAV); soubory i-quant (IQ1–IQ3) běží na procesoru; složky RoBERTa/XLM-RoBERTa fungují s `--encoder`. Ověřeno jen na malých syntetických modelech a referenčních vektorech, nikdy na skutečném souboru.
+
+## Rychlé čtení dlouhé otázky (alpha.26)
+
+Gemma 4 čte otázku po částech do 256 tokenů: každá matice vah se čte jednou na část, ne jednou na token. Odpověď se dál píše token po tokenu.
+
+```
+corbul bench model.gguf --prompt-tokens 32,128,512
+```
+
+`corbul bench` změří, jak rychle model na tomto počítači čte a píše. Výstup pošlete s hlášením o rychlosti.
+
+Po dlouhé otázce (768 tokenů a více) corbul uloží stav modelu do složky `state` v datech aplikace (nebo do `--state-dir` / `CORBUL_STATE_DIR`; limit 2 GB, `--state-max`). Nová otázka k témuž textu začne odtud, aniž by text četla znovu, i po restartu. Umí to jen Gemma 4. Soubory může číst jen jejich vlastník a pocházejí z vašeho textu: smažte složku, abyste je odstranili.

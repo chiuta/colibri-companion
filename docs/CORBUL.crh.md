@@ -12,3 +12,15 @@ Colibri yalñız öz amelge keçirgen model ailelerini (Qwen3.x, DeepSeek, GLM, 
 
 ## Resimler, ses, i-quant'lar, RoBERTa (alpha.24)
 `corbul serve` bilen elden başlatıla: `--mmproj PROYEKTOR.gguf` mesajlarda resimlerge izin bere (`image_url`, yalnız `data:` URI); `--whisper PAPKA` `POST /v1/audio/transcriptions` hızmet etá (yalnız WAV); i-quant dosyaları (IQ1–IQ3) işlemcide çalışa; RoBERTa/XLM-RoBERTa papkaları `--encoder` ile çalışa. Yalnız küçük sintetik modellerde ve referans vektörlerde teşkerildi, hiç bir kereden de originel dosyada degil.
+
+## Uzun bir suálni tez oqumaq (alpha.26)
+
+Gemma 4 suálni 256 tokenge qadar parçalar ile oquy: er bir añırlıq matritsası parça başına bir kere oqula, token başına degil. Cevapnı yazmaq evelkisi kibi bir-bir token ile olıp qala.
+
+```
+corbul bench model.gguf --prompt-tokens 32,128,512
+```
+
+`corbul bench` bu kompyuterde modelniñ ne qadar tez oqup-yazğanını ölçe. Neticesini sür'at aqqında bildirim ile beraber yollañız.
+
+Uzun bir suáldan soñ (768 token yaki daa çoq) corbul modelniñ alını ilovanıñ malümatındaki `state` papkasında (yaki `--state-dir` / `CORBUL_STATE_DIR` içinde; ğad 2 GB, `--state-max`) saqlay. Şu metin aqqındaki yañı suál metinni tekrar oqumaz, oradan başlay; yañıdan açqannen soñ da. Bunı yalıñız Gemma 4 yapa bile. Fayllarnı yalıñız saipleri oqup ola ve olar metniñizden keleler: olarnı çetleştirmek içün papkanı silip taşlañız.
