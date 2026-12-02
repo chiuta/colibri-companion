@@ -4,6 +4,8 @@
 
 **Site: https://colibri-companion.chiuta.ro** — descărcare, tutoriale video, ajutor.
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 O aplicație desktop simplă pentru [colibri](https://github.com/JustVugg/colibri): alege un model potrivit calculatorului tău, descarcă-l cu un clic, apoi conversează — modelul rulează pe calculatorul tău, fără cont și fără serviciu cloud.
 
 ## Pornire

@@ -1494,5 +1494,7 @@
  "Only the first {} of {} tokens were analysed.": "Nur la unuaj {} el {} tokens estis analizitaj.",
  "The model did not stop, so the search was not started.": "La modelo ne haltis, do la serĉo ne estis komencita.",
  "The settings search stopped unexpectedly; the model was started again.": "La serĉo de agordoj haltis neatendite; la modelo estis startigita denove.",
- "Could not restore the context length: {}": "Ne eblis restarigi la longon de la kunteksto: {}"
+ "Could not restore the context length: {}": "Ne eblis restarigi la longon de la kunteksto: {}",
+ "No .gguf file found here (yet).": "Ĉi tie (ankoraŭ) troviĝas neniu dosiero .gguf.",
+ "Load": "Ŝargi"
 }

@@ -1494,5 +1494,7 @@
  "Only the first {} of {} tokens were analysed.": "Analisardjan samo e pervi {} andar {} tokenya.",
  "The model did not stop, so the search was not started.": "O model na ačhilo, vaš kodo o rodipen na začinilo.",
  "The settings search stopped unexpectedly; the model was started again.": "O rodipen le setarengoro ačhilo na așteptat; o model sas pornisardo pale.",
- "Could not restore the context length: {}": "Našti thodo pale o baripen le kontekstoskoro: {}"
+ "Could not restore the context length: {}": "Našti thodo pale o baripen le kontekstoskoro: {}",
+ "No .gguf file found here (yet).": "Kathe (ča akana) na arakhlo nijek .gguf lil.",
+ "Load": "Čhuv"
 }

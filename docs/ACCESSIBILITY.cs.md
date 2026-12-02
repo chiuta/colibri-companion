@@ -3,6 +3,8 @@
 Colibri Companion má být použitelný pro co nejvíce lidí. Vše níže uvedené najdete v **Přístupnosti**
 v horní liště (nebo pomocí `Ctrl+Shift+A`).
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 ## Co je k dispozici
 
 | Potřeba | Co aplikace dělá |

@@ -4,6 +4,8 @@
 
 **Retejo: https://colibri-companion.chiuta.ro** — elŝuto, videaj lerniloj, helpo.
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 Afabla labortabla aplikaĵo por [colibri](https://github.com/JustVugg/colibri): elektu modelon, kiu taŭgas por via komputilo, elŝutu ĝin per unu alklako, poste babilu — la modelo funkcias en via komputilo; sen konto, sen nuba servo.
 
 ## Ruli

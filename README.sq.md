@@ -4,6 +4,8 @@
 
 **Faqja e internetit: https://colibri-companion.chiuta.ro** — shkarkim, video-udhëzues, ndihmë.
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 Një aplikacion desktop miqësor për [colibri](https://github.com/JustVugg/colibri): zgjidh një model që i përshtatet kompjuterit tënd, shkarkoje me një klik, pastaj bisedo — modeli punon në kompjuterin tënd; pa llogari, pa shërbim në re.
 
 ## Ekzekutimi

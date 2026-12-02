@@ -1494,5 +1494,7 @@
  "Only the first {} of {} tokens were analysed.": "{} belirteçten yalnızca ilk {} tanesi çözümlendi.",
  "The model did not stop, so the search was not started.": "Model durmadı, bu yüzden arama başlatılmadı.",
  "The settings search stopped unexpectedly; the model was started again.": "Ayar araması beklenmedik biçimde durdu; model yeniden başlatıldı.",
- "Could not restore the context length: {}": "Bağlam uzunluğu geri yüklenemedi: {}"
+ "Could not restore the context length: {}": "Bağlam uzunluğu geri yüklenemedi: {}",
+ "No .gguf file found here (yet).": "Burada (henüz) .gguf dosyası bulunamadı.",
+ "Load": "Yükle"
 }

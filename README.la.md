@@ -4,6 +4,8 @@
 
 **Locus interretialis: https://colibri-companion.chiuta.ro** — depositio, tutoria in pelliculis, auxilium.
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 Programma amicum ad [colibri](https://github.com/JustVugg/colibri): exemplar computatro tuo aptum elige, uno clic depone, deinde colloquere — exemplar in computatro tuo currit; nulla ratio, nullum servitium in nube.
 
 ## Curre

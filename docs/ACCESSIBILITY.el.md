@@ -2,6 +2,8 @@
 
 Το Colibri Companion έχει σχεδιαστεί ώστε να μπορεί να το χρησιμοποιήσει όσο το δυνατόν περισσότερος κόσμος. Όλα τα παρακάτω είναι προσβάσιμα από το κουμπί **Προσβασιμότητα** στην επάνω γραμμή (ή με `Ctrl+Shift+A`).
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 ## Τι υπάρχει
 
 | Ανάγκη | Τι κάνει η εφαρμογή |

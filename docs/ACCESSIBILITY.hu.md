@@ -2,6 +2,8 @@
 
 A Colibri Companion azt akarja, hogy minél többen használhassák. Minden, ami alább következik, a felső sáv **Akadálymentesség** gombja alatt érhető el (vagy a `Ctrl+Shift+A` billentyűvel).
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 ## Mi van benne
 
 | Igény | Mit tesz az alkalmazás |

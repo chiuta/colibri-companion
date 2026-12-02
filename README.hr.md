@@ -4,6 +4,8 @@
 
 **Web-stranica: https://colibri-companion.chiuta.ro** — preuzimanje, videovodiči, pomoć.
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 Prijateljska stolna aplikacija za [colibri](https://github.com/JustVugg/colibri): odaberite model koji odgovara vašem računalu, preuzmite ga jednim klikom, a zatim razgovarajte — model radi na vašem računalu; bez računa, bez usluge u oblaku.
 
 ## Pokretanje

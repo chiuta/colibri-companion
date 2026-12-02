@@ -1494,5 +1494,7 @@
  "Only the first {} of {} tokens were analysed.": "U analizuan vetëm {} të parat nga {} shenja.",
  "The model did not stop, so the search was not started.": "Modeli nuk u ndal, ndaj kërkimi nuk filloi.",
  "The settings search stopped unexpectedly; the model was started again.": "Kërkimi i cilësimeve u ndal papritur; modeli u nis përsëri.",
- "Could not restore the context length: {}": "Gjatësia e kontekstit nuk mund të rikthehej: {}"
+ "Could not restore the context length: {}": "Gjatësia e kontekstit nuk mund të rikthehej: {}",
+ "No .gguf file found here (yet).": "Këtu nuk u gjet (ende) asnjë skedar .gguf.",
+ "Load": "Ngarko"
 }

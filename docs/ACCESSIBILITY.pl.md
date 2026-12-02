@@ -3,6 +3,8 @@
 Colibri Companion ma być użyteczny dla jak największej liczby osób. Wszystko, co opisano poniżej,
 jest dostępne w sekcji **Dostępność** na górnym pasku (lub pod skrótem `Ctrl+Shift+A`).
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 ## Co jest dostępne
 
 | Potrzeba | Co robi aplikacja |

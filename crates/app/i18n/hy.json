@@ -1494,5 +1494,7 @@
  "Only the first {} of {} tokens were analysed.": "Վերլուծվեց միայն առաջին {}-ը {} թոքենից։",
  "The model did not stop, so the search was not started.": "Մոդելը չկանգնեց, ուստի որոնումը չսկսվեց։",
  "The settings search stopped unexpectedly; the model was started again.": "Կարգավորումների որոնումը անսպասելիորեն կանգ առավ․ մոդելը նորից գործարկվեց։",
- "Could not restore the context length: {}": "Չհաջողվեց վերականգնել համատեքստի երկարությունը՝ {}"
+ "Could not restore the context length: {}": "Չհաջողվեց վերականգնել համատեքստի երկարությունը՝ {}",
+ "No .gguf file found here (yet).": "Այստեղ (դեռ) .gguf ֆայլ չի գտնվել։",
+ "Load": "Բեռնել"
 }

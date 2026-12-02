@@ -2,6 +2,8 @@
 
 Colibri Companion vrea să poată fi folosit de cât mai mulți oameni. Tot ce urmează se află la **Accesibilitate**, în bara de sus (sau cu `Ctrl+Shift+A`).
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 ## Ce există
 
 | Nevoie | Ce face aplicația |

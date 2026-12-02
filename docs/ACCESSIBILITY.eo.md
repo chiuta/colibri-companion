@@ -3,6 +3,8 @@
 Colibri Companion estas farita por esti uzebla de kiel eble plej multaj homoj. Ĉio sube
 atingeblas el **Alirebleco** en la supra stango (aŭ per `Ctrl+Shift+A`).
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 ## Kio ekzistas
 
 | Bezono | Kion faras la aplikaĵo |

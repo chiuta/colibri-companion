@@ -1011,6 +1011,8 @@
   "Losses",
   "Ratings start at 1000 and are recomputed from the history (Elo, K = 32). With few duels, small differences mean nothing.",
   "Any server that speaks the OpenAI chat protocol, on this computer or on your network (colibri, Ollama, LM Studio, llama.cpp…). The address starts with http://.",
+  "No .gguf file found here (yet).",
+  "Load",
   "Remove",
   "Add a model",
   "Display name",

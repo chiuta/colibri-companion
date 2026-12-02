@@ -4,6 +4,8 @@
 
 **Ιστότοπος: https://colibri-companion.chiuta.ro** — λήψη, βίντεο οδηγίες, βοήθεια.
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 Μια φιλική εφαρμογή για υπολογιστή για το [colibri](https://github.com/JustVugg/colibri): επιλέξτε ένα μοντέλο που ταιριάζει στον υπολογιστή σας, κατεβάστε το με ένα κλικ και μετά συνομιλήστε — το μοντέλο εκτελείται στον υπολογιστή σας· χωρίς λογαριασμό, χωρίς υπηρεσία cloud.
 
 ## Εκτέλεση

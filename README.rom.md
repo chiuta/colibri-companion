@@ -4,6 +4,8 @@
 
 **Website: https://colibri-companion.chiuta.ro** — ladinipen, video tutorialurja, ažutor.
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 Jekh lašo desktop aplikacija vaš [colibri](https://github.com/JustVugg/colibri): alosar jekh modeli so si lašo ko tiro kompjuteri, ladin les jekhe klikiha, pale vakeres le modelesa — o modeli kerel buči pe tiro kompjuteri; bi kont, bi cloud servisi.
 
 ## Startin

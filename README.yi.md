@@ -4,6 +4,8 @@
 
 **וועבזײַטל: https://colibri-companion.chiuta.ro** — אַראָפּלאָדן, ווידעאָ־אָנווײַזונגען, הילף.
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 אַ פֿרײַנדלעכע דעסקטאָפּ־אַפּליקאַציע פֿאַר [colibri](https://github.com/JustVugg/colibri): קלײַב אַ מאָדעל וואָס פּאַסט צו דײַן קאָמפּיוטער, לאָד אים אַראָפּ מיט איין קליק, און שמועס דערנאָך — דער מאָדעל לויפֿט אויף דײַן קאָמפּיוטער; קיין קאָנטאָ נישט, קיין קלאַוד־סערוויס נישט.
 
 ## לויפֿן

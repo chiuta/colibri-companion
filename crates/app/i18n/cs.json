@@ -1494,5 +1494,7 @@
  "Only the first {} of {} tokens were analysed.": "Analyzovalo se jen prvních {} z {} tokenů.",
  "The model did not stop, so the search was not started.": "Model se nezastavil, takže hledání nebylo zahájeno.",
  "The settings search stopped unexpectedly; the model was started again.": "Hledání nastavení se neočekávaně zastavilo; model byl znovu spuštěn.",
- "Could not restore the context length: {}": "Nepodařilo se obnovit délku kontextu: {}"
+ "Could not restore the context length: {}": "Nepodařilo se obnovit délku kontextu: {}",
+ "No .gguf file found here (yet).": "Zatím tu nebyl nalezen žádný soubor .gguf.",
+ "Load": "Načíst"
 }

@@ -4,6 +4,8 @@
 
 **Веб-страница: https://colibri-companion.chiuta.ro** — преземање, видео упатства, помош.
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 Пријатна десктоп апликација за [colibri](https://github.com/JustVugg/colibri): изберете модел што одговара на вашиот компјутер, преземете го со еден клик, па разговарајте — моделот работи на вашиот компјутер; без профил, без облак.
 
 ## Стартување

@@ -4,6 +4,8 @@
 
 **Веб-сторінка: https://colibri-companion.chiuta.ro** — звантажіня, відео-туторіалы, поміч.
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 Приятельска десктопна апликація про [colibri](https://github.com/JustVugg/colibri): выбер модел, котрый пасує твоєму комп'ютерови, звантаж го єдным клікнутём і бесідуй — модел біжить на твоїм комп'ютері; без конта, без клауд-сервісу.
 
 ## Запуск

@@ -10821,6 +10821,28 @@ static TABLE: &[(&str, [&str; 6])] = &[
         ],
     ),
     (
+        "No .gguf file found here (yet).",
+        [
+            "Aucun fichier .gguf trouvé ici (pour l'instant).",
+            "Nessun file .gguf trovato qui (per ora).",
+            "Aún no se encontró ningún archivo .gguf aquí.",
+            "Ainda não foi encontrado nenhum ficheiro .gguf aqui.",
+            "Hier wurde (noch) keine .gguf-Datei gefunden.",
+            "Itt (még) nem található .gguf fájl.",
+        ],
+    ),
+    (
+        "Load",
+        [
+            "Charger",
+            "Carica",
+            "Cargar",
+            "Carregar",
+            "Laden",
+            "Betöltés",
+        ],
+    ),
+    (
         "Remove",
         [
             "Retirer",

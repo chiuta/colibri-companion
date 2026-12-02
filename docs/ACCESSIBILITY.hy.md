@@ -2,6 +2,8 @@
 
 Colibri Companion-ը նախատեսված է, որ հնարավորինս շատ մարդիկ կարողանան օգտվել դրանից։ Ստորև թվարկված ամեն ինչ հասանելի է վերին գոտու **Accessibility**-ից (կամ `Ctrl+Shift+A`-ով)։
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 ## Ինչ կա
 
 | Կարիք | Ինչ է անում հավելվածը |

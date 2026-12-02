@@ -1494,5 +1494,7 @@
  "Only the first {} of {} tokens were analysed.": "Solum primi {} ex {} signis analysati sunt.",
  "The model did not stop, so the search was not started.": "Exemplar non substitit, itaque quaestio non incepit.",
  "The settings search stopped unexpectedly; the model was started again.": "Quaestio optionum inopinate substitit; exemplar iterum incepit.",
- "Could not restore the context length: {}": "Longitudo contextus restitui non potuit: {}"
+ "Could not restore the context length: {}": "Longitudo contextus restitui non potuit: {}",
+ "No .gguf file found here (yet).": "Hic nondum inventum est fasciculum .gguf.",
+ "Load": "Onerare"
 }

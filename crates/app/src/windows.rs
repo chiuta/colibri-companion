@@ -532,13 +532,41 @@ impl CompanionApp {
             ui.add_space(4.0);
             ui.label(self.t("Arhivă de modele .gguf, încărcate de unde sunt (nu se copiază)", "Archive of .gguf models, loaded from where they are (nothing is copied)"));
             let mut remove = None;
-            for (i, d) in self.s.extra_model_dirs.iter().enumerate() {
+            self.scan_gguf_if_new();
+            let dirs = self.s.extra_model_dirs.clone();
+            let mut load: Option<std::path::PathBuf> = None;
+            for (i, d) in dirs.iter().enumerate() {
+                // the models found under this folder: one click on a name loads it
+                let here: Vec<_> = self.gguf_found.iter().filter(|g| g.first.starts_with(d)).cloned().collect();
+                let title = format!("{} ({})", d.display(), here.len());
                 ui.horizontal(|ui| {
-                    ui.label(d.display().to_string());
+                    egui::CollapsingHeader::new(title).id_salt(("archive", i)).show(ui, |ui| {
+                        if here.is_empty() {
+                            ui.label(RichText::new(self.t("Niciun fișier .gguf găsit aici (încă).", "No .gguf file found here (yet).")).small().color(self.p.muted));
+                        }
+                        for g in &here {
+                            ui.horizontal(|ui| {
+                                ui.add_enabled_ui(g.missing.is_empty(), |ui| {
+                                    if ui.button(self.t("Încarcă", "Load")).clicked() {
+                                        load = Some(g.first.clone());
+                                    }
+                                });
+                                ui.label(format!("{} · {}", g.name, crate::widgets::fmt_gb(g.bytes as f64 / 1e9)));
+                            });
+                        }
+                    });
                     if ui.button(self.t("Scoate", "Remove")).clicked() {
                         remove = Some(i);
                     }
                 });
+            }
+            if let Some(first) = load {
+                if self.corbul_bin.is_some() && self.s.prefer_corbul && self.corbul_can_run(&first) {
+                    self.run_with_corbul(first);
+                } else {
+                    self.use_existing_model_as(first, true);
+                }
+                self.show_settings = false;
             }
             if let Some(i) = remove {
                 self.remove_model_folder(i);

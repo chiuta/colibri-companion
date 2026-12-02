@@ -4,6 +4,8 @@
 
 **Вебсайт: https://colibri-companion.chiuta.ro** — завантаження, відеоуроки, допомога.
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 Зручний настільний застосунок для [colibri](https://github.com/JustVugg/colibri): оберіть модель, що підходить вашому комп’ютеру, завантажте її одним кліком і спілкуйтеся — модель працює на вашому комп’ютері; без облікового запису, без хмарного сервісу.
 
 ## Запуск

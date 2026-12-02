@@ -4,6 +4,8 @@
 
 **Weboldal: https://colibri-companion.chiuta.ro** — letöltés, videós útmutatók, segítség.
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 Egyszerű asztali alkalmazás a [colibrihez](https://github.com/JustVugg/colibri): válassz a számítógépedhez illő modellt, töltsd le egy kattintással, majd csevegj — a modell a saját gépeden fut, fiók és felhőszolgáltatás nélkül.
 
 ## Indítás

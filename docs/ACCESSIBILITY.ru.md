@@ -2,6 +2,8 @@
 
 Colibri Companion задуман так, чтобы им могло пользоваться как можно больше людей. Всё перечисленное ниже доступно через пункт **Доступность** в верхней панели (или по `Ctrl+Shift+A`).
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 ## Что есть
 
 | Потребность | Что делает приложение |

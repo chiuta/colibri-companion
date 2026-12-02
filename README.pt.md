@@ -4,6 +4,8 @@
 
 **Site: https://colibri-companion.chiuta.ro** — transferência, tutoriais em vídeo, ajuda.
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 Uma aplicação de secretária simples para o [colibri](https://github.com/JustVugg/colibri): escolhe um modelo adequado ao teu computador, transfere-o com um clique e conversa — o modelo corre no teu computador, sem conta e sem serviços na nuvem.
 
 ## Execução

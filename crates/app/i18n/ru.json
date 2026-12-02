@@ -1494,5 +1494,7 @@
  "Only the first {} of {} tokens were analysed.": "Проанализированы только первые {} из {} токенов.",
  "The model did not stop, so the search was not started.": "Модель не остановилась, поэтому поиск не начат.",
  "The settings search stopped unexpectedly; the model was started again.": "Поиск настроек неожиданно остановился; модель запущена снова.",
- "Could not restore the context length: {}": "Не удалось восстановить длину контекста: {}"
+ "Could not restore the context length: {}": "Не удалось восстановить длину контекста: {}",
+ "No .gguf file found here (yet).": "Файл .gguf здесь (пока) не найден.",
+ "Load": "Загрузить"
 }

@@ -2,6 +2,8 @@
 
 Colibri Companion mümkün olğanca çoq insan tarafından qullanılabilmek içün yapılğan. Aşağıdaki er şey üstki satırdaki **Accessibility** (yaki `Ctrl+Shift+A`) arqalı erişilebile.
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 ## Ne bar
 
 | İhtiyac | Programma ne yapa |

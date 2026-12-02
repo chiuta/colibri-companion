@@ -3,6 +3,8 @@
 Colibri Companion має бути придатним для використання якомога більшою кількістю людей. Усе нижченаведене
 доступне через **Доступність** на верхній панелі (або `Ctrl+Shift+A`).
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 ## Що є
 
 | Потреба | Що робить застосунок |

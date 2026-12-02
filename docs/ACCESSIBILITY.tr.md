@@ -2,6 +2,8 @@
 
 Colibri Companion, olabildiğince çok kişi tarafından kullanılabilir olması için tasarlanmıştır. Aşağıdakilerin hepsine üst çubuktaki **Erişilebilirlik**'ten (veya `Ctrl+Shift+A` ile) ulaşılır.
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 ## Neler var
 
 | İhtiyaç | Uygulama ne yapar |

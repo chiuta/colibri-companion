@@ -4,6 +4,8 @@
 
 **Veb saytı: https://colibri-companion.chiuta.ro** — endirmek, video ögretmeler, yardım.
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 [colibri](https://github.com/JustVugg/colibri) içün dostane masaüstü programma: kompüteriñizge yarağan modelni saylañız, bir basuv ile endiriñiz, soñra sohbet etiñiz — model kompüteriñizde çalışa; hesap yoq, bulut hızmeti yoq.
 
 ## Çalıştırmaq

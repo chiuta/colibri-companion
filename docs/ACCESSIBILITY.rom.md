@@ -2,6 +2,8 @@
 
 Colibri Companion si kerdo te šaj te hasnisaren les sar but manuša. Sa so si tele si pašo ande **Akcesibilitate** ando opral linija (vaj le `Ctrl+Shift+A`).
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 ## So si
 
 | Nevoja | So kerel i aplikacija |

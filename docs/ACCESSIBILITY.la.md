@@ -2,6 +2,8 @@
 
 Colibri Companion ita factum est ut a quam plurimis hominibus usurpari possit. Omnia infra attingi possunt ex **Accessibility** in tabula superiore (vel `Ctrl+Shift+A`).
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 ## Quid adest
 
 | Necessitas | Quid programma faciat |

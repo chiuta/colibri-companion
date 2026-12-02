@@ -2,6 +2,8 @@
 
 Colibri Companion е направен да може да го користат што е можно повеќе луѓе. Сè подолу е достапно преку **Accessibility** во горната лента (или со `Ctrl+Shift+A`).
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 ## Што постои
 
 | Потреба | Што прави апликацијата |

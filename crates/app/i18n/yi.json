@@ -1494,5 +1494,7 @@
  "Only the first {} of {} tokens were analysed.": "נאָר די ערשטע {} פֿון {} טאָקנס זענען אַנאַליזירט געװאָרן.",
  "The model did not stop, so the search was not started.": "דער מאָדעל האָט זיך נישט אָפּגעשטעלט, דעריבער איז די זוך נישט אָנגעהױבן געװאָרן.",
  "The settings search stopped unexpectedly; the model was started again.": "די זוך נאָך אײַנשטעלונגען האָט זיך אומדערװאַרט אָפּגעשטעלט; דער מאָדעל האָט זיך אָנגעהױבן װידער.",
- "Could not restore the context length: {}": "האָט נישט געקענט צוריקשטעלן די לענג פֿון קאָנטעקסט: {}"
+ "Could not restore the context length: {}": "האָט נישט געקענט צוריקשטעלן די לענג פֿון קאָנטעקסט: {}",
+ "No .gguf file found here (yet).": "קיין .gguf טעקע איז דאָ (נאָך) נישט געפֿונען.",
+ "Load": "לאָדן"
 }

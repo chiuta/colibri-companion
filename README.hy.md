@@ -4,6 +4,8 @@
 
 **Կայք՝ https://colibri-companion.chiuta.ro** — ներբեռնում, տեսադասեր, օգնություն։
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 Բարեկամական աշխատասեղանի հավելված [colibri](https://github.com/JustVugg/colibri)-ի համար. ընտրեք ձեր համակարգչին հարմար մոդելը, ներբեռնեք այն մեկ կտտոցով, ապա զրուցեք. մոդելն աշխատում է ձեր համակարգչում, առանց հաշվի, առանց ամպային ծառայության։
 
 ## Գործարկում

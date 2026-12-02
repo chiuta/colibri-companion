@@ -2,6 +2,8 @@
 
 Colibri Companion soll von möglichst vielen Menschen benutzt werden können. Alles Folgende erreichst du über **Barrierefreiheit** in der oberen Leiste (oder mit `Strg+Umschalt+A`).
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 ## Was es gibt
 
 | Bedarf | Was die App tut |

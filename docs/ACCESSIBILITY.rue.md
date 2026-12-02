@@ -2,6 +2,8 @@
 
 Colibri Companion є зроблена так, жебы єй могло хосновати як найвеце людей. Вшытко ниже є досяжне з **Приступность** в горішнім рядку (або через `Ctrl+Shift+A`).
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 ## Што є
 
 | Потреба | Што робить апликація |

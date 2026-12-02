@@ -2,6 +2,8 @@
 
 Colibri Companion synon të jetë i përdorshëm nga sa më shumë njerëz. Gjithçka më poshtë arrihet nga **Accessibility** në shiritin e sipërm (ose me `Ctrl+Shift+A`).
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 ## Çfarë ka
 
 | Nevoja | Çfarë bën aplikacioni |

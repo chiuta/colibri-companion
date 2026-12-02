@@ -175,6 +175,23 @@ impl CompanionApp {
         if self.docs.open {
             return; // the Documents window takes dropped files for its collection
         }
+        // a .gguf file (or a folder of them) dropped while the model window is open: that is the
+        // "I already have a model" box, and it says dragging works
+        if self.show_models {
+            if let Some(p) = paths.iter().find(|p| {
+                p.extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case("gguf"))
+            }) {
+                self.existing_path = p.display().to_string();
+                self.use_existing_model(p.clone());
+                return;
+            }
+            if let Some(d) = paths.iter().find(|p| p.is_dir()) {
+                self.folder_input = d.display().to_string();
+                self.add_model_folder(d.clone());
+                return;
+            }
+        }
         if self.coli.is_none() {
             self.root_input = paths[0].display().to_string();
             let text = self.root_input.clone();

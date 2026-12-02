@@ -2,6 +2,8 @@
 
 Colibri Companion זאָל זײַן באַניצבאַר פֿאַר אַזוי פֿיל מענטשן ווי מעגלעך. אַלץ אונטן איז דערגרייכבאַר פֿון **Accessibility** אין דער אויבערשטער שורה (אָדער `Ctrl+Shift+A`).
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 ## וואָס איז דאָ
 
 | באַדערפֿעניש | וואָס די אַפּליקאַציע טוט |

@@ -4,6 +4,8 @@
 
 **Site web : https://colibri-companion.chiuta.ro** — téléchargement, tutoriels vidéo, aide.
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 Une application de bureau conviviale pour [colibri](https://github.com/JustVugg/colibri) : choisis un modèle adapté à ton ordinateur, télécharge-le en un clic, puis discute — le modèle tourne sur ton ordinateur, sans compte ni service cloud.
 
 ## Lancement

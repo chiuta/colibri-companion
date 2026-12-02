@@ -4,6 +4,8 @@
 
 **Web sitesi: https://colibri-companion.chiuta.ro** — indirme, video eğitimleri, yardım.
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 [colibri](https://github.com/JustVugg/colibri) için dost canlısı bir masaüstü uygulaması: bilgisayarınıza uygun bir model seçin, tek tıkla indirin, sonra sohbet edin — model bilgisayarınızda çalışır; hesap yok, bulut hizmeti yok.
 
 ## Çalıştırma

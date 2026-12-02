@@ -1494,5 +1494,7 @@
  "Only the first {} of {} tokens were analysed.": "Analizirano je samo prvih {} od {} tokena.",
  "The model did not stop, so the search was not started.": "Model se nije zaustavio, pa pretraga nije pokrenuta.",
  "The settings search stopped unexpectedly; the model was started again.": "Pretraga postavki neočekivano se zaustavila; model je ponovno pokrenut.",
- "Could not restore the context length: {}": "Duljinu konteksta nije moguće vratiti: {}"
+ "Could not restore the context length: {}": "Duljinu konteksta nije moguće vratiti: {}",
+ "No .gguf file found here (yet).": "Ovdje (još) nije pronađena nijedna .gguf datoteka.",
+ "Load": "Učitaj"
 }

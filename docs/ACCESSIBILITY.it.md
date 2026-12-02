@@ -2,6 +2,8 @@
 
 Colibri Companion vuole essere utilizzabile da quante più persone possibile. Tutto quanto segue si trova in **Accessibilità**, nella barra in alto (o con `Ctrl+Maiusc+A`).
 
+🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
+
 ## Cosa c'è
 
 | Esigenza | Cosa fa l'app |
