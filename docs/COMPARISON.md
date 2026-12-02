@@ -1,0 +1,49 @@
+# Comparison with other local-AI applications (2 December 2026)
+
+How Colibri Companion and its engine corbul compare with the programs most often used to run language models on your own computer. Checked on 2 December 2026 from each project's own pages and release notes; versions move fast, so check again before relying on a row.
+
+## Table
+
+| Function | Colibri Companion | LM Studio | Ollama | Jan | GPT4All | llama.cpp | KoboldCpp | AnythingLLM | Open WebUI | LocalAI | Msty |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Open-source licence | ✓ Apache-2.0 | ? | ? | ✓ Apache-2.0 | ? | ? | ✓ AGPL-3.0 | ✓ MIT | ~ custom | ? | ? |
+| Own inference engine (not llama.cpp) | ✓ | ✗ | ~ | ✗ | ✗ | — | ✗ | — | — | ~ | ✗ |
+| Desktop app for ordinary users | ✓ | ✓ | ✓ | ✓ | ✓ | ~ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| GPU acceleration in everyday use | ~ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | ✓ | ~ |
+| OpenAI-style server | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | ✓ | ✓ |
+| Anthropic-style server | ✓ | ✓ | ? | ? | ? | ? | ? | ? | ? | ✓ | ✓ |
+| Chat with your documents | ~ | ✓ | ? | ? | ✓ | ~ | ? | ✓ | ✓ | ? | ✓ |
+| Quotes checked word for word while writing | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| MCP tools | ✗ | ✓ | ? | ✓ | ? | ~ | ✓ | ✓ | ✓ | ✓ | ? |
+| Several computers share one model | ✓ | ✓ | ? | ? | ? | ? | ? | ? | ? | ✓ | ? |
+| Image input | ✓ | ✓ | ? | ? | ? | ✓ | ✓ | ✓ | ? | ✓ | ? |
+| Speech to text | ✓ | ? | ✓ | ? | ? | ? | ? | ✓ | ✓ | ✓ | ? |
+| Image generation | ✗ | ? | ? | ? | ? | ? | ✓ | ? | ? | ✓ | ✓ |
+| Speculative decoding | ~ | ✓ | ✓ | ? | ? | ? | ? | ? | ? | ? | ? |
+| Long-prompt state kept on disk | ✓ | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? |
+| Reproducible mode with receipts | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| App in many languages | ✓ 27 | ? | ? | ? | ✓ 15 | ? | ? | ~ | ? | ~ | ? |
+| Latest version seen | 0.1.0-alpha.27 | 0.4.26 | 0.40.19 | 0.8.8 | 3.10.0 | b11414 | 1.123.1 | 1.20.0 | 0.13.4 | 4.11.0 | 2.9.6 |
+
+✓ documented · ~ partly or only through another program · ✗ not found in the documentation checked (not proof that it does not exist) · ? not verified in this update · — not applicable (uses another engine).
+
+## Reading the table
+
+Colibri Companion is young (alpha). Ollama, LM Studio, llama.cpp and Jan have far more users, run on far more models and have mature graphics-card support, mobile apps, MCP tools and bigger ecosystems; our graphics-card path is experimental and its speed on real models is not measured (see BENCHMARKS.md). What this project does differently is checking and limits: quotes verified word for word, reproducible runs with receipts, a planner that says before loading whether a model fits, models larger than one computer's memory, Romanian-first tools and an interface in 27 languages. For the widest model support today, use a llama.cpp-based tool.
+
+## Sources
+
+- https://lmstudio.ai/changelog
+- https://github.com/ollama/ollama/releases
+- https://en.wikipedia.org/wiki/Ollama
+- https://github.com/janhq/jan
+- https://jan.ai/platforms
+- https://realpython.com/ref/ai-coding-tools/gpt4all/
+- https://docs.gpt4all.io
+- https://github.com/ggml-org/llama.cpp
+- https://github.com/LostRuins/koboldcpp
+- https://docs.anythingllm.com/changelog/v1.20.0
+- https://openwebui.com/blog
+- https://localai.io/basics/news/
+- https://msty.ai/resources/changelog/studio/
+- https://msty.ai/studio/pricing

@@ -1,0 +1,49 @@
+# Komparo kun aliaj aplikaĵoj de loka AI (2-a de decembro 2026)
+
+Kie staras Colibri Companion kaj ĝia motoro corbul apud la programoj plej ofte uzataj por funkciigi lingvajn modelojn sur propra komputilo. Kontrolite la 2-an de decembro 2026 laŭ la propraj paĝoj kaj eldonnotoj de ĉiu projekto; versioj ŝanĝiĝas rapide, kontrolu denove antaŭ ol fidi linion.
+
+## Tabelo
+
+| Funkcio | Colibri Companion | LM Studio | Ollama | Jan | GPT4All | llama.cpp | KoboldCpp | AnythingLLM | Open WebUI | LocalAI | Msty |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Malfermkoda licenco | ✓ Apache-2.0 | ? | ? | ✓ Apache-2.0 | ? | ? | ✓ AGPL-3.0 | ✓ MIT | ~ custom | ? | ? |
+| Propra inferenca motoro (ne llama.cpp) | ✓ | ✗ | ~ | ✗ | ✗ | — | ✗ | — | — | ~ | ✗ |
+| Labortabla aplikaĵo por ordinaraj uzantoj | ✓ | ✓ | ✓ | ✓ | ✓ | ~ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Akcelo per grafika karto en ĉiutaga uzo | ~ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | ✓ | ~ |
+| Servilo laŭ OpenAI-stilo | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | ✓ | ✓ |
+| Servilo laŭ Anthropic-stilo | ✓ | ✓ | ? | ? | ? | ? | ? | ? | ? | ✓ | ✓ |
+| Babilado kun viaj dokumentoj | ~ | ✓ | ? | ? | ✓ | ~ | ? | ✓ | ✓ | ? | ✓ |
+| Citaĵoj kontrolitaj vorto post vorto dum skribo | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| MCP-iloj | ✗ | ✓ | ? | ✓ | ? | ~ | ✓ | ✓ | ✓ | ✓ | ? |
+| Pluraj komputiloj kunhavas unu modelon | ✓ | ✓ | ? | ? | ? | ? | ? | ? | ? | ✓ | ? |
+| Bilda enigo | ✓ | ✓ | ? | ? | ? | ✓ | ✓ | ✓ | ? | ✓ | ? |
+| Parolo al teksto | ✓ | ? | ✓ | ? | ? | ? | ? | ✓ | ✓ | ✓ | ? |
+| Bilda kreado | ✗ | ? | ? | ? | ? | ? | ✓ | ? | ? | ✓ | ✓ |
+| Spekulativa malkodado | ~ | ✓ | ✓ | ? | ? | ? | ? | ? | ? | ? | ? |
+| Stato de longa demando konservita sur disko | ✓ | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? |
+| Reprodukti-ebla reĝimo kun kvitancoj | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| Aplikaĵo en multaj lingvoj | ✓ 27 | ? | ? | ? | ✓ 15 | ? | ? | ~ | ? | ~ | ? |
+| Lasta vidita versio | 0.1.0-alpha.27 | 0.4.26 | 0.40.19 | 0.8.8 | 3.10.0 | b11414 | 1.123.1 | 1.20.0 | 0.13.4 | 4.11.0 | 2.9.6 |
+
+✓ dokumentita · ~ parte aŭ nur per alia programo · ✗ ne trovita en la kontrolita dokumentaro (ne pruvas, ke mankas) · ? ne kontrolita en ĉi tiu ĝisdatigo · — ne aplikebla (uzas alian motoron).
+
+## Kiel legi la tabelon
+
+Colibri Companion estas juna (alfa). Ollama, LM Studio, llama.cpp kaj Jan havas multe pli da uzantoj, funkcias kun multe pli da modeloj kaj havas maturan subtenon de grafikaj kartoj, porteblajn aplikaĵojn, MCP-ilojn kaj pli grandajn ekosistemojn; nia vojo per grafika karto estas eksperimenta kaj ĝia rapido sur realaj modeloj ne estas mezurita (vidu BENCHMARKS.md). Kion ĉi tiu projekto faras alie estas kontrolo kaj limoj: citaĵoj kontrolitaj vorto post vorto, reproduktaj rulaĵoj kun kvitancoj, planilo, kiu antaŭ ŝargo diras ĉu la modelo konvenas, modeloj pli grandaj ol la memoro de unu komputilo, iloj por la rumana kaj interfaco en 27 lingvoj. Por la plej larĝa modela subteno hodiaŭ uzu ilon bazitan sur llama.cpp.
+
+## Fontoj
+
+- https://lmstudio.ai/changelog
+- https://github.com/ollama/ollama/releases
+- https://en.wikipedia.org/wiki/Ollama
+- https://github.com/janhq/jan
+- https://jan.ai/platforms
+- https://realpython.com/ref/ai-coding-tools/gpt4all/
+- https://docs.gpt4all.io
+- https://github.com/ggml-org/llama.cpp
+- https://github.com/LostRuins/koboldcpp
+- https://docs.anythingllm.com/changelog/v1.20.0
+- https://openwebui.com/blog
+- https://localai.io/basics/news/
+- https://msty.ai/resources/changelog/studio/
+- https://msty.ai/studio/pricing
