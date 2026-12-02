@@ -392,11 +392,20 @@ impl Accel {
     /// card only for writing. The first few pieces are done both ways and timed ([`Batch::Measure`]),
     /// then the faster way is kept; `CORBUL_PREFILL_DEVICE=gpu|cpu` forces one.
     pub fn batch_mode(&self) -> Batch {
+        // reproducible mode promises the same bits on every run: the processor's fixed order only
+        if crate::simd::is_reproducible() {
+            return Batch::Host;
+        }
         match self.bmode.load(Ordering::Relaxed) {
             1 => Batch::Device,
             2 => Batch::Host,
             _ => Batch::Measure,
         }
+    }
+
+    /// Switch the device off for the rest of the run, with the reason (shown by `failure`).
+    pub fn distrust(&self, why: &str) {
+        self.fail(&BackendError::Device(why.into()));
     }
 
     /// One measurement: seconds on the device and seconds on the processor for the same product. After

@@ -23,4 +23,4 @@ corbul bench model.gguf --prompt-tokens 32,128,512
 
 `corbul bench` mat sa shpejt lexon e shkruan një model në këtë kompjuter. Dërgoje daljen së bashku me një raport për shpejtësinë.
 
-Pas një pyetjeje të gjatë (768 tokenë ose më shumë), corbul e ruan gjendjen e modelit në dosjen `state` të të dhënave të aplikacionit (ose te `--state-dir` / `CORBUL_STATE_DIR`; kufi 2 GB, `--state-max`). Një pyetje e re për të njëjtin tekst nis nga aty në vend që ta rilexojë tekstin, edhe pas rinisjes. Vetëm Gemma 4 e bën këtë. Skedarët i lexon vetëm pronari dhe rrjedhin nga teksti yt: fshije dosjen për t'i hequr.
+Pas një pyetjeje të gjatë (768 tokenë ose më shumë), corbul e ruan gjendjen e modelit në dosjen `state` të të dhënave të aplikacionit (ose te `--state-dir` / `CORBUL_STATE_DIR`; kufi 2 GB, `--state-max`). Një pyetje e re për të njëjtin tekst nis nga aty në vend që ta rilexojë tekstin, edhe pas rinisjes. Vetëm Gemma 4 e bën këtë. Skedarët i lexon vetëm pronari dhe rrjedhin nga teksti yt: fshije dosjen për t'i hequr. Një pikë kontrolli ruhet vetëm nëse leximi deri aty zgjati të paktën 5 sekonda (`--state-min-secs`), që tekstet e shpejta të mos e mbushin diskun.

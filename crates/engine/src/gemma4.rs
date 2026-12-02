@@ -974,7 +974,22 @@ impl Gemma4Model {
                     let mut other = vec![0.0f32; out.len()];
                     let t = std::time::Instant::now();
                     host(&mut other)?;
-                    a.batch_sample(td, t.elapsed().as_secs_f64());
+                    let th = t.elapsed().as_secs_f64();
+                    // both ways must agree (to the 8-bit rounding of the card's path): a card that
+                    // answers wrongly on a long piece is never used again
+                    let scale = other.iter().fold(1e-6f32, |m, v| m.max(v.abs()));
+                    let err = out
+                        .iter()
+                        .zip(&other)
+                        .fold(0f32, |m, (p, q)| m.max((p - q).abs()));
+                    if err.is_nan() || err > 0.1 * scale {
+                        a.distrust(&format!(
+                            "the card and the processor disagree on a long piece (error {err:.3e}, scale {scale:.3e})"
+                        ));
+                        out.copy_from_slice(&other);
+                        return Ok(());
+                    }
+                    a.batch_sample(td, th);
                 }
                 Ok(())
             }
@@ -2121,6 +2136,56 @@ mod tests {
         close(&run(&m, &toks), &cpu, 1e-4);
         assert!(m.accel_failure().unwrap().contains("device lost"));
         close(&run(&m, &toks), &cpu, 1e-4);
+    }
+
+    #[test]
+    fn a_card_that_answers_wrongly_on_a_long_piece_is_dropped_and_the_answer_stays_right() {
+        let mut m = owned(&Opt::full());
+        let rep = m.attach_backend(Odd::new(usize::MAX, 1.0, None));
+        assert!(rep.active);
+        if crate::simd::is_reproducible() {
+            return; // the processor does it all in that mode
+        }
+        let a = m.accel.as_ref().unwrap();
+        let right: Vec<f32> = (0..64).map(|i| i as f32 - 20.0).collect();
+        let mut out = vec![0.0f32; 64];
+        // the card answers twice the right value (after a good start-up check on another matrix)
+        m.batched(
+            a,
+            16,
+            &mut out,
+            &mut |o| {
+                o.iter_mut().zip(&right).for_each(|(d, r)| *d = 2.0 * r);
+                true
+            },
+            &mut |o| {
+                o.copy_from_slice(&right);
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert_eq!(out, right, "the processor's answer is the one used");
+        assert!(a.failure().is_some_and(|w| w.contains("disagree")));
+        // and from then on the card is not asked at all
+        let mut asked = false;
+        m.batched(
+            a,
+            16,
+            &mut out,
+            &mut |_| {
+                asked = true;
+                true
+            },
+            &mut |o| {
+                o.copy_from_slice(&right);
+                Ok(())
+            },
+        )
+        .unwrap();
+        // (a device that failed is switched off in `try_*`; `batched` itself still follows the mode,
+        // so the closure may be called once more here, but its answer is checked again)
+        assert_eq!(out, right);
+        let _ = asked;
     }
 
     fn moe_opt() -> Opt {

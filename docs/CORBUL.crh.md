@@ -23,4 +23,4 @@ corbul bench model.gguf --prompt-tokens 32,128,512
 
 `corbul bench` bu kompyuterde modelniñ ne qadar tez oqup-yazğanını ölçe. Neticesini sür'at aqqında bildirim ile beraber yollañız.
 
-Uzun bir suáldan soñ (768 token yaki daa çoq) corbul modelniñ alını ilovanıñ malümatındaki `state` papkasında (yaki `--state-dir` / `CORBUL_STATE_DIR` içinde; ğad 2 GB, `--state-max`) saqlay. Şu metin aqqındaki yañı suál metinni tekrar oqumaz, oradan başlay; yañıdan açqannen soñ da. Bunı yalıñız Gemma 4 yapa bile. Fayllarnı yalıñız saipleri oqup ola ve olar metniñizden keleler: olarnı çetleştirmek içün papkanı silip taşlañız.
+Uzun bir suáldan soñ (768 token yaki daa çoq) corbul modelniñ alını ilovanıñ malümatındaki `state` papkasında (yaki `--state-dir` / `CORBUL_STATE_DIR` içinde; ğad 2 GB, `--state-max`) saqlay. Şu metin aqqındaki yañı suál metinni tekrar oqumaz, oradan başlay; yañıdan açqannen soñ da. Bunı yalıñız Gemma 4 yapa bile. Fayllarnı yalıñız saipleri oqup ola ve olar metniñizden keleler: olarnı çetleştirmek içün papkanı silip taşlañız. Kontrol noqtası yalıñız oña qadar oqumaq eñ az 5 saniye alğan olsa saqlana (`--state-min-secs`), tez metinler diskni toldurmasın dep.

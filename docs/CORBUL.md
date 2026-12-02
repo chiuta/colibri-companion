@@ -30,4 +30,4 @@ corbul bench model.gguf --prompt-tokens 32,128,512
 
 `corbul bench` measures how fast a model reads and writes on this computer. Send its output with a report about speed.
 
-After a long question (768 tokens or more) corbul keeps the state of the model in the `state` folder of the app's data (or in `--state-dir` / `CORBUL_STATE_DIR`; limit 2 GB, `--state-max`). A new question about the same text starts from it instead of reading the text again, even after a restart. Only Gemma 4 can do this. The files can be read only by their owner and are derived from your text: delete the folder to remove them.
+After a long question (768 tokens or more) corbul keeps the state of the model in the `state` folder of the app's data (or in `--state-dir` / `CORBUL_STATE_DIR`; limit 2 GB, `--state-max`). A new question about the same text starts from it instead of reading the text again, even after a restart. Only Gemma 4 can do this. The files can be read only by their owner and are derived from your text: delete the folder to remove them. A checkpoint is kept only if reading up to it took at least 5 seconds (`--state-min-secs`), so quick texts do not fill the drive.

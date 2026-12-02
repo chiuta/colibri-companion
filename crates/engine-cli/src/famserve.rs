@@ -43,6 +43,9 @@ pub struct Served {
     cache: Mutex<Option<Cached>>,
     /// Checkpoints of long prompts on disk (`--state-dir`), when the model can keep them.
     store: Option<StateStore>,
+    /// A checkpoint is kept only when reading up to it took at least this many seconds: a text that is
+    /// quick to read again is not worth writing hundreds of MB to the drive for.
+    store_min_secs: f64,
     busy: Mutex<()>,
     stop: AtomicBool,
 }
@@ -379,6 +382,7 @@ impl Served {
             let at = checkpoint_at(ids.len());
             if at > fed && !store.has(ids, at) {
                 let head = &ids[fed..at];
+                let t_head = std::time::Instant::now();
                 let r = family::read_with_progress(&self.fam.model, &mut st, head, &mut progress)
                     .map_err(|e| {
                     logline(&format!("#{rid} failed: {e}"));
@@ -387,8 +391,10 @@ impl Served {
                 let have = self.fam.model.position(&st);
                 sampler.observe_all(&ids[fed..have]);
                 tail = &ids[have..];
+                let slow = t_head.elapsed().as_secs_f64() >= self.store_min_secs;
                 if r.is_some()
                     && have == at
+                    && slow
                     && let Some(b) = self.fam.model.state_to_bytes(&st)
                 {
                     let t = std::time::Instant::now();
@@ -771,6 +777,7 @@ pub fn build(path: &Path, args: &Args) -> Result<Served, String> {
         ctx,
         cache: Mutex::new(None),
         store,
+        store_min_secs: args.num::<f64>("state-min-secs")?.unwrap_or(5.0).max(0.0),
         busy: Mutex::new(()),
         stop: AtomicBool::new(false),
     })
@@ -943,13 +950,18 @@ mod tests {
                 .count()
         };
         let sdir = sd.to_string_lossy().to_string();
-        let (a, stop) = start(&d, &["--state-dir", &sdir]);
+        // by default a text that was read in well under 5 seconds is not worth a file
+        let (q, stop0) = start(&d, &["--state-dir", &sdir]);
+        say(q, " one?");
+        assert_eq!(files(), 0, "a quick reading leaves no checkpoint");
+        stop0();
+        let (a, stop) = start(&d, &["--state-dir", &sdir, "--state-min-secs", "0"]);
         let first = say(a, " one?");
         assert_eq!(files(), 1, "the first long prompt leaves a checkpoint");
         let second = say(a, " and what about two?");
         stop();
         // a new server (a restart) with the folder: the same question, the same answer
-        let (b, stop2) = start(&d, &["--state-dir", &sdir]);
+        let (b, stop2) = start(&d, &["--state-dir", &sdir, "--state-min-secs", "0"]);
         assert_eq!(say(b, " and what about two?"), second);
         assert_eq!(say(b, " one?"), first);
         stop2();
@@ -966,7 +978,7 @@ mod tests {
             b[n - 5] ^= 0xff;
             std::fs::write(&p, b).unwrap();
         }
-        let (e, stop4) = start(&d, &["--state-dir", &sdir]);
+        let (e, stop4) = start(&d, &["--state-dir", &sdir, "--state-min-secs", "0"]);
         assert_eq!(say(e, " one?"), first);
         stop4();
     }

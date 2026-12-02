@@ -23,4 +23,4 @@ corbul bench model.gguf --prompt-tokens 32,128,512
 
 `corbul bench` mjeri koliko brzo model čita i piše na ovom računalu. Pošaljite izlaz uz izvještaj o brzini.
 
-Nakon dugog pitanja (768 tokena ili više) corbul čuva stanje modela u mapi `state` u podacima aplikacije (ili u `--state-dir` / `CORBUL_STATE_DIR`; ograničenje 2 GB, `--state-max`). Novo pitanje o istom tekstu kreće odatle umjesto da ponovno čita tekst, čak i nakon ponovnog pokretanja. To može samo Gemma 4. Datoteke može čitati samo vlasnik i potječu iz vašeg teksta: obrišite mapu da ih uklonite.
+Nakon dugog pitanja (768 tokena ili više) corbul čuva stanje modela u mapi `state` u podacima aplikacije (ili u `--state-dir` / `CORBUL_STATE_DIR`; ograničenje 2 GB, `--state-max`). Novo pitanje o istom tekstu kreće odatle umjesto da ponovno čita tekst, čak i nakon ponovnog pokretanja. To može samo Gemma 4. Datoteke može čitati samo vlasnik i potječu iz vašeg teksta: obrišite mapu da ih uklonite. Kontrolna točka čuva se samo ako je čitanje do nje trajalo najmanje 5 sekundi (`--state-min-secs`), kako brzi tekstovi ne bi punili disk.
