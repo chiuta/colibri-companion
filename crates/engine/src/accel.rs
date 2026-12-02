@@ -278,26 +278,39 @@ impl Accel {
                 h.cols
             )));
         }
-        let mut bufs = self
-            .bufs
-            .lock()
-            .map_err(|_| BackendError::Device("lock".into()))?;
-        let (lx, lo) = (GPU_BATCH * cols, GPU_BATCH * rows);
-        for (is_out, len) in [(false, lx), (true, lo)] {
-            if let std::collections::hash_map::Entry::Vacant(v) = bufs.entry((is_out, len)) {
-                v.insert(self.be.alloc(len)?);
-            }
-        }
-        let (bx, bo) = (&bufs[&(false, lx)], &bufs[&(true, lo)]);
-        let (mut xin, mut res) = (vec![0.0f32; lx], vec![0.0f32; lo]);
         for t0 in (0..b).step_by(GPU_BATCH) {
             let n = (b - t0).min(GPU_BATCH);
-            xin[..n * cols].copy_from_slice(&x[t0 * cols..(t0 + n) * cols]);
-            xin[n * cols..].fill(0.0);
+            let (xs, os) = (
+                &x[t0 * cols..(t0 + n) * cols],
+                &mut out[t0 * rows..(t0 + n) * rows],
+            );
+            if n <= 2 {
+                // one or two tokens (a rarely chosen expert): padding to a batch would only waste work
+                for (xt, ot) in xs.chunks(cols).zip(os.chunks_mut(rows)) {
+                    self.run(h, cols, xt, ot)?;
+                }
+                continue;
+            }
+            // pad to the next power of two (at most 2x work) so only a few buffer sizes ever exist
+            let p = n.next_power_of_two();
+            let mut bufs = self
+                .bufs
+                .lock()
+                .map_err(|_| BackendError::Device("lock".into()))?;
+            let (lx, lo) = (p * cols, p * rows);
+            for (is_out, len) in [(false, lx), (true, lo)] {
+                if let std::collections::hash_map::Entry::Vacant(v) = bufs.entry((is_out, len)) {
+                    v.insert(self.be.alloc(len)?);
+                }
+            }
+            let (bx, bo) = (&bufs[&(false, lx)], &bufs[&(true, lo)]);
+            let mut xin = vec![0.0f32; lx];
+            xin[..n * cols].copy_from_slice(xs);
             self.be.write(bx, &xin)?;
-            self.be.matmat(h, bx, GPU_BATCH, bo)?;
+            self.be.matmat(h, bx, p, bo)?;
+            let mut res = vec![0.0f32; lo];
             self.be.read(bo, &mut res)?;
-            out[t0 * rows..(t0 + n) * rows].copy_from_slice(&res[..n * rows]);
+            os.copy_from_slice(&res[..n * rows]);
         }
         Ok(())
     }
@@ -646,5 +659,49 @@ pub mod testbe {
         ) -> R<()> {
             self.inner.attention(kv, q, o, a)
         }
+    }
+}
+
+#[cfg(test)]
+mod batch_tests {
+    use super::*;
+    use crate::backend::CpuBackend;
+
+    /// A matrix applied to 1, 2, 3, 5, 32, 33 and 70 token vectors gives the same rows as one
+    /// product at a time, whatever the grouping and padding.
+    #[test]
+    fn a_batch_on_the_device_equals_the_products_one_by_one() {
+        let (rows, cols) = (24usize, 40usize);
+        let w = Weight::Dense(
+            (0..rows * cols)
+                .map(|i| ((i * 31 % 97) as f32 - 48.0) / 50.0)
+                .collect(),
+        );
+        let items = [Item::new(&w, cols, false)];
+        let (acc, rep) = Accel::build(Arc::new(CpuBackend::new()), &items);
+        assert!(rep.active, "{rep:?}");
+        let acc = acc.unwrap();
+        for b in [1usize, 2, 3, 5, 32, 33, 70] {
+            let x: Vec<f32> = (0..b * cols)
+                .map(|i| ((i * 13 % 29) as f32 - 14.0) / 15.0)
+                .collect();
+            let mut got = vec![0.0f32; b * rows];
+            assert!(acc.try_matmat(key_of(&w), false, cols, &x, b, &mut got));
+            for t in 0..b {
+                let mut want = vec![0.0f32; rows];
+                w.matvec(cols, &x[t * cols..(t + 1) * cols], &mut want)
+                    .unwrap();
+                for (g, e) in got[t * rows..(t + 1) * rows].iter().zip(&want) {
+                    assert!(
+                        (g - e).abs() <= 1e-4 * (1.0 + e.abs()),
+                        "b={b} t={t}: {g} vs {e}"
+                    );
+                }
+            }
+        }
+        // a wrong shape is refused and switches the device off instead of panicking
+        let mut short = vec![0.0f32; 3];
+        assert!(!acc.try_matmat(key_of(&w), false, cols, &[0.0; 5], 2, &mut short));
+        assert!(acc.failure().is_some());
     }
 }
