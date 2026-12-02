@@ -950,6 +950,149 @@ impl Gemma4Model {
         w.matmat(cols, x, b, out, yt)
     }
 
+    /// Like [`Gemma4Model::mm`] for an expert's matrix, which may have its own copy on the device.
+    #[allow(clippy::too_many_arguments)]
+    fn mm_res(
+        &self,
+        w: &Weight,
+        dev: Option<&crate::accel::Resident>,
+        cols: usize,
+        rows: usize,
+        x: &[f32],
+        n: usize,
+        out: &mut [f32],
+        yt: &mut Vec<f32>,
+    ) -> Result<(), ModelError> {
+        if dev.is_some() && self.accel.is_some() {
+            for t in 0..n {
+                mv_res(
+                    self.accel.as_ref(),
+                    w,
+                    dev,
+                    cols,
+                    &x[t * cols..(t + 1) * cols],
+                    &mut out[t * rows..(t + 1) * rows],
+                )?;
+            }
+            return Ok(());
+        }
+        w.matmat(cols, x, n, out, yt)
+    }
+
+    /// The routed experts for `b` tokens at once. Tokens are grouped by expert, so an expert's three
+    /// matrices are loaded (and read) once per piece however many tokens picked it; each token's
+    /// contributions are still added in its own pick order, which gives the answer `moe` gives.
+    fn moe_batch(
+        &self,
+        m: &Moe,
+        attn: &[f32],
+        x2: &[f32],
+        b: usize,
+        yt: &mut Vec<f32>,
+    ) -> Result<Vec<f32>, ModelError> {
+        let (h, e) = (self.cfg.hidden, self.cfg.eps);
+        let ff = self.cfg.ff_exp;
+        let s = 1.0 / (h as f32).sqrt();
+        let mut picks = Vec::with_capacity(b);
+        let mut by: std::collections::BTreeMap<usize, Vec<(usize, usize)>> = Default::default();
+        for t in 0..b {
+            let mut r = rms_vec(&attn[t * h..(t + 1) * h], None, e);
+            for (v, sc) in r.iter_mut().zip(&m.router_scale) {
+                *v *= s * sc;
+            }
+            let logits: Vec<f32> = m
+                .router
+                .chunks_exact(h)
+                .map(|row| row.iter().zip(&r).map(|(a, b)| a * b).sum())
+                .collect();
+            let p = route(&logits, m.used, m.down_scale.as_deref());
+            for (pi, (ex, _)) in p.iter().enumerate() {
+                by.entry(*ex).or_default().push((t, pi));
+            }
+            picks.push(p);
+        }
+        let mut res: Vec<Vec<Vec<f32>>> = picks.iter().map(|p| vec![vec![]; p.len()]).collect();
+        let ac = self.accel.as_ref();
+        for (ex, list) in by {
+            let xp = m
+                .cache
+                .get_or_load(ex, || {
+                    let (g, u, d) = m.experts.get(ex)?;
+                    let mut xp = GExpert {
+                        w: [g, u, d],
+                        dev: [None, None, None],
+                    };
+                    if let Some(a) = ac.filter(|_| m.cache.cap() > 0) {
+                        xp.dev = [
+                            a.upload(&xp.w[0], h),
+                            a.upload(&xp.w[1], h),
+                            a.upload(&xp.w[2], ff),
+                        ];
+                    }
+                    Ok::<_, G4Error>(xp)
+                })
+                .map_err(|er| ModelError::Experts(er.to_string()))?;
+            let n = list.len();
+            let mut xg = Vec::with_capacity(n * h);
+            for &(t, _) in &list {
+                xg.extend_from_slice(&x2[t * h..(t + 1) * h]);
+            }
+            let (mut g, mut u, mut d) = (vec![0.0; n * ff], vec![0.0; n * ff], vec![0.0; n * h]);
+            self.mm_res(&xp.w[0], xp.dev[0].as_ref(), h, ff, &xg, n, &mut g, yt)?;
+            self.mm_res(&xp.w[1], xp.dev[1].as_ref(), h, ff, &xg, n, &mut u, yt)?;
+            for (a, c) in g.iter_mut().zip(&u) {
+                *a = activate(Act::GeluTanh, *a) * c;
+            }
+            self.mm_res(&xp.w[2], xp.dev[2].as_ref(), ff, h, &g, n, &mut d, yt)?;
+            for (k, &(t, pi)) in list.iter().enumerate() {
+                res[t][pi] = d[k * h..(k + 1) * h].to_vec();
+            }
+        }
+        let mut out = vec![0.0f32; b * h];
+        for t in 0..b {
+            for (pi, (_, w)) in picks[t].iter().enumerate() {
+                out[t * h..(t + 1) * h]
+                    .iter_mut()
+                    .zip(&res[t][pi])
+                    .for_each(|(o, d)| *o += w * d);
+            }
+        }
+        Ok(out)
+    }
+
+    /// `[token][layer][ple]` inputs for `b` tokens, the big projection read once for all of them.
+    fn ple_inputs_batch(
+        &self,
+        tokens: &[usize],
+        xs: &[f32],
+        yt: &mut Vec<f32>,
+    ) -> Result<Vec<Vec<Vec<f32>>>, ModelError> {
+        let (Some(emb), Some(proj)) = (&self.ple_embed, &self.ple_proj) else {
+            return Ok(vec![vec![]; tokens.len()]);
+        };
+        let (l, p, h, b) = (self.cfg.layers, self.cfg.ple, self.cfg.hidden, tokens.len());
+        let mut pr = vec![0.0; b * l * p];
+        self.mm(proj, h, l * p, xs, b, &mut pr, yt)?;
+        let (ts, ps) = ((p as f32).sqrt(), 1.0 / (h as f32).sqrt());
+        let k = std::f32::consts::FRAC_1_SQRT_2;
+        let (mut all, mut tok, mut tmp) = (Vec::with_capacity(b), vec![0.0; l * p], vec![]);
+        for (t, &id) in tokens.iter().enumerate() {
+            emb.row_into(id, l * p, &mut tok, &mut tmp)?;
+            let mut out = Vec::with_capacity(l);
+            for i in 0..l {
+                let base = t * l * p + i * p;
+                let mut a: Vec<f32> = pr[base..base + p].iter().map(|v| v * ps).collect();
+                a = rms_vec(&a, Some(&self.ple_norm), self.cfg.eps);
+                for (a, t) in a.iter_mut().zip(&tok[i * p..(i + 1) * p]) {
+                    *a = (*a + t * ts) * k;
+                }
+                out.push(a);
+            }
+            all.push(out);
+        }
+        Ok(all)
+    }
+
     /// Dense feed-forward block for `b` tokens at once (`x` is `b × hidden`).
     fn mlp_batch(
         &self,
@@ -984,13 +1127,12 @@ impl Gemma4Model {
             return Err(ModelError::ContextFull(c.context));
         }
         let mut xs = vec![0.0f32; b * h];
-        let mut ples = Vec::with_capacity(b);
         for (t, &tok) in tokens.iter().enumerate() {
             let x = self.embed_row(tok)?;
-            ples.push(self.ple_inputs(tok, &x)?);
             xs[t * h..(t + 1) * h].copy_from_slice(&x);
         }
         let mut yt = Vec::new();
+        let ples = self.ple_inputs_batch(tokens, &xs, &mut yt)?;
         for (i, l) in self.layers.iter().enumerate() {
             let (hd, nh, nkv) = (l.hd, l.nh, l.nkv);
             let qd = nh * hd;
@@ -1089,34 +1231,55 @@ impl Gemma4Model {
                 xm[t * h..(t + 1) * h].copy_from_slice(&n);
             }
             let dense = self.mlp_batch(l, &xm, b, &mut yt)?;
+            let routed = if let Some(m) = &l.moe {
+                let mut x2 = vec![0.0f32; b * h];
+                for t in 0..b {
+                    let n = rms_vec(&xs[t * h..(t + 1) * h], Some(&m.pre2), eps);
+                    x2[t * h..(t + 1) * h].copy_from_slice(&n);
+                }
+                Some(self.moe_batch(m, &xs, &x2, b, &mut yt)?)
+            } else {
+                None
+            };
             for t in 0..b {
-                let x = &xs[t * h..(t + 1) * h];
                 let d = &dense[t * h..(t + 1) * h];
-                let f = if let Some(m) = &l.moe {
+                let f = if let (Some(m), Some(r)) = (&l.moe, &routed) {
                     let d = rms_vec(d, Some(&m.post1), eps);
-                    let x2 = rms_vec(x, Some(&m.pre2), eps);
-                    let routed = rms_vec(&self.moe(m, x, &x2)?, Some(&m.post2), eps);
-                    d.iter().zip(&routed).map(|(a, b)| a + b).collect()
+                    let r = rms_vec(&r[t * h..(t + 1) * h], Some(&m.post2), eps);
+                    d.iter().zip(&r).map(|(a, b)| a + b).collect()
                 } else {
                     d.to_vec()
                 };
                 let f = rms_vec(&f, Some(&l.post_ffn), eps);
-                let x = &mut xs[t * h..(t + 1) * h];
-                x.iter_mut().zip(&f).for_each(|(a, b)| *a += b);
-                if let (Some(p), Some(inp)) = (&l.ple, ples[t].get(i)) {
-                    let mut g = vec![0.0; c.ple];
-                    self.mv(&p.gate, h, x, &mut g)?;
-                    for (a, b) in g.iter_mut().zip(inp) {
-                        *a = activate(Act::GeluTanh, *a) * b;
+                xs[t * h..(t + 1) * h]
+                    .iter_mut()
+                    .zip(&f)
+                    .for_each(|(a, b)| *a += b);
+            }
+            if let Some(p) = &l.ple {
+                let mut g = vec![0.0f32; b * c.ple];
+                self.mm(&p.gate, h, c.ple, &xs, b, &mut g, &mut yt)?;
+                for t in 0..b {
+                    if let Some(inp) = ples[t].get(i) {
+                        for (a, bb) in g[t * c.ple..(t + 1) * c.ple].iter_mut().zip(inp) {
+                            *a = activate(Act::GeluTanh, *a) * bb;
+                        }
                     }
-                    let mut o = vec![0.0; h];
-                    self.mv(&p.proj, c.ple, &g, &mut o)?;
-                    let o = rms_vec(&o, Some(&p.post), eps);
-                    x.iter_mut().zip(&o).for_each(|(a, b)| *a += b);
                 }
-                if l.out_scale != 1.0 {
-                    x.iter_mut().for_each(|v| *v *= l.out_scale);
+                let mut o = vec![0.0f32; b * h];
+                self.mm(&p.proj, c.ple, h, &g, b, &mut o, &mut yt)?;
+                for t in 0..b {
+                    if ples[t].get(i).is_some() {
+                        let o = rms_vec(&o[t * h..(t + 1) * h], Some(&p.post), eps);
+                        xs[t * h..(t + 1) * h]
+                            .iter_mut()
+                            .zip(&o)
+                            .for_each(|(a, b)| *a += b);
+                    }
                 }
+            }
+            if l.out_scale != 1.0 {
+                xs.iter_mut().for_each(|v| *v *= l.out_scale);
             }
         }
         for (i, l) in self.layers.iter().enumerate() {
@@ -1538,10 +1701,11 @@ mod tests {
                 for part in toks.chunks(cut) {
                     b = g.forward_batch(&mut st, part).unwrap();
                 }
-                close(&a, &b, 1e-3);
+                let tol = if quant { 5e-2 } else { 1e-3 };
+                close(&a, &b, tol);
                 assert_eq!(st.pos, 37);
                 // the cache left behind agrees too: the next token gives the same answer
-                close(&next, &g.forward_batch(&mut st, &[2]).unwrap(), 1e-3);
+                close(&next, &g.forward_batch(&mut st, &[2]).unwrap(), tol);
             }
         }
     }
@@ -1790,7 +1954,9 @@ mod tests {
             let cpu = run(&m, &toks);
             let rep = m.attach_backend(Odd::new(usize::MAX, 1.0, None));
             assert!(rep.active && rep.matrices > 5, "{rep:?}");
-            close(&run(&m, &toks), &cpu, 1e-4);
+            // a quantised model: the device and `mv` round the activations to 8 bits, the batched
+            // read keeps them in f32, so they differ by that rounding
+            close(&run(&m, &toks), &cpu, if o.quant { 5e-2 } else { 1e-4 });
             assert!(m.accel_failure().is_none());
         }
     }
@@ -1823,10 +1989,11 @@ mod tests {
             let be = Odd::new(usize::MAX, 1.0, None);
             let rep = m.attach_backend(be.clone());
             assert!(rep.active && rep.note.contains("routed experts"), "{rep:?}");
-            close(&run(&m, &toks), &cpu, 1e-4);
+            let tol = if q { 5e-2 } else { 1e-4 }; // 8-bit activation rounding on the device
+            close(&run(&m, &toks), &cpu, tol);
             let (n, bytes) = m.resident_experts();
             assert!(n > 0 && bytes > 0, "{n} {bytes}");
-            close(&run(&m, &toks), &cpu, 1e-4);
+            close(&run(&m, &toks), &cpu, tol);
             assert_eq!(m.resident_experts(), (n, bytes));
             assert!(m.accel_failure().is_none());
             m.attach_backend(Odd::new(usize::MAX, 1.5, None));

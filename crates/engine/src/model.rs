@@ -306,8 +306,15 @@ impl Weight {
                     &buf
                 }
             };
+            // decoded rows of a quantised weight go to the CPU-feature-selected dot (AVX2/FMA...)
+            let quant = matches!(self, Weight::Quant(_));
             for t in 0..b {
-                yt[i * b + t] = dot8(row, &x[t * cols..(t + 1) * cols]);
+                let xt = &x[t * cols..(t + 1) * cols];
+                yt[i * b + t] = if quant {
+                    crate::simd::dot_f32(row, xt)
+                } else {
+                    dot8(row, xt)
+                };
             }
         }
         Ok(())
