@@ -4,26 +4,42 @@ Onde se situam o Colibri Companion e o seu motor corbul face aos programas mais 
 
 ## Tabela
 
-| Função | Colibri Companion | LM Studio | Ollama | Jan | GPT4All | llama.cpp | KoboldCpp | AnythingLLM | Open WebUI | LocalAI | Msty |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Licença de código aberto | ✓ Apache-2.0 | ? | ? | ✓ Apache-2.0 | ? | ? | ✓ AGPL-3.0 | ✓ MIT | ~ custom | ? | ? |
-| Motor de inferência próprio (não llama.cpp) | ✓ | ✗ | ~ | ✗ | ✗ | — | ✗ | — | — | ~ | ✗ |
-| Aplicação de secretária para utilizadores comuns | ✓ | ✓ | ✓ | ✓ | ✓ | ~ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Aceleração por placa gráfica no uso diário | ~ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | ✓ | ~ |
-| Servidor ao estilo OpenAI | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | ✓ | ✓ |
-| Servidor ao estilo Anthropic | ✓ | ✓ | ? | ? | ? | ? | ? | ? | ? | ✓ | ✓ |
-| Conversar com os seus documentos | ~ | ✓ | ? | ? | ✓ | ~ | ? | ✓ | ✓ | ? | ✓ |
-| Citações verificadas palavra a palavra ao escrever | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
-| Ferramentas MCP | ✗ | ✓ | ? | ✓ | ? | ~ | ✓ | ✓ | ✓ | ✓ | ? |
-| Vários computadores partilham um modelo | ✓ | ✓ | ? | ? | ? | ? | ? | ? | ? | ✓ | ? |
-| Entrada de imagens | ✓ | ✓ | ? | ? | ? | ✓ | ✓ | ✓ | ? | ✓ | ? |
-| Voz para texto | ✓ | ? | ✓ | ? | ? | ? | ? | ✓ | ✓ | ✓ | ? |
-| Geração de imagens | ✗ | ? | ? | ? | ? | ? | ✓ | ? | ? | ✓ | ✓ |
-| Descodificação especulativa | ~ | ✓ | ✓ | ? | ? | ? | ? | ? | ? | ? | ? |
-| Estado de uma pergunta longa guardado em disco | ✓ | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? |
-| Modo reproduzível com recibos | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
-| Aplicação em muitas línguas | ✓ 27 | ? | ? | ? | ✓ 15 | ? | ? | ~ | ? | ~ | ? |
-| Última versão vista | 0.1.0-alpha.27 | 0.4.26 | 0.40.19 | 0.8.8 | 3.10.0 | b11414 | 1.123.1 | 1.20.0 | 0.13.4 | 4.11.0 | 2.9.6 |
+| Função | Colibri Companion | LM Studio | Ollama | Jan | GPT4All | llama.cpp | KoboldCpp | AnythingLLM | Open WebUI | LocalAI | Msty | LibreChat | TextGen | mistral.rs | llamafile | Lemonade | Cherry Studio |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Licença de código aberto | ✓ Apache-2.0 | ? | ? | ✓ Apache-2.0 | ? | ✓ MIT | ✓ AGPL-3.0 | ✓ MIT | ~ custom | ? | ? | ✓ MIT | ✓ AGPL-3.0 | ✓ MIT | ? | ✓ | ~ AGPL-3.0 |
+| Motor de inferência próprio (não llama.cpp) | ✓ | ✗ | ~ | ✗ | ✗ | — | ✗ | — | — | ~ | ✗ | — | ~ | ✓ | ✗ | ✗ | — |
+| Aplicação de secretária para utilizadores comuns | ✓ | ✓ | ✓ | ✓ | ✓ | ~ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✗ | ~ | ✓ | ✓ |
+| Aceleração por placa gráfica no uso diário | ~ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | ✓ | ~ | — | ? | ✓ | ✓ | ✓ | — |
+| Servidor ao estilo OpenAI | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | ✓ | ✓ | — | ✓ | ✓ | ? | ✓ | ? |
+| Servidor ao estilo Anthropic | ✓ | ✓ | ✓ | ? | ? | ? | ? | ? | ? | ✓ | ✓ | — | ? | ✓ | ? | ✓ | ? |
+| Conversar com os seus documentos | ~ | ✓ | ? | ? | ✓ | ~ | ? | ✓ | ✓ | ? | ✓ | ✓ | ? | ? | ? | ~ | ✓ |
+| Citações verificadas palavra a palavra ao escrever | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| Ferramentas MCP | ✗ | ✓ | ? | ✓ | ? | ~ | ✓ | ✓ | ✓ | ✓ | ? | ✓ | ✓ | ✓ | ? | ✓ | ✓ |
+| Vários computadores partilham um modelo | ✓ | ✓ | ? | ? | ? | ✓ | ? | ? | ? | ✓ | ? | — | ? | ? | ? | ? | — |
+| Entrada de imagens | ✓ | ✓ | ✓ | ? | ? | ✓ | ✓ | ✓ | ? | ✓ | ? | ? | ✓ | ? | ? | ? | ? |
+| Voz para texto | ✓ | ? | ✓ | ? | ? | ? | ? | ✓ | ✓ | ✓ | ? | ✓ | ~ | ? | ✓ | ✓ | ? |
+| Geração de imagens | ✗ | ? | ? | ? | ? | ? | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ? | ? | ~ | ✓ |
+| Descodificação especulativa | ~ | ✓ | ✓ | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ✓ | ? | ? | ? |
+| Estado de uma pergunta longa guardado em disco | ✓ | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? |
+| Modo reproduzível com recibos | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| Aplicação em muitas línguas | ✓ 27 | ? | ? | ? | ✓ 15 | ? | ? | ~ | ? | ~ | ? | ✓ | ? | ? | ? | ? | ? |
+| Chamada de ferramentas (funções) | ? | ✓ | ✓ | ? | ? | ✓ | ? | ? | ? | ? | ? | ✓ | ✓ | ✓ | ? | ? | ? |
+| Saída estruturada (JSON schema, gramáticas) | ✓ | ✓ | ✓ | ? | ? | ✓ | ? | ? | ? | ? | ? | ? | ? | ? | ✓ | ? | ? |
+| Embeddings (vetores de texto) | ✓ | ✓ | ✓ | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ✓ | ? | ? |
+| Pesquisa na web | ✗ | ? | ~ | ? | ? | ? | ? | ✓ | ? | ? | ? | ✓ | ✓ | ✓ | ? | ? | ✓ |
+| Execução de código ou agentes | ✗ | ? | ? | ? | ? | ? | ? | ✓ | ✓ | ? | ? | ✓ | ? | ~ | ? | ? | ✓ |
+| Vários utilizadores com funções | ✗ | ? | ? | ? | ? | ? | ? | ~ | ? | ? | ? | ✓ | ~ | ? | ? | ? | ~ |
+| Síntese de voz | ✗ | ? | ? | ? | ? | ? | ? | ✓ | ? | ? | ? | ? | ~ | ? | ? | ✓ | ✓ |
+| Suporte a NPU | ✗ | ? | ? | ? | ? | ✓ | ? | ? | ? | ? | ? | ? | ? | ? | ? | ✓ | ? |
+| Linha de comandos / modo sem interface | ✓ | ✓ | ✓ | ? | ? | ✓ | ? | ? | ? | ? | ? | ? | ? | ✓ | ✓ | ✓ | ? |
+| Totalmente offline, sem telemetria | ✓ | ✓ | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ✓ | ? | ? | ? | ? |
+| Também pode usar modelos na nuvem | ✗ | ? | ? | ? | ? | ? | ? | ✓ | ? | ? | ? | ✓ | ? | ? | ? | ? | ✓ |
+| Portátil, sem instalação | ✓ | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ✓ | ? | ✓ | ? | ? |
+| Docker / instalação em servidor | ✗ | ? | ? | ? | ? | ? | ? | ✓ | ? | ? | ? | ✓ | ✓ | ✓ | ? | ? | ? |
+| Mostra o «raciocínio» do modelo | ✓ | ✓ | ✓ | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? |
+| Ajuste fino (LoRA) na aplicação | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ✓ | ? | ? | ? | ? |
+| Catálogo de modelos e transferência integrados | ✓ | ✓ | ✓ | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ✓ | ? |
+| Última versão vista | 0.1.0-alpha.27 | 0.4.26 | 0.40.19 | 0.8.8 | 3.10.0 | b11414 | 1.123.1 | 1.20.0 | 0.13.4 | 4.11.0 | 2.9.6 | 0.8.9 | 4.9 | 0.9.1 | 0.10.4 | 2026.45.3 | 1.9.6 |
 
 ✓ documentado · ~ em parte ou só através de outro programa · ✗ não encontrado na documentação consultada (não prova que não exista) · ? não verificado nesta atualização · — não aplicável (usa outro motor).
 
@@ -47,3 +63,17 @@ O Colibri Companion é jovem (alfa). Ollama, LM Studio, llama.cpp e Jan têm mui
 - https://localai.io/basics/news/
 - https://msty.ai/resources/changelog/studio/
 - https://msty.ai/studio/pricing
+- https://docs.ollama.com/api/anthropic-compatibility.md
+- https://docs.ollama.com/web-search
+- https://lmstudio.ai/docs/app
+- https://github.com/oobabooga/textgen
+- https://www.librechat.ai/changelog/v0.8.9
+- https://enterprisedna.co/directories/open-source/librechat
+- https://docs.rs/crate/mistralrs-cli/latest/source/README.md
+- https://phoronix.com/news/Llamafile-0.10.4
+- https://phoronix.com/news/Lemonade-2026.45.3
+- https://phoronix.com/news/amd-lemonade-10.7-released
+- https://github.com/cherryhq/cherry-studio
+- https://codersera.com/blog/install-and-run-cherry-studio-on-linux-ubuntu-a-complete-guide/
+- https://github.com/mintplex-labs/anything-llm
+- https://docs.anythingllm.com/installation-desktop/overview

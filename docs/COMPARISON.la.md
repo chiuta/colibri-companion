@@ -4,26 +4,42 @@ Ubi Colibri Companion et machina eius corbul stent iuxta programmata quibus mode
 
 ## Tabula
 
-| Functio | Colibri Companion | LM Studio | Ollama | Jan | GPT4All | llama.cpp | KoboldCpp | AnythingLLM | Open WebUI | LocalAI | Msty |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Licentia fontis aperti | ✓ Apache-2.0 | ? | ? | ✓ Apache-2.0 | ? | ? | ✓ AGPL-3.0 | ✓ MIT | ~ custom | ? | ? |
-| Machina inferentiae propria (non llama.cpp) | ✓ | ✗ | ~ | ✗ | ✗ | — | ✗ | — | — | ~ | ✗ |
-| Applicatio mensae pro usoribus communibus | ✓ | ✓ | ✓ | ✓ | ✓ | ~ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Acceleratio tabulae graphicae in usu cotidiano | ~ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | ✓ | ~ |
-| Servitor more OpenAI | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | ✓ | ✓ |
-| Servitor more Anthropic | ✓ | ✓ | ? | ? | ? | ? | ? | ? | ? | ✓ | ✓ |
-| Colloquium cum propriis documentis | ~ | ✓ | ? | ? | ✓ | ~ | ? | ✓ | ✓ | ? | ✓ |
-| Citationes verbum ex verbo probatae dum scribitur | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
-| Instrumenta MCP | ✗ | ✓ | ? | ✓ | ? | ~ | ✓ | ✓ | ✓ | ✓ | ? |
-| Plura computatra unum modellum communicant | ✓ | ✓ | ? | ? | ? | ? | ? | ? | ? | ✓ | ? |
-| Imaginum ingressus | ✓ | ✓ | ? | ? | ? | ✓ | ✓ | ✓ | ? | ✓ | ? |
-| Vox in textum | ✓ | ? | ✓ | ? | ? | ? | ? | ✓ | ✓ | ✓ | ? |
-| Generatio imaginum | ✗ | ? | ? | ? | ? | ? | ✓ | ? | ? | ✓ | ✓ |
-| Decodificatio speculativa | ~ | ✓ | ✓ | ? | ? | ? | ? | ? | ? | ? | ? |
-| Status longae quaestionis in disco servatus | ✓ | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? |
-| Modus repetibilis cum apochis | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
-| Applicatio multis linguis | ✓ 27 | ? | ? | ? | ✓ 15 | ? | ? | ~ | ? | ~ | ? |
-| Ultima versio visa | 0.1.0-alpha.27 | 0.4.26 | 0.40.19 | 0.8.8 | 3.10.0 | b11414 | 1.123.1 | 1.20.0 | 0.13.4 | 4.11.0 | 2.9.6 |
+| Functio | Colibri Companion | LM Studio | Ollama | Jan | GPT4All | llama.cpp | KoboldCpp | AnythingLLM | Open WebUI | LocalAI | Msty | LibreChat | TextGen | mistral.rs | llamafile | Lemonade | Cherry Studio |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Licentia fontis aperti | ✓ Apache-2.0 | ? | ? | ✓ Apache-2.0 | ? | ✓ MIT | ✓ AGPL-3.0 | ✓ MIT | ~ custom | ? | ? | ✓ MIT | ✓ AGPL-3.0 | ✓ MIT | ? | ✓ | ~ AGPL-3.0 |
+| Machina inferentiae propria (non llama.cpp) | ✓ | ✗ | ~ | ✗ | ✗ | — | ✗ | — | — | ~ | ✗ | — | ~ | ✓ | ✗ | ✗ | — |
+| Applicatio mensae pro usoribus communibus | ✓ | ✓ | ✓ | ✓ | ✓ | ~ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✗ | ~ | ✓ | ✓ |
+| Acceleratio tabulae graphicae in usu cotidiano | ~ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | ✓ | ~ | — | ? | ✓ | ✓ | ✓ | — |
+| Servitor more OpenAI | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | ✓ | ✓ | — | ✓ | ✓ | ? | ✓ | ? |
+| Servitor more Anthropic | ✓ | ✓ | ✓ | ? | ? | ? | ? | ? | ? | ✓ | ✓ | — | ? | ✓ | ? | ✓ | ? |
+| Colloquium cum propriis documentis | ~ | ✓ | ? | ? | ✓ | ~ | ? | ✓ | ✓ | ? | ✓ | ✓ | ? | ? | ? | ~ | ✓ |
+| Citationes verbum ex verbo probatae dum scribitur | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| Instrumenta MCP | ✗ | ✓ | ? | ✓ | ? | ~ | ✓ | ✓ | ✓ | ✓ | ? | ✓ | ✓ | ✓ | ? | ✓ | ✓ |
+| Plura computatra unum modellum communicant | ✓ | ✓ | ? | ? | ? | ✓ | ? | ? | ? | ✓ | ? | — | ? | ? | ? | ? | — |
+| Imaginum ingressus | ✓ | ✓ | ✓ | ? | ? | ✓ | ✓ | ✓ | ? | ✓ | ? | ? | ✓ | ? | ? | ? | ? |
+| Vox in textum | ✓ | ? | ✓ | ? | ? | ? | ? | ✓ | ✓ | ✓ | ? | ✓ | ~ | ? | ✓ | ✓ | ? |
+| Generatio imaginum | ✗ | ? | ? | ? | ? | ? | ✓ | ? | ? | ✓ | ✓ | ✓ | ✓ | ? | ? | ~ | ✓ |
+| Decodificatio speculativa | ~ | ✓ | ✓ | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ✓ | ? | ? | ? |
+| Status longae quaestionis in disco servatus | ✓ | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? |
+| Modus repetibilis cum apochis | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| Applicatio multis linguis | ✓ 27 | ? | ? | ? | ✓ 15 | ? | ? | ~ | ? | ~ | ? | ✓ | ? | ? | ? | ? | ? |
+| Vocatio instrumentorum (functionum) | ? | ✓ | ✓ | ? | ? | ✓ | ? | ? | ? | ? | ? | ✓ | ✓ | ✓ | ? | ? | ? |
+| Exitus structus (schema JSON, grammaticae) | ✓ | ✓ | ✓ | ? | ? | ✓ | ? | ? | ? | ? | ? | ? | ? | ? | ✓ | ? | ? |
+| Embeddings (vectores textus) | ✓ | ✓ | ✓ | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ✓ | ? | ? |
+| Quaestio in rete | ✗ | ? | ~ | ? | ? | ? | ? | ✓ | ? | ? | ? | ✓ | ✓ | ✓ | ? | ? | ✓ |
+| Codicis exsecutio vel agentes | ✗ | ? | ? | ? | ? | ? | ? | ✓ | ✓ | ? | ? | ✓ | ? | ~ | ? | ? | ✓ |
+| Plures usores cum muneribus | ✗ | ? | ? | ? | ? | ? | ? | ~ | ? | ? | ? | ✓ | ~ | ? | ? | ? | ~ |
+| Textus in vocem | ✗ | ? | ? | ? | ? | ? | ? | ✓ | ? | ? | ? | ? | ~ | ? | ? | ✓ | ✓ |
+| Auxilium NPU | ✗ | ? | ? | ? | ? | ✓ | ? | ? | ? | ? | ? | ? | ? | ? | ? | ✓ | ? |
+| Linea mandatorum / modus sine interfacie | ✓ | ✓ | ✓ | ? | ? | ✓ | ? | ? | ? | ? | ? | ? | ? | ✓ | ✓ | ✓ | ? |
+| Omnino sine rete, sine telemetria | ✓ | ✓ | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ✓ | ? | ? | ? | ? |
+| Potest etiam exemplaribus in nube uti | ✗ | ? | ? | ? | ? | ? | ? | ✓ | ? | ? | ? | ✓ | ? | ? | ? | ? | ✓ |
+| Portabile, sine installatione | ✓ | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ✓ | ? | ✓ | ? | ? |
+| Docker / positio in servitore | ✗ | ? | ? | ? | ? | ? | ? | ✓ | ? | ? | ? | ✓ | ✓ | ✓ | ? | ? | ? |
+| Monstrat „cogitationem” exemplaris | ✓ | ✓ | ✓ | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? |
+| Accuratio (LoRA) in applicatione | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ✓ | ? | ? | ? | ? |
+| Catalogus exemplarum et depositio inserta | ✓ | ✓ | ✓ | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ✓ | ? |
+| Ultima versio visa | 0.1.0-alpha.27 | 0.4.26 | 0.40.19 | 0.8.8 | 3.10.0 | b11414 | 1.123.1 | 1.20.0 | 0.13.4 | 4.11.0 | 2.9.6 | 0.8.9 | 4.9 | 0.9.1 | 0.10.4 | 2026.45.3 | 1.9.6 |
 
 ✓ documentatum · ~ ex parte vel tantum per aliud programma · ✗ non inventum in documentis probatis (non probat deesse) · ? in hac renovatione non probatum · — non applicabile (aliam machinam adhibet).
 
@@ -47,3 +63,17 @@ Colibri Companion iuvenis est (alpha). Ollama, LM Studio, llama.cpp et Jan multo
 - https://localai.io/basics/news/
 - https://msty.ai/resources/changelog/studio/
 - https://msty.ai/studio/pricing
+- https://docs.ollama.com/api/anthropic-compatibility.md
+- https://docs.ollama.com/web-search
+- https://lmstudio.ai/docs/app
+- https://github.com/oobabooga/textgen
+- https://www.librechat.ai/changelog/v0.8.9
+- https://enterprisedna.co/directories/open-source/librechat
+- https://docs.rs/crate/mistralrs-cli/latest/source/README.md
+- https://phoronix.com/news/Llamafile-0.10.4
+- https://phoronix.com/news/Lemonade-2026.45.3
+- https://phoronix.com/news/amd-lemonade-10.7-released
+- https://github.com/cherryhq/cherry-studio
+- https://codersera.com/blog/install-and-run-cherry-studio-on-linux-ubuntu-a-complete-guide/
+- https://github.com/mintplex-labs/anything-llm
+- https://docs.anythingllm.com/installation-desktop/overview
