@@ -69,12 +69,25 @@ impl CompanionApp {
             .unwrap_or(16.0);
         // the file may take at most this much of the memory: the rest is for the context and the system
         let budget = (ram.max(4.0) * 0.45 * 1e9) as u64;
+        // the biggest NVIDIA card's memory, less a share for the context: a file that fits there runs
+        // from the card, much faster than one that has to be shared with the processor
+        let card = self
+            .hardware
+            .ready()
+            .and_then(|h| {
+                h.nvidia
+                    .iter()
+                    .map(|c| c.vram_gb)
+                    .filter(|v| v.is_finite() && *v > 0.0)
+                    .reduce(f64::max)
+            })
+            .map_or(0, |v| (v * 0.85 * 1e9) as u64);
         self.start_repo_download(
             repo,
             &[],
             (m.size_gb * 1e9) as u64,
             false,
-            Some((lm::GGUF_PREFERENCE, budget)),
+            Some((lm::GGUF_PREFERENCE, budget, card)),
         );
     }
 

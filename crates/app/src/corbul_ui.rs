@@ -157,7 +157,7 @@ impl CompanionApp {
         files: &'static [&'static str],
         size_bytes: u64,
         with_config: bool,
-        pick: Option<(&'static [&'static str], u64)>,
+        pick: Option<(&'static [&'static str], u64, u64)>,
     ) {
         if self.corbul_dl.is_some() {
             return;

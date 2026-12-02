@@ -82,9 +82,16 @@ if pick:
                 if q not in found or size > found[q][1]:
                     found[q] = (path, size)
     chosen = None
-    for q in pick["prefs"]:
-        if q in found and 0 < found[q][1] <= int(pick["max"]):
-            chosen = found[q][0]
+    # first what fits the graphics card (the model then runs from the card's own memory), then what
+    # fits the memory budget; the first of the preference list that fits wins in each round
+    for limit_q in (int(pick.get("card") or 0), int(pick["max"])):
+        if limit_q <= 0:
+            continue
+        for q in pick["prefs"]:
+            if q in found and 0 < found[q][1] <= min(limit_q, int(pick["max"])):
+                chosen = found[q][0]
+                break
+        if chosen:
             break
     if chosen is None:
         if found:
@@ -318,7 +325,10 @@ pub struct Job<'a> {
     pub with_config: bool,
     /// No file is named: the best quantisation from this list (in order of preference, e.g.
     /// `Q8_0`, `Q6_K`) whose file is at most this many bytes is chosen from the repository listing.
-    pub pick: Option<(&'a [&'a str], u64)>,
+    /// The third figure is the memory of the graphics card (0 = unknown or none): a quantisation that
+    /// fits there is preferred, because a model that fits whole in the card is the one that runs fast;
+    /// when none does, the choice falls back to the first figure.
+    pub pick: Option<(&'a [&'a str], u64, u64)>,
 }
 
 /// Stops the download and anything it started. The half-written file stays, so a later
@@ -381,7 +391,7 @@ pub(crate) fn spawn_from(python: &PythonCmd, job: &Job, base: &str) -> io::Resul
     if job.pick.is_some() == !job.files.is_empty() || !job.files.iter().all(|f| valid_file(f)) {
         return Err(bad("a file name is not valid"));
     }
-    if let Some((prefs, _)) = job.pick
+    if let Some((prefs, _, _)) = job.pick
         && (prefs.is_empty()
             || !prefs
                 .iter()
@@ -406,7 +416,7 @@ pub(crate) fn spawn_from(python: &PythonCmd, job: &Job, base: &str) -> io::Resul
         "extras": job.with_config,
         "limit": limit,
         "total": job.total_hint,
-        "pick": job.pick.map(|(prefs, max)| serde_json::json!({ "prefs": prefs, "max": max })),
+        "pick": job.pick.map(|(prefs, max, card)| serde_json::json!({ "prefs": prefs, "max": max, "card": card })),
     });
     let mut c = python.command();
     c.args(["-I", "-c", SCRIPT, &cfg.to_string()]);
@@ -1011,7 +1021,7 @@ mod tests {
             }
         });
         let prefs: &[&str] = &["Q8_0", "Q6_K", "Q4_K_M"];
-        let run = |max: u64, tag: &str| {
+        let run_c = |max: u64, card: u64, tag: &str| {
             let dest = std::env::temp_dir().join(format!("cc-pick-{}-{tag}", std::process::id()));
             let _ = std::fs::remove_dir_all(&dest);
             let job = Job {
@@ -1020,7 +1030,7 @@ mod tests {
                 dest: &dest,
                 total_hint: max,
                 with_config: false,
-                pick: Some((prefs, max)),
+                pick: Some((prefs, max, card)),
             };
             let mut child = spawn_from(&py, &job, &base).unwrap();
             let mut out = String::new();
@@ -1049,6 +1059,13 @@ mod tests {
             let _ = std::fs::remove_dir_all(&dest);
             (ok, got, err)
         };
+        let run = |max: u64, tag: &str| run_c(max, 0, tag);
+        // the card holds only the 2000-byte file: it wins over the bigger one the memory would take
+        let (ok_c, got_c, err_c) = run_c(5000, 2500, "card");
+        assert!(ok_c && got_c == ["M-Q6_K.gguf"], "{got_c:?} {err_c}");
+        // nothing fits the card: the memory budget decides as before
+        let (ok_c, got_c, err_c) = run_c(5000, 500, "card2");
+        assert!(ok_c && got_c == ["M-Q8_0.gguf"], "{got_c:?} {err_c}");
         let (ok, got, err) = run(5000, "a");
         assert!(ok && got == ["M-Q8_0.gguf"], "{got:?} {err}");
         let (ok, got, err) = run(2500, "b");
@@ -1067,7 +1084,7 @@ mod tests {
             dest: &std::env::temp_dir().join("never-made-2"),
             total_hint: 1,
             with_config: false,
-            pick: Some((prefs, 1)),
+            pick: Some((prefs, 1, 0)),
         };
         assert!(spawn_from(&py, &both, &base).is_err());
         stop.store(true, std::sync::atomic::Ordering::SeqCst);
