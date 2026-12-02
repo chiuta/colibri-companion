@@ -5,8 +5,8 @@
 //! tokenizer inside the GGUF), sampling with --temperature, --top-k, --top-p, --seed, --max-tokens.
 //! What does not: the chat template (the text is continued as plain text, chat keeps the recurrent
 //! state between turns), structured output, speculative decoding, receipts, sessions, KV policies,
-//! layer streaming, the mesh, `serve`, and MLA / DeepSeek models (the engine has the attention
-//! variant but not the whole model). Native RWKV checkpoints that ship a word-list vocabulary instead
+//! layer streaming and the mesh. MLA / DeepSeek models do run here (own model); `serve` for these
+//! families is `famserve`. Native RWKV checkpoints that ship a word-list vocabulary instead
 //! of `tokenizer.json` cannot be tokenised here.
 use crate::args::Args;
 use crate::load::{Source, resolve};

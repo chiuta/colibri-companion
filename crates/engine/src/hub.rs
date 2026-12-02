@@ -592,7 +592,8 @@ impl Default for Select {
             format: Format::Auto,
             quants: [
                 "Q4_K_M", "Q5_K_M", "Q8_0", "Q6_K", "Q4_K_S", "Q5_K_S", "Q4_0", "Q3_K_M", "IQ4_XS",
-                "F16", "BF16",
+                "IQ3_M", "IQ3_S", "IQ3_XXS", "IQ2_M", "IQ2_S", "IQ2_XS", "IQ2_XXS", "IQ1_M",
+                "IQ1_S", "F16", "BF16",
             ]
             .iter()
             .map(|s| s.to_string())

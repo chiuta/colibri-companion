@@ -47,6 +47,8 @@ pub mod hw;
 pub mod hybrid;
 pub mod hybrid2;
 pub mod imageio;
+pub mod iqgrids;
+pub mod iqquant;
 pub mod kvfit;
 pub mod kvmap;
 pub mod kvpolicy;

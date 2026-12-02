@@ -383,6 +383,13 @@ pub fn dtype_id(t: DType) -> Result<u32, WriteError> {
         DType::IQ4NL => 20,
         DType::IQ4XS => 23,
         DType::MXFP4 => 39,
+        DType::IQ2XXS => 16,
+        DType::IQ2XS => 17,
+        DType::IQ3XXS => 18,
+        DType::IQ1S => 19,
+        DType::IQ3S => 21,
+        DType::IQ2S => 22,
+        DType::IQ1M => 29,
         DType::BF16 => 30,
         DType::Other(n) => return invalid(format!("cannot write unknown tensor type {n}")),
     })

@@ -156,6 +156,13 @@ impl Unp {
                     self.q[j + 16] = crate::quant::KVALUES_MXFP4[(b[1 + j] >> 4) as usize];
                 }
             }
+            t if crate::iqquant::is_iq(t) => {
+                let (gs, d) = crate::iqquant::unpack(t, b, &mut self.q, &mut self.sc);
+                self.gs = gs;
+                self.d = d;
+                self.dmin = 0.0;
+                self.mn = [0; 16];
+            }
             DType::IQ4XS => {
                 self.gs = 32;
                 self.d = rd16(b, 0);

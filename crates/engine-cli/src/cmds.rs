@@ -1363,9 +1363,14 @@ pub const CAPABILITIES: &[(&str, &str, &str)] = &[
         "generate and chat through the family loader: plain-text continuation (no chat template), temperature/top-k/top-p only, no serve; native RWKV word-list vocabularies need a tokenizer.json; unverified on real checkpoints",
     ),
     (
-        "MLA / DeepSeek",
-        "no",
-        "the attention variant exists in the engine library, the whole model is not assembled; corbul refuses it with a message",
+        "MLA / DeepSeek-V2/V3, Kimi-K2",
+        "yes",
+        "own model from a .gguf (architecture deepseek2) or a safetensors folder: absorbed latent attention, dense first layers, shared + routed experts kept quantised; generate, chat and serve go through the family loader (no tool calls or structured output there); checked on small synthetic models, not compared with a real DeepSeek file",
+    ),
+    (
+        "i-quants IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S",
+        "yes",
+        "read from .gguf like the other block formats (integer matrix product and plain decoding); matched against the reference decoder on test blocks, not on a real model; writing them is not supported",
     ),
     (
         "LoRA adapters",

@@ -23,6 +23,14 @@ pub enum DType {
     IQ4XS,
     /// Microscaling 4-bit float (e2m1 values, power-of-two scale per 32), as in gpt-oss files.
     MXFP4,
+    /// The i-quant families (see `iqquant`): 1.5 to 3.4 bits per weight, read only.
+    IQ2XXS,
+    IQ2XS,
+    IQ2S,
+    IQ3XXS,
+    IQ3S,
+    IQ1S,
+    IQ1M,
     /// A type this build does not know; carries the raw id.
     Other(u32),
 }
@@ -43,6 +51,13 @@ impl DType {
             13 => DType::Q5K,
             14 => DType::Q6K,
             15 => DType::Q8K,
+            16 => DType::IQ2XXS,
+            17 => DType::IQ2XS,
+            18 => DType::IQ3XXS,
+            19 => DType::IQ1S,
+            21 => DType::IQ3S,
+            22 => DType::IQ2S,
+            29 => DType::IQ1M,
             20 => DType::IQ4NL,
             23 => DType::IQ4XS,
             39 => DType::MXFP4,
@@ -69,6 +84,13 @@ impl DType {
             DType::IQ4NL => (32, 18),
             DType::IQ4XS => (256, 136),
             DType::MXFP4 => (32, 17),
+            DType::IQ2XXS => (256, 66),
+            DType::IQ2XS => (256, 74),
+            DType::IQ2S => (256, 82),
+            DType::IQ3XXS => (256, 98),
+            DType::IQ3S => (256, 110),
+            DType::IQ1S => (256, 50),
+            DType::IQ1M => (256, 56),
             DType::Other(_) => return None,
         })
     }
@@ -101,6 +123,13 @@ impl DType {
                 | DType::IQ4NL
                 | DType::IQ4XS
                 | DType::MXFP4
+                | DType::IQ2XXS
+                | DType::IQ2XS
+                | DType::IQ2S
+                | DType::IQ3XXS
+                | DType::IQ3S
+                | DType::IQ1S
+                | DType::IQ1M
         )
     }
 }
@@ -289,6 +318,12 @@ pub fn dequantize(t: DType, src: &[u8], n: usize, out: &mut Vec<f32>) -> Result<
                 for j in 0..16 {
                     out.push(d * KVALUES_IQ4NL[(b[2 + j] >> 4) as usize] as f32);
                 }
+            }
+        }
+        t if crate::iqquant::is_iq(t) => {
+            let bs = t.geometry().map_or(1, |g| g.1);
+            for b in src[..need].chunks_exact(bs) {
+                crate::iqquant::dequant_block(t, b, out);
             }
         }
         DType::MXFP4 => {
