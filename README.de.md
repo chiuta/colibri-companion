@@ -2,7 +2,7 @@
 
 [English](README.md) · [Română](README.ro.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Português](README.pt.md) · **Deutsch** · [Magyar](README.hu.md)
 
-**Website: https://colibri-companion.chiuta.ro** — Download, Video-Anleitungen, Hilfe.
+**Website: https://colibri-companion.chiuta.ro** — Download, Video-Anleitungen, Hilfe. Außerdem: ein Vergleich mit anderen lokalen KI-Anwendungen und ein Folienmodus (Schaltfläche **Folien**).
 
 🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
 

@@ -2,7 +2,7 @@
 
 [English](README.md) · [Română](README.ro.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Magyar](README.hu.md) · **Български**
 
-**Уебсайт: https://colibri-companion.chiuta.ro** — изтегляне, видеоуроци, помощ.
+**Уебсайт: https://colibri-companion.chiuta.ro** — изтегляне, видеоуроци, помощ. Освен това: сравнение с други приложения за локален ИИ и режим на слайдове (бутонът **Слайдове**).
 
 🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
 

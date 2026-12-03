@@ -2,7 +2,7 @@
 
 [English](README.md) · [Română](README.ro.md) · **Français** · [Italiano](README.it.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Magyar](README.hu.md)
 
-**Site web : https://colibri-companion.chiuta.ro** — téléchargement, tutoriels vidéo, aide.
+**Site web : https://colibri-companion.chiuta.ro** — téléchargement, tutoriels vidéo, aide. Aussi : une comparaison avec d'autres applications d'IA locale et un mode diapositives (bouton **Diapositives**).
 
 🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
 

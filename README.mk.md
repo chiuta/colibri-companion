@@ -2,7 +2,7 @@
 
 [English](README.md) · [Română](README.ro.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Magyar](README.hu.md) · **Македонски**
 
-**Веб-страница: https://colibri-companion.chiuta.ro** — преземање, видео упатства, помош.
+**Веб-страница: https://colibri-companion.chiuta.ro** — преземање, видео упатства, помош. Дополнително: споредба со други апликации за локална ВИ и режим на слајдови (копчето **Слајдови**).
 
 🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
 

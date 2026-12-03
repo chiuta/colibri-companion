@@ -2,7 +2,7 @@
 
 [English](README.md) · [Română](README.ro.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Magyar](README.hu.md) · **Русиньскый**
 
-**Веб-сторінка: https://colibri-companion.chiuta.ro** — звантажіня, відео-туторіалы, поміч.
+**Веб-сторінка: https://colibri-companion.chiuta.ro** — звантажіня, відео-туторіалы, поміч. Таксамо: порівнаня з другыма додатками локалного ШІ і режім слайдів (кнопка **Слайды**).
 
 🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
 

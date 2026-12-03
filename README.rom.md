@@ -2,7 +2,7 @@
 
 [English](README.md) · [Română](README.ro.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Magyar](README.hu.md) · **Romani**
 
-**Website: https://colibri-companion.chiuta.ro** — ladinipen, video tutorialurja, ažutor.
+**Website: https://colibri-companion.chiuta.ro** — ladinipen, video tutorialurja, ažutor. Vi: paluvipen le aver aplikaciencar e lokale IA thaj slajdoskero modo (butoni **Slajdura**).
 
 🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
 

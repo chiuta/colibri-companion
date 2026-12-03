@@ -2,7 +2,7 @@
 
 [English](README.md) · [Română](README.ro.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Magyar](README.hu.md) · **Shqip**
 
-**Faqja e internetit: https://colibri-companion.chiuta.ro** — shkarkim, video-udhëzues, ndihmë.
+**Faqja e internetit: https://colibri-companion.chiuta.ro** — shkarkim, video-udhëzues, ndihmë. Gjithashtu: një krahasim me aplikacione të tjera të IA-së lokale dhe një mënyrë diapozitivësh (butoni **Diapozitivë**).
 
 🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
 

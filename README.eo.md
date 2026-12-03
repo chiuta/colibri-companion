@@ -2,7 +2,7 @@
 
 [English](README.md) · [Română](README.ro.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Magyar](README.hu.md) · **Esperanto**
 
-**Retejo: https://colibri-companion.chiuta.ro** — elŝuto, videaj lerniloj, helpo.
+**Retejo: https://colibri-companion.chiuta.ro** — elŝuto, videaj lerniloj, helpo. Ankaŭ: komparo kun aliaj lokaj AI-aplikaĵoj kaj bilda reĝimo (butono **Bildoj**).
 
 🌐 **27:** Română · English · Français · Italiano · Español · Português · Deutsch · Magyar · Shqip · Български · Hrvatski · Čeština · Ελληνικά · Македонски · Polski · Romani čhib · Русский · Русиньскый · Српски · Slovenčina · Qırımtatarca · Türkçe · Українська · Esperanto · Latina · Հայերեն · ייִדיש
 
