@@ -58,4 +58,10 @@ window.I18N=window.I18N||{};window.I18N["sk"]={"nav_steps": "Ako to funguje", "n
 "cmp_r72":"Modely so zmesou expertov",
 "cmp_r73":"Administračný panel pre tímy",
 "cmp_r74":"Nasadenie Kubernetes / Helm",
-"cmp_r75":"Hlasové API v reálnom čase", "cb_note": "Rýchlosti sú odhady; nič nebolo zmerané testom výkonu. Zoznam príkazov a všetky obmedzenia sú v docs/engine (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); obmedzenia programu, ktorý máte, zobrazíte príkazom corbul capabilities.", "cb_link": "Prečítať dokumentáciu motora"};
+"cmp_r75":"Hlasové API v reálnom čase",
+"sl_on":"Snímky",
+"sl_off":"Zavrieť snímky",
+"sl_prev":"Späť",
+"sl_next":"Ďalej",
+"sl_toc":"Obsah",
+"sl_fs":"Celá obrazovka", "cb_note": "Rýchlosti sú odhady; nič nebolo zmerané testom výkonu. Zoznam príkazov a všetky obmedzenia sú v docs/engine (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); obmedzenia programu, ktorý máte, zobrazíte príkazom corbul capabilities.", "cb_link": "Prečítať dokumentáciu motora"};

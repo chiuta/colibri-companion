@@ -930,6 +930,54 @@ dialog img{border-radius:14px;width:100%}
   body{font-size:16px}
   .btn{width:100%;justify-content:center}
 }
+/* slide mode */
+.slbtn{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:7px 14px;font:600 14px Inter,sans-serif;cursor:pointer;flex:none}
+.slbtn svg,.dk-ic svg,.dk-arr svg{width:18px;height:18px;flex:none}
+html.dk-on{overflow:hidden}
+.deck[hidden]{display:none}
+.deck{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;background:#0b1f1b;color:var(--ink);outline:0}
+.dk-top,.dk-bot{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#053c33;color:#fff;flex:none}
+.dk-ttl{flex:1;min-width:0;font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.dk-cnt{font-variant-numeric:tabular-nums;font-size:14px;opacity:.85;white-space:nowrap}
+.dk-ic,.dk-arr{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:8px 14px;font:600 14px Inter,sans-serif;cursor:pointer;flex:none}
+.dk-arr:disabled{opacity:.35;cursor:default}
+.slbtn:focus-visible,.dk-ic:focus-visible,.dk-arr:focus-visible,.dk-nav button:focus-visible{outline:3px solid #ffd479;outline-offset:2px}
+.dk-prog{flex:1;height:6px;background:rgba(255,255,255,.2);border-radius:99px;overflow:hidden}
+.dk-prog i{display:block;height:100%;width:0;background:#7fe3cf;transition:width .25s}
+.dk-body{flex:1;min-height:0;display:flex;position:relative}
+.dk-nav{width:min(320px,86vw);flex:none;background:#fff;overflow:auto;border-inline-end:1px solid var(--line);padding:10px}
+.dk-nav[hidden]{display:none}
+.dk-nav ul{list-style:none;margin:0;padding:0}
+.dk-nav button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:start;background:transparent;border:0;border-radius:10px;padding:9px 12px;font:600 14px Inter,sans-serif;color:var(--ink);cursor:pointer}
+.dk-nav li.sub button{font-weight:500;padding-inline-start:26px;color:var(--muted)}
+.dk-nav button:hover{background:#eef6f3}
+.dk-nav button[aria-current]{background:#e3f3ee;color:#0b6b5c}
+.dk-nav button span{opacity:.6;font-variant-numeric:tabular-nums}
+.dk-stage{flex:1;min-width:0;overflow:auto;background:var(--bg)}
+.dk-slide{min-height:100%;display:flex;box-sizing:border-box;padding:20px 24px;animation:dkin .25s ease}
+@keyframes dkin{from{opacity:0}to{opacity:1}}
+.dk-slide.sl-hero,.dk-slide.sl-final,.dk-slide.sl-badges{padding:0}
+.dk-in{width:min(1120px,100%);margin:auto}
+.dk-slide.sl-hero .dk-in,.dk-slide.sl-final .dk-in,.dk-slide.sl-badges .dk-in{width:100%}
+.deck section{padding:0}
+.deck .badges{margin-top:0}
+.deck .hero{min-height:100%}
+.deck .sec-head{margin-bottom:24px}
+.deck .sec-head h2{font-size:clamp(26px,3.2vw,38px)}
+.dk-part{opacity:.55;font-size:.6em;font-weight:600}
+.dk-h2{font-size:clamp(20px,2.4vw,28px);text-align:center;margin:0 0 12px}
+.dk-vt{text-align:center;margin:0 0 14px}
+.deck .player video{width:100%;max-height:48vh}
+.deck .sid-shots .sec-head p{color:#b9ded4}
+.deck .cmpw{overflow:visible;margin-top:8px}
+.deck .cmp{min-width:0;width:100%}
+.deck .cmp th,.deck .cmp td{white-space:normal;padding:8px}
+.deck .cmp thead th{position:static}
+.deck .cmp tbody th{position:static;min-width:170px}
+.deck .vnote.dk-cap{margin:10px 0 0}
+@media (max-width:760px){.dk-nav{position:absolute;z-index:3;inset-block:0;inset-inline-start:0;box-shadow:var(--shadow)}}
+@media (max-width:700px){.dk-ic span,.dk-arr span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.dk-ic,.dk-arr{padding:9px}.dk-ttl{font-size:13px}}
+@media (max-width:560px){.slbtn span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.slbtn{padding:8px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}.frame{transform:none}}
 </style>
 </head>
@@ -1371,5 +1419,6 @@ var start=q||saved||nav; if(LANGS.indexOf(start)<0) start="en";
 cur=start; loadV(1); apply(start);
 })();
 </script>
+<script src="assets/slides.js"></script>
 </body>
 </html>

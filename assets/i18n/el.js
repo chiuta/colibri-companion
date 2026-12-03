@@ -254,6 +254,12 @@ window.I18N=window.I18N||{};window.I18N["el"]={
 "cmp_r73":"Πίνακας διαχείρισης για ομάδες",
 "cmp_r74":"Εγκατάσταση Kubernetes / Helm",
 "cmp_r75":"API φωνής σε πραγματικό χρόνο",
+"sl_on":"Διαφάνειες",
+"sl_off":"Κλείσιμο διαφανειών",
+"sl_prev":"Προηγούμενη",
+"sl_next":"Επόμενη",
+"sl_toc":"Περιεχόμενα",
+"sl_fs":"Πλήρης οθόνη",
 "cb_note":"Οι ταχύτητες είναι εκτιμήσεις· τίποτα δεν μετρήθηκε με benchmark. Η λίστα εντολών και κάθε όριο βρίσκονται στο docs/engine (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md)· εκτελέστε corbul capabilities για τα όρια του προγράμματος που έχετε.",
 "cb_link":"Διαβάστε την τεκμηρίωση της μηχανής"
 };

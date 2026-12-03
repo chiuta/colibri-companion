@@ -254,6 +254,12 @@ window.I18N=window.I18N||{};window.I18N["rue"]={
 "cmp_r73":"Адміністраторска панель про тімы",
 "cmp_r74":"Розгортаня Kubernetes / Helm",
 "cmp_r75":"Голосовый API в реалнім часї",
+"sl_on":"Слайды",
+"sl_off":"Заперти слайды",
+"sl_prev":"Назад",
+"sl_next":"Дале",
+"sl_toc":"Зміст",
+"sl_fs":"Цілый екран",
 "cb_note": "Скорости суть одгады; нич ся не бенчмаркувало. Список команд і кажде ограніченя суть в docs/engine (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); запусти corbul capabilities про ограніченя програма, котрый маш.",
 "cb_link": "Прочітай документацію двигуна"
 };

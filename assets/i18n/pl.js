@@ -58,4 +58,10 @@ window.I18N=window.I18N||{};window.I18N["pl"]={"nav_steps":"Jak to działa","nav
 "cmp_r72":"Modele mieszanki ekspertów",
 "cmp_r73":"Panel administracyjny dla zespołów",
 "cmp_r74":"Wdrożenie Kubernetes / Helm",
-"cmp_r75":"API głosowe w czasie rzeczywistym","cb_note":"Szybkości są szacunkami; niczego nie mierzono testami wydajności. Lista poleceń i wszystkie ograniczenia znajdują się w docs/engine (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); uruchom corbul capabilities, aby poznać ograniczenia posiadanego programu.","cb_link":"Przeczytaj dokumentację silnika"};
+"cmp_r75":"API głosowe w czasie rzeczywistym",
+"sl_on":"Slajdy",
+"sl_off":"Zamknij slajdy",
+"sl_prev":"Wstecz",
+"sl_next":"Dalej",
+"sl_toc":"Spis treści",
+"sl_fs":"Pełny ekran","cb_note":"Szybkości są szacunkami; niczego nie mierzono testami wydajności. Lista poleceń i wszystkie ograniczenia znajdują się w docs/engine (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); uruchom corbul capabilities, aby poznać ograniczenia posiadanego programu.","cb_link":"Przeczytaj dokumentację silnika"};

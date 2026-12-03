@@ -58,4 +58,10 @@ window.I18N=window.I18N||{};window.I18N["rom"]={"nav_steps": "Sar kerel buči", 
 "cmp_r72":"Modelia le misto e ekspertengo",
 "cmp_r73":"Admin-panelo vaš ekipe",
 "cmp_r74":"Kubernetes / Helm instalacia",
-"cmp_r75":"Glasoskero API ando čačo vaxt", "cb_note": "E sigipena si kalkulo; khanči ni sas benchmarkisardo. I lista le komandengiri thaj sa e limitura si ande docs/engine (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); startin corbul capabilities te dikhes e limitura le programoskere so si tut.", "cb_link": "Genes i dokumentacija le motoreskiri"};
+"cmp_r75":"Glasoskero API ando čačo vaxt",
+"sl_on":"Slajdura",
+"sl_off":"Phanda e slajdura",
+"sl_prev":"Pale",
+"sl_next":"Anglal",
+"sl_toc":"Andar",
+"sl_fs":"Bari ekrano", "cb_note": "E sigipena si kalkulo; khanči ni sas benchmarkisardo. I lista le komandengiri thaj sa e limitura si ande docs/engine (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); startin corbul capabilities te dikhes e limitura le programoskere so si tut.", "cb_link": "Genes i dokumentacija le motoreskiri"};

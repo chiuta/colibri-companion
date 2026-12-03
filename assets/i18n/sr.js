@@ -58,4 +58,10 @@ window.I18N=window.I18N||{};window.I18N["sr"]={"nav_steps": "Како функц
 "cmp_r72":"Модели са мешавином стручњака",
 "cmp_r73":"Администраторска табла за тимове",
 "cmp_r74":"Постављање на Kubernetes / Helm",
-"cmp_r75":"Гласовни API у реалном времену", "cb_note": "Брзине су процене; ништа није мерено. Списак команди и сва ограничења налазе се у docs/engine (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); покрените corbul capabilities да видите ограничења програма који имате.", "cb_link": "Прочитајте документацију мотора"};
+"cmp_r75":"Гласовни API у реалном времену",
+"sl_on":"Слајдови",
+"sl_off":"Затвори слајдове",
+"sl_prev":"Назад",
+"sl_next":"Напред",
+"sl_toc":"Садржај",
+"sl_fs":"Цео екран", "cb_note": "Брзине су процене; ништа није мерено. Списак команди и сва ограничења налазе се у docs/engine (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); покрените corbul capabilities да видите ограничења програма који имате.", "cb_link": "Прочитајте документацију мотора"};

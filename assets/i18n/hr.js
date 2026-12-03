@@ -58,4 +58,10 @@ window.I18N=window.I18N||{};window.I18N["hr"]={"nav_steps": "Kako radi", "nav_vi
 "cmp_r72":"Modeli s mješavinom stručnjaka",
 "cmp_r73":"Administratorska ploča za timove",
 "cmp_r74":"Postavljanje na Kubernetes / Helm",
-"cmp_r75":"Glasovni API u stvarnom vremenu", "cb_note": "Brzine su procjene; ništa nije mjereno testovima. Popis naredbi i sva ograničenja nalaze se u docs/engine (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); pokrenite corbul capabilities za ograničenja programa koji imate.", "cb_link": "Pročitajte dokumentaciju pogonskog sustava"};
+"cmp_r75":"Glasovni API u stvarnom vremenu",
+"sl_on":"Slajdovi",
+"sl_off":"Zatvori slajdove",
+"sl_prev":"Natrag",
+"sl_next":"Naprijed",
+"sl_toc":"Sadržaj",
+"sl_fs":"Cijeli zaslon", "cb_note": "Brzine su procjene; ništa nije mjereno testovima. Popis naredbi i sva ograničenja nalaze se u docs/engine (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); pokrenite corbul capabilities za ograničenja programa koji imate.", "cb_link": "Pročitajte dokumentaciju pogonskog sustava"};

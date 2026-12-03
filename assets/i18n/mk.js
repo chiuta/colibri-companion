@@ -254,6 +254,12 @@ window.I18N=window.I18N||{};window.I18N["mk"]={
 "cmp_r73":"Администраторски панел за тимови",
 "cmp_r74":"Поставување со Kubernetes / Helm",
 "cmp_r75":"Гласовен API во реално време",
+"sl_on":"Слајдови",
+"sl_off":"Затвори ги слајдовите",
+"sl_prev":"Назад",
+"sl_next":"Напред",
+"sl_toc":"Содржина",
+"sl_fs":"Цел екран",
 "cb_note": "Брзините се процени; ништо не е мерено со benchmark. Списокот со команди и секое ограничување се во docs/engine (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); извршете corbul capabilities за ограничувањата на програмата што ја имате.",
 "cb_link": "Прочитајте ја документацијата на моторот"
 };

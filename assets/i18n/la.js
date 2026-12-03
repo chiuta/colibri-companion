@@ -254,6 +254,12 @@ window.I18N=window.I18N||{};window.I18N["la"]={
 "cmp_r73":"Tabula administrationis pro equis",
 "cmp_r74":"Positio Kubernetes / Helm",
 "cmp_r75":"API vocalis in tempore reali",
+"sl_on":"Tabulae",
+"sl_off":"Claudere tabulas",
+"sl_prev":"Prior",
+"sl_next":"Sequens",
+"sl_toc":"Index",
+"sl_fs":"Plena scaena",
 "cb_note":"Celeritates sunt aestimationes; nihil ad normam comparatum est. Index mandatorum et omnes limites in docs/engine sunt (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); corbul capabilities curre pro limitibus programmatis quod habes.",
 "cb_link":"Documentationem machinae legere"
 };

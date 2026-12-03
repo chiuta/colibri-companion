@@ -254,6 +254,12 @@ window.I18N=window.I18N||{};window.I18N["cs"]={
 "cmp_r73":"Administrační panel pro týmy",
 "cmp_r74":"Nasazení Kubernetes / Helm",
 "cmp_r75":"Hlasové API v reálném čase",
+"sl_on":"Snímky",
+"sl_off":"Zavřít snímky",
+"sl_prev":"Zpět",
+"sl_next":"Dále",
+"sl_toc":"Obsah",
+"sl_fs":"Celá obrazovka",
 "cb_note":"Rychlosti jsou odhady; nic nebylo měřeno srovnávacími testy. Seznam příkazů a všechna omezení jsou v docs/engine (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); omezení vámi používaného programu zjistíte příkazem corbul capabilities.",
 "cb_link":"Přečíst dokumentaci enginu"
 };

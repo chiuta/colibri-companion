@@ -254,6 +254,12 @@ window.I18N=window.I18N||{};window.I18N["eo"]={
 "cmp_r73":"Administra panelo por teamoj",
 "cmp_r74":"Kubernetes / Helm disponigo",
 "cmp_r75":"Voĉa API en reala tempo",
+"sl_on":"Bildoj",
+"sl_off":"Fermi bildojn",
+"sl_prev":"Antaŭa",
+"sl_next":"Sekva",
+"sl_toc":"Enhavo",
+"sl_fs":"Tutekrano",
 "cb_note":"Rapidoj estas taksoj; nenio estis komparmezurita. La listo de komandoj kaj ĉiu limo estas en docs/engine (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); rulu corbul capabilities por la limoj de la programo, kiun vi havas.",
 "cb_link":"Legi la dokumentaron de la motoro"
 };

@@ -254,6 +254,12 @@ window.I18N=window.I18N||{};window.I18N["sq"]={
 "cmp_r73":"Panel administrimi për ekipe",
 "cmp_r74":"Vendosje Kubernetes / Helm",
 "cmp_r75":"API zanore në kohë reale",
+"sl_on":"Diapozitivë",
+"sl_off":"Mbyll diapozitivët",
+"sl_prev":"Mbrapa",
+"sl_next":"Para",
+"sl_toc":"Përmbajtja",
+"sl_fs":"Ekran i plotë",
 "cb_note":"Shpejtësitë janë vlerësime; asgjë nuk u matur me benchmark. Lista e komandave dhe çdo kufi gjenden në docs/engine (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); ekzekuto corbul capabilities për kufijtë e programit që ke.",
 "cb_link":"Lexo dokumentacionin e motorit"
 };

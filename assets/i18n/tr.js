@@ -254,6 +254,12 @@ window.I18N=window.I18N||{};window.I18N["tr"]={
 "cmp_r73":"Ekipler için yönetim paneli",
 "cmp_r74":"Kubernetes / Helm kurulumu",
 "cmp_r75":"Gerçek zamanlı ses API'si",
+"sl_on":"Slaytlar",
+"sl_off":"Slaytları kapat",
+"sl_prev":"Önceki",
+"sl_next":"Sonraki",
+"sl_toc":"İçindekiler",
+"sl_fs":"Tam ekran",
 "cb_note":"Hızlar tahmindir; hiçbir şey kıyaslanmadı. Komut listesi ve tüm sınırlar docs/engine içindedir (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); elinizdeki programın sınırları için corbul capabilities komutunu çalıştırın.",
 "cb_link":"Motor belgelerini okuyun"
 };

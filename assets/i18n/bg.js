@@ -254,6 +254,12 @@ window.I18N=window.I18N||{};window.I18N["bg"]={
 "cmp_r73":"Административен панел за екипи",
 "cmp_r74":"Внедряване с Kubernetes / Helm",
 "cmp_r75":"Гласов API в реално време",
+"sl_on":"Слайдове",
+"sl_off":"Затвори слайдовете",
+"sl_prev":"Назад",
+"sl_next":"Напред",
+"sl_toc":"Съдържание",
+"sl_fs":"Цял екран",
 "cb_note":"Скоростите са оценки; нищо не е измервано с бенчмарк. Списъкът с команди и всяко ограничение са в docs/engine (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); изпълнете corbul capabilities за ограниченията на програмата, която имате.",
 "cb_link":"Прочетете документацията на engine-а"
 };

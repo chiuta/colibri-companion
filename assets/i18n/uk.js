@@ -254,6 +254,12 @@ window.I18N=window.I18N||{};window.I18N["uk"]={
 "cmp_r73":"Панель адміністратора для команд",
 "cmp_r74":"Розгортання Kubernetes / Helm",
 "cmp_r75":"Голосовий API реального часу",
+"sl_on":"Слайди",
+"sl_off":"Закрити слайди",
+"sl_prev":"Назад",
+"sl_next":"Далі",
+"sl_toc":"Зміст",
+"sl_fs":"Повний екран",
 "cb_note": "Швидкості — це оцінки; нічого не тестувалося вимірюванням. Перелік команд і всі обмеження є в docs/engine (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); виконайте corbul capabilities, щоб побачити обмеження вашої програми.",
 "cb_link": "Читати документацію рушія"
 };

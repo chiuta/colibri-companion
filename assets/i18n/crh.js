@@ -254,6 +254,12 @@ window.I18N=window.I18N||{};window.I18N["crh"]={
 "cmp_r73":"Taqımlar içün idare paneli",
 "cmp_r74":"Kubernetes / Helm kurulımı",
 "cmp_r75":"Aqiqiy vaqıt ses API'si",
+"sl_on":"Slaydlar",
+"sl_off":"Slaydlarnı qapat",
+"sl_prev":"Keri",
+"sl_next":"Ilerı",
+"sl_toc":"İçindekiler",
+"sl_fs":"Tam ekran",
 "cb_note":"Tezlikler taxmin; hiç bir şey ölçülmedi. Komanda listesi ve er sıñır docs/engine içinde (ENGINE.md, QUICKSTART.md, INNOVATIONS.md, CHANGES-SECURITY.md); elinizdeki programmanıñ sıñırlarını körmek içün corbul capabilities çalıştırıñız.",
 "cb_link":"Motor hüjjetlerini oquñız"
 };
