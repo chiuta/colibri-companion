@@ -23,6 +23,8 @@ pub enum DType {
     IQ4XS,
     /// Microscaling 4-bit float (e2m1 values, power-of-two scale per 32), as in gpt-oss files.
     MXFP4,
+    /// Ternary weights {-1,0,+1}, 2 bits each, blocks of 256 with one f16 scale (see `enc_tq2_0`).
+    TQ2_0,
     /// The i-quant families (see `iqquant`): 1.5 to 3.4 bits per weight, read only.
     IQ2XXS,
     IQ2XS,
@@ -60,6 +62,7 @@ impl DType {
             29 => DType::IQ1M,
             20 => DType::IQ4NL,
             23 => DType::IQ4XS,
+            35 => DType::TQ2_0,
             39 => DType::MXFP4,
             30 => DType::BF16,
             n => DType::Other(n),
@@ -84,6 +87,7 @@ impl DType {
             DType::IQ4NL => (32, 18),
             DType::IQ4XS => (256, 136),
             DType::MXFP4 => (32, 17),
+            DType::TQ2_0 => (256, 66),
             DType::IQ2XXS => (256, 66),
             DType::IQ2XS => (256, 74),
             DType::IQ2S => (256, 82),
@@ -123,6 +127,7 @@ impl DType {
                 | DType::IQ4NL
                 | DType::IQ4XS
                 | DType::MXFP4
+                | DType::TQ2_0
                 | DType::IQ2XXS
                 | DType::IQ2XS
                 | DType::IQ2S
@@ -173,6 +178,52 @@ pub fn f16_to_f32(h: u16) -> f32 {
         (s << 31) | ((e + 127 - 15) << 23) | (m << 13)
     };
     f32::from_bits(bits)
+}
+
+/// Walk the 256 ternary weights of one TQ2_0 block (66 bytes: 64 of 2-bit codes, then an f16 scale),
+/// calling `f(index, -1|0|1)`. Code 0 = -1, 1 = 0, 2 = +1 (3 is never written and reads as +2 so a
+/// damaged file is visible rather than silently zero). Layout: the codes are taken in two halves of
+/// 32 bytes; inside a half, byte `m` holds weights `m`, `32+m`, `64+m`, `96+m` of that half in its
+/// four 2-bit fields from the low end. Written from the public format description and checked here
+/// only against our own encoder, not against a file made by another tool.
+pub fn tq2_0_unpack(b: &[u8], mut f: impl FnMut(usize, i8)) {
+    for half in 0..2 {
+        for l in 0..4 {
+            for m in 0..32 {
+                let c = (b[half * 32 + m] >> (2 * l)) & 3;
+                f(half * 128 + l * 32 + m, c as i8 - 1);
+            }
+        }
+    }
+}
+
+/// Ternary encoder (absmean rule): the scale is the mean absolute value of the block, each weight is
+/// rounded to the nearest of {-1,0,+1} times that scale. An all-zero block gets scale 0.
+pub fn enc_tq2_0(x: &[f32]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(x.len() / 256 * 66);
+    for blk in x.chunks(256) {
+        let d = blk.iter().map(|v| v.abs()).sum::<f32>() / blk.len() as f32;
+        let d16 = crate::quantize::f32_to_f16(d);
+        let ds = f16_to_f32(d16);
+        let code = |v: f32| -> u8 {
+            if ds <= 0.0 {
+                1
+            } else {
+                ((v / ds).round().clamp(-1.0, 1.0) as i8 + 1) as u8
+            }
+        };
+        let mut qs = [0u8; 64];
+        for half in 0..2 {
+            for l in 0..4 {
+                for m in 0..32 {
+                    qs[half * 32 + m] |= code(blk[half * 128 + l * 32 + m]) << (2 * l);
+                }
+            }
+        }
+        out.extend_from_slice(&qs);
+        out.extend_from_slice(&d16.to_le_bytes());
+    }
+    out
 }
 
 /// The 16 values the 4-bit codes of IQ4_NL / IQ4_XS index (a non-uniform grid, denser near zero).
@@ -324,6 +375,14 @@ pub fn dequantize(t: DType, src: &[u8], n: usize, out: &mut Vec<f32>) -> Result<
             let bs = t.geometry().map_or(1, |g| g.1);
             for b in src[..need].chunks_exact(bs) {
                 crate::iqquant::dequant_block(t, b, out);
+            }
+        }
+        DType::TQ2_0 => {
+            for b in src[..need].chunks_exact(66) {
+                let d = rd16(b, 64);
+                let mut v = [0f32; 256];
+                tq2_0_unpack(b, |i, q| v[i] = d * f32::from(q));
+                out.extend_from_slice(&v);
             }
         }
         DType::MXFP4 => {
@@ -1108,6 +1167,7 @@ pub(crate) mod testenc {
                 .flat_map(|v| ((v.to_bits() >> 16) as u16).to_le_bytes())
                 .collect(),
             DType::MXFP4 => enc_mxfp4(x),
+            DType::TQ2_0 => crate::quant::enc_tq2_0(x),
             DType::IQ4NL | DType::IQ4XS => {
                 let mut o = vec![0u8; t.bytes_for(x.len() as u64).unwrap() as usize];
                 crate::quantize::quantize_row_into(t, x, None, &mut o).unwrap();
@@ -1150,6 +1210,52 @@ pub(crate) mod testenc {
 
 #[cfg(test)]
 mod more_tests {
+    #[test]
+    fn ternary_blocks_round_trip_and_hold_only_three_values() {
+        let x: Vec<f32> = (0..512)
+            .map(|i| ((i * 37 % 101) as f32 - 50.0) / 25.0)
+            .collect();
+        let b = enc_tq2_0(&x);
+        assert_eq!(b.len(), 2 * 66);
+        assert_eq!(DType::TQ2_0.bytes_for(512), Some(132));
+        assert_eq!(DType::from_id(35), DType::TQ2_0);
+        let mut y = Vec::new();
+        dequantize(DType::TQ2_0, &b, 512, &mut y).unwrap();
+        for (blk, yb) in x.chunks(256).zip(y.chunks(256)) {
+            let d = blk.iter().map(|v| v.abs()).sum::<f32>() / 256.0;
+            let d = f16_to_f32(crate::quantize::f32_to_f16(d));
+            for (a, v) in blk.iter().zip(yb) {
+                assert!(*v == 0.0 || (v.abs() - d).abs() < 1e-6, "{v} vs {d}");
+                // the nearest of {-d, 0, +d}
+                let best = [-d, 0.0, d]
+                    .into_iter()
+                    .min_by(|p, q| (a - p).abs().total_cmp(&(a - q).abs()))
+                    .unwrap();
+                assert!((v - best).abs() < 1e-6, "{a} -> {v}, nearest {best}");
+            }
+        }
+    }
+
+    #[test]
+    fn ternary_zero_block_and_codes_are_stable() {
+        let b = enc_tq2_0(&[0.0; 256]);
+        let mut y = Vec::new();
+        dequantize(DType::TQ2_0, &b, 256, &mut y).unwrap();
+        assert!(y.iter().all(|v| *v == 0.0));
+        // every position carries its own weight: a single +1 at each index decodes back to that index
+        for pos in [0usize, 1, 31, 32, 95, 96, 127, 128, 129, 191, 255] {
+            let mut x = [0f32; 256];
+            x[pos] = 1.0;
+            x[(pos + 100) % 256] = -1.0;
+            let b = enc_tq2_0(&x);
+            let mut seen = [9i8; 256];
+            tq2_0_unpack(&b, |i, q| seen[i] = q);
+            assert_eq!(seen.iter().filter(|q| **q == 1).count(), 1);
+            assert_eq!(seen[pos], 1);
+            assert_eq!(seen[(pos + 100) % 256], -1);
+        }
+    }
+
     use super::testenc::*;
     use super::*;
 

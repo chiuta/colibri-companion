@@ -737,6 +737,10 @@ pub fn quantize_row_into(
             ));
         }
     }
+    if t == DType::TQ2_0 {
+        out.copy_from_slice(&crate::quant::enc_tq2_0(x));
+        return Ok(());
+    }
     match t {
         DType::F32 => {
             for (o, v) in out.chunks_exact_mut(4).zip(x) {
@@ -1236,6 +1240,7 @@ pub fn dtype_name(t: DType) -> String {
         DType::IQ4NL => "IQ4_NL",
         DType::IQ4XS => "IQ4_XS",
         DType::MXFP4 => "MXFP4",
+        DType::TQ2_0 => "TQ2_0",
         DType::IQ2XXS => "IQ2_XXS",
         DType::IQ2XS => "IQ2_XS",
         DType::IQ3XXS => "IQ3_XXS",
@@ -1266,6 +1271,7 @@ pub fn parse_dtype(s: &str) -> Option<DType> {
         "IQ4_NL" => DType::IQ4NL,
         "IQ4_XS" => DType::IQ4XS,
         "MXFP4" => DType::MXFP4,
+        "TQ2_0" => DType::TQ2_0,
         "F32" => DType::F32,
         "F16" => DType::F16,
         "BF16" => DType::BF16,

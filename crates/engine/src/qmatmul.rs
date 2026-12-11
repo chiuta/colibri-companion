@@ -149,6 +149,15 @@ impl Unp {
                     self.q[j + 16] = crate::quant::KVALUES_IQ4NL[(b[2 + j] >> 4) as usize];
                 }
             }
+            DType::TQ2_0 => {
+                self.gs = 256;
+                self.sc[0] = 1;
+                self.mn[0] = 0;
+                self.d = rd16(b, 64);
+                self.dmin = 0.0;
+                let q = &mut self.q;
+                crate::quant::tq2_0_unpack(b, |i, v| q[i] = v);
+            }
             DType::MXFP4 => {
                 self.simple(crate::quant::mxfp4_scale(b[0]));
                 for j in 0..16 {
@@ -535,7 +544,7 @@ mod tests {
     use super::*;
     use crate::quant::testenc::{encode, signal};
 
-    const ALL: [DType; 17] = [
+    const ALL: [DType; 18] = [
         DType::F32,
         DType::F16,
         DType::BF16,
@@ -553,6 +562,7 @@ mod tests {
         DType::IQ4NL,
         DType::IQ4XS,
         DType::MXFP4,
+        DType::TQ2_0,
     ];
 
     fn matrix(t: DType, rows: usize, cols: usize) -> Vec<u8> {

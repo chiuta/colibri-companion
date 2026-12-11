@@ -383,6 +383,7 @@ pub fn dtype_id(t: DType) -> Result<u32, WriteError> {
         DType::IQ4NL => 20,
         DType::IQ4XS => 23,
         DType::MXFP4 => 39,
+        DType::TQ2_0 => 35,
         DType::IQ2XXS => 16,
         DType::IQ2XS => 17,
         DType::IQ3XXS => 18,
