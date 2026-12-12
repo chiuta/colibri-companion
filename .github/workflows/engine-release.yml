@@ -25,9 +25,9 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with: { persist-credentials: false }
-      - uses: EmbarkStudios/cargo-deny-action@v2
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with: { command: check licenses bans sources }
 
   build:
@@ -52,14 +52,14 @@ jobs:
     defaults:
       run: { shell: bash }
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with: { persist-credentials: false }
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - name: Rust targets
         env:
           TARGETS: ${{ matrix.targets }}
         run: rustup target add $TARGETS
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with: { shared-key: "engine-release-${{ matrix.name }}" }
       - name: musl tools
         if: matrix.musl == true
@@ -105,7 +105,7 @@ jobs:
           cp packaging/PACKAGING-ENGINE.md "$d"/
           if [ "$RUNNER_OS" = "Windows" ]; then 7z a -tzip "$d.zip" "$d" >/dev/null; echo "file=$d.zip" >> "$GITHUB_OUTPUT"
           else tar czf "$d.tar.gz" "$d"; echo "file=$d.tar.gz" >> "$GITHUB_OUTPUT"; fi
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
           name: corbul-${{ matrix.name }}
           path: ${{ steps.pkg.outputs.file }}
@@ -121,9 +121,9 @@ jobs:
     permissions: { contents: write }
     steps:
       # only Cargo.toml is needed, to check that the tag names the version inside the program
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with: { sparse-checkout: Cargo.toml, sparse-checkout-cone-mode: false }
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with: { path: dist, merge-multiple: true }
       - name: Checksums
         run: cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
