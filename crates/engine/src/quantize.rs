@@ -688,6 +688,62 @@ fn enc_iq4_xs(x: &[f32], w: &[f32], b: &mut [u8]) {
     b[2..4].copy_from_slice(&sh.to_le_bytes());
 }
 
+/// Ternary block (256 weights -> 64 bytes of 2-bit codes + f16 scale), weighted least squares.
+///
+/// For a scale `d` the best code of a weight is the nearest of {-d, 0, +d}, so the weights that get
+/// a non-zero code are exactly those with `|x| > d/2`: a prefix of the block sorted by magnitude.
+/// For a fixed prefix the best scale is `sum(w|x|) / sum(w)` and the error removed is
+/// `sum(w|x|)^2 / sum(w)`; trying all 256 prefixes therefore finds the optimum (before the scale is
+/// rounded to f16). The plain "mean absolute value" rule is one point of this search and never wins.
+fn enc_tq2_0(x: &[f32], w: &[f32], b: &mut [u8]) {
+    let mut idx = [0u16; 256];
+    for (i, v) in idx.iter_mut().enumerate() {
+        *v = i as u16;
+    }
+    let n = x.len().min(256);
+    idx[..n].sort_unstable_by(|p, q| {
+        x[*q as usize]
+            .abs()
+            .total_cmp(&x[*p as usize].abs())
+            .then(p.cmp(q))
+    });
+    let search = |weight: &dyn Fn(usize) -> f64| -> f64 {
+        let (mut sa, mut sw, mut best, mut d) = (0f64, 0f64, 0f64, 0f64);
+        for &i in &idx[..n] {
+            let (a, wi) = (f64::from(x[i as usize].abs()), weight(i as usize));
+            sa += wi * a;
+            sw += wi;
+            if sw > 0.0 && sa * sa / sw > best {
+                best = sa * sa / sw;
+                d = sa / sw;
+            }
+        }
+        d
+    };
+    let mut d = search(&|i| {
+        let v = f64::from(w[i]);
+        if v.is_finite() && v > 0.0 { v } else { 0.0 }
+    });
+    if d.is_nan() || d <= 0.0 {
+        // unusable importance (all zero, or overflowed): plain least squares
+        d = search(&|_| 1.0);
+    }
+    // largest finite f16; a block of huge values saturates instead of storing an infinite scale
+    let d16 = f32_to_f16((d as f32).min(65504.0));
+    let ds = f16_to_f32(d16);
+    b[..64].fill(0);
+    for (i, v) in x.iter().enumerate().take(n) {
+        let code = if ds > 0.0 {
+            ((v / ds).round().clamp(-1.0, 1.0) as i8 + 1) as u8
+        } else {
+            1
+        };
+        let (half, l, m) = (i / 128, (i % 128) / 32, i % 32);
+        b[half * 32 + m] |= code << (2 * l);
+    }
+    b[64..66].copy_from_slice(&d16.to_le_bytes());
+}
+
 type BlockEnc = fn(&[f32], &[f32], &mut [u8]);
 
 fn block_encoder(t: DType) -> Option<BlockEnc> {
@@ -705,6 +761,7 @@ fn block_encoder(t: DType) -> Option<BlockEnc> {
         DType::Q2K => enc_q2_k,
         DType::IQ4NL => enc_iq4_nl,
         DType::IQ4XS => enc_iq4_xs,
+        DType::TQ2_0 => enc_tq2_0,
         _ => return None,
     })
 }
@@ -736,10 +793,6 @@ pub fn quantize_row_into(
                 "importance vector length differs from the row".into(),
             ));
         }
-    }
-    if t == DType::TQ2_0 {
-        out.copy_from_slice(&crate::quant::enc_tq2_0(x));
-        return Ok(());
     }
     match t {
         DType::F32 => {
@@ -1280,9 +1333,9 @@ pub fn parse_dtype(s: &str) -> Option<DType> {
 }
 
 impl Recipe {
-    pub const NAMES: [&'static str; 17] = [
+    pub const NAMES: [&'static str; 18] = [
         "F32", "F16", "BF16", "Q8_0", "Q4_0", "Q4_1", "Q5_0", "Q5_1", "Q2_K", "Q3_K_M", "Q4_K_S",
-        "Q4_K_M", "Q5_K_S", "Q5_K_M", "Q6_K", "IQ4_NL", "IQ4_XS",
+        "Q4_K_M", "Q5_K_S", "Q5_K_M", "Q6_K", "IQ4_NL", "IQ4_XS", "TQ2_0",
     ];
 
     pub fn named(name: &str) -> Option<Recipe> {
@@ -1358,6 +1411,17 @@ impl Recipe {
                 30,
                 DType::IQ4XS,
                 vec![r("output.weight", DType::Q6K, LayerSel::All)],
+            ),
+            // Ternary. Meant for models TRAINED with ternary weights (their float export repacks
+            // losslessly up to the f16 scale); an ordinary model squeezed to three values per weight
+            // loses most of its quality. Embeddings and the output head stay at 6 bits.
+            "TQ2_0" => (
+                37,
+                DType::TQ2_0,
+                vec![
+                    r("output.weight", DType::Q6K, LayerSel::All),
+                    r("token_embd.weight", DType::Q6K, LayerSel::All),
+                ],
             ),
             _ => return None,
         };
@@ -2481,7 +2545,8 @@ mod tests {
         dequantize(t, &q, x.len(), &mut o).unwrap();
         o
     }
-    const ALL: [(DType, f32); 13] = [
+    const ALL: [(DType, f32); 14] = [
+        (DType::TQ2_0, 0.9),
         (DType::Q8_0, 0.01),
         (DType::Q4_0, 0.2),
         (DType::Q4_1, 0.2),
@@ -3043,6 +3108,7 @@ mod tests {
             ("Q4_0", 0.25),
             ("Q3_K_M", 0.45),
             ("Q2_K", 0.9),
+            ("TQ2_0", 0.9),
         ] {
             let out = t.dir.join(format!("{name}.gguf"));
             let mut o = ConvertOptions::new(Recipe::named(name).unwrap());

@@ -97,21 +97,20 @@ impl Args {
             (_, Some(f)) => {
                 let t = std::fs::read_to_string(f)
                     .map_err(|e| format!("--{file}: cannot read `{f}`: {e}"))?;
-                let v = t
-                    .lines()
-                    .next()
-                    .unwrap_or("")
-                    .trim_end_matches('\r')
-                    .to_string();
+                let v = t.lines().next().unwrap_or("").trim().to_string();
                 if v.is_empty() {
                     Err(format!("--{file}: `{f}` is empty"))
                 } else {
                     Ok(Some(v))
                 }
             }
-            (Some(v), None) => Ok(Some(v.to_string())),
+            // an empty secret would switch authentication "on" while matching every request that
+            // sends no credentials (e.g. `--token "$UNSET"`): refuse it instead
+            (Some(v), None) if v.trim().is_empty() => Err(format!("--{name} is empty")),
+            (Some(v), None) => Ok(Some(v.trim().to_string())),
             (None, None) => Ok(env
                 .and_then(|e| std::env::var(e).ok())
+                .map(|v| v.trim().to_string())
                 .filter(|v| !v.is_empty())),
         }
     }
@@ -251,6 +250,22 @@ mod tests {
                 .is_err()
         );
         assert_eq!(a("").secret("token", "token-file", None).unwrap(), None);
+        // an empty or blank secret is refused, never accepted as "authentication on"
+        for v in ["", "  "] {
+            let e = Args::parse(&["--token".to_string(), v.to_string()]);
+            if e.get("token").is_some() {
+                assert!(e.secret("token", "token-file", None).is_err(), "{v:?}");
+            }
+        }
+        assert!(a("--token=").secret("token", "token-file", None).is_err());
+        std::fs::write(&p, "  padded-secret \n").unwrap();
+        assert_eq!(
+            a(&format!("--token-file {f}"))
+                .secret("token", "token-file", None)
+                .unwrap()
+                .as_deref(),
+            Some("padded-secret")
+        );
         let _ = std::fs::remove_file(p);
     }
 

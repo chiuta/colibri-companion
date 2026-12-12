@@ -986,7 +986,19 @@ fn quant_dequantize_and_dot_with_random_bytes() {
                 4,
                 5,
                 9,
-            ][r.below(19)],
+                // types added after this harness was first written
+                16,
+                17,
+                18,
+                19,
+                20,
+                21,
+                22,
+                23,
+                29,
+                35,
+                39,
+            ][r.below(30)],
         );
         let n: usize = match r.below(6) {
             0 => 0,
@@ -1039,6 +1051,17 @@ fn qmatmul_with_hostile_shapes_and_values() {
             DType::Q5K,
             DType::Q6K,
             DType::Q8K,
+            DType::IQ4NL,
+            DType::IQ4XS,
+            DType::MXFP4,
+            DType::TQ2_0,
+            DType::IQ2XXS,
+            DType::IQ2XS,
+            DType::IQ2S,
+            DType::IQ3XXS,
+            DType::IQ3S,
+            DType::IQ1S,
+            DType::IQ1M,
             DType::Other(77),
         ];
         let t = types[r.below(types.len())];

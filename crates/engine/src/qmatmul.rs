@@ -155,8 +155,22 @@ impl Unp {
                 self.mn[0] = 0;
                 self.d = rd16(b, 64);
                 self.dmin = 0.0;
-                let q = &mut self.q;
-                crate::quant::tq2_0_unpack(b, |i, v| q[i] = v);
+                for half in 0..2 {
+                    let (src, q) = (
+                        &b[half * 32..half * 32 + 32],
+                        &mut self.q[half * 128..half * 128 + 128],
+                    );
+                    let (q0, r) = q.split_at_mut(32);
+                    let (q1, r) = r.split_at_mut(32);
+                    let (q2, q3) = r.split_at_mut(32);
+                    for m in 0..32 {
+                        let v = src[m];
+                        q0[m] = (v & 3) as i8 - 1;
+                        q1[m] = ((v >> 2) & 3) as i8 - 1;
+                        q2[m] = ((v >> 4) & 3) as i8 - 1;
+                        q3[m] = (v >> 6) as i8 - 1;
+                    }
+                }
             }
             DType::MXFP4 => {
                 self.simple(crate::quant::mxfp4_scale(b[0]));
@@ -564,6 +578,40 @@ mod tests {
         DType::MXFP4,
         DType::TQ2_0,
     ];
+
+    /// Timing, not a correctness test: `cargo test --release -p companion-engine --lib
+    /// matvec_speed_by_type -- --ignored --nocapture`. One thread, 1024 x 4096.
+    #[test]
+    #[ignore]
+    fn matvec_speed_by_type() {
+        let (rows, cols) = (1024, 4096);
+        let x = signal(cols, 7);
+        let mut out = vec![0f32; rows];
+        println!("kernels: {}", crate::simd::active());
+        for t in [
+            DType::TQ2_0,
+            DType::Q2K,
+            DType::Q4_0,
+            DType::Q4K,
+            DType::Q8_0,
+            DType::F16,
+        ] {
+            let w = matrix(t, rows, cols);
+            let mut best = f64::MAX;
+            for _ in 0..7 {
+                let t0 = std::time::Instant::now();
+                qmatvec_threads(t, &w, rows, cols, &x, &mut out, 1).unwrap();
+                best = best.min(t0.elapsed().as_secs_f64());
+            }
+            println!(
+                "{t:?}: {:.2} ms, {:.2} GB/s of weights read, {:.0} M weights/s, {} bytes",
+                best * 1e3,
+                w.len() as f64 / best / 1e9,
+                (rows * cols) as f64 / best / 1e6,
+                w.len()
+            );
+        }
+    }
 
     fn matrix(t: DType, rows: usize, cols: usize) -> Vec<u8> {
         (0..rows)

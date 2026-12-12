@@ -185,45 +185,16 @@ pub fn f16_to_f32(h: u16) -> f32 {
 /// damaged file is visible rather than silently zero). Layout: the codes are taken in two halves of
 /// 32 bytes; inside a half, byte `m` holds weights `m`, `32+m`, `64+m`, `96+m` of that half in its
 /// four 2-bit fields from the low end. Written from the public format description and checked here
-/// only against our own encoder, not against a file made by another tool.
+/// only against our own encoder (`quantize::enc_tq2_0`), not against a file made by another tool.
 pub fn tq2_0_unpack(b: &[u8], mut f: impl FnMut(usize, i8)) {
     for half in 0..2 {
-        for l in 0..4 {
-            for m in 0..32 {
-                let c = (b[half * 32 + m] >> (2 * l)) & 3;
-                f(half * 128 + l * 32 + m, c as i8 - 1);
-            }
-        }
-    }
-}
-
-/// Ternary encoder (absmean rule): the scale is the mean absolute value of the block, each weight is
-/// rounded to the nearest of {-1,0,+1} times that scale. An all-zero block gets scale 0.
-pub fn enc_tq2_0(x: &[f32]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(x.len() / 256 * 66);
-    for blk in x.chunks(256) {
-        let d = blk.iter().map(|v| v.abs()).sum::<f32>() / blk.len() as f32;
-        let d16 = crate::quantize::f32_to_f16(d);
-        let ds = f16_to_f32(d16);
-        let code = |v: f32| -> u8 {
-            if ds <= 0.0 {
-                1
-            } else {
-                ((v / ds).round().clamp(-1.0, 1.0) as i8 + 1) as u8
-            }
-        };
-        let mut qs = [0u8; 64];
-        for half in 0..2 {
+        for m in 0..32 {
+            let v = b[half * 32 + m];
             for l in 0..4 {
-                for m in 0..32 {
-                    qs[half * 32 + m] |= code(blk[half * 128 + l * 32 + m]) << (2 * l);
-                }
+                f(half * 128 + l * 32 + m, ((v >> (2 * l)) & 3) as i8 - 1);
             }
         }
-        out.extend_from_slice(&qs);
-        out.extend_from_slice(&d16.to_le_bytes());
     }
-    out
 }
 
 /// The 16 values the 4-bit codes of IQ4_NL / IQ4_XS index (a non-uniform grid, denser near zero).
@@ -1167,8 +1138,7 @@ pub(crate) mod testenc {
                 .flat_map(|v| ((v.to_bits() >> 16) as u16).to_le_bytes())
                 .collect(),
             DType::MXFP4 => enc_mxfp4(x),
-            DType::TQ2_0 => crate::quant::enc_tq2_0(x),
-            DType::IQ4NL | DType::IQ4XS => {
+            DType::IQ4NL | DType::IQ4XS | DType::TQ2_0 => {
                 let mut o = vec![0u8; t.bytes_for(x.len() as u64).unwrap() as usize];
                 crate::quantize::quantize_row_into(t, x, None, &mut o).unwrap();
                 o
@@ -1215,30 +1185,86 @@ mod more_tests {
         let x: Vec<f32> = (0..512)
             .map(|i| ((i * 37 % 101) as f32 - 50.0) / 25.0)
             .collect();
-        let b = enc_tq2_0(&x);
+        let b = crate::quantize::quantize_row(DType::TQ2_0, &x, None).unwrap();
         assert_eq!(b.len(), 2 * 66);
         assert_eq!(DType::TQ2_0.bytes_for(512), Some(132));
         assert_eq!(DType::from_id(35), DType::TQ2_0);
         let mut y = Vec::new();
         dequantize(DType::TQ2_0, &b, 512, &mut y).unwrap();
-        for (blk, yb) in x.chunks(256).zip(y.chunks(256)) {
-            let d = blk.iter().map(|v| v.abs()).sum::<f32>() / 256.0;
-            let d = f16_to_f32(crate::quantize::f32_to_f16(d));
+        for ((blk, yb), raw) in x.chunks(256).zip(y.chunks(256)).zip(b.chunks(66)) {
+            let d = f16_to_f32(u16::from_le_bytes([raw[64], raw[65]]));
+            assert!(d > 0.0);
             for (a, v) in blk.iter().zip(yb) {
-                assert!(*v == 0.0 || (v.abs() - d).abs() < 1e-6, "{v} vs {d}");
-                // the nearest of {-d, 0, +d}
+                // each weight is the nearest of {-d, 0, +d}
                 let best = [-d, 0.0, d]
                     .into_iter()
                     .min_by(|p, q| (a - p).abs().total_cmp(&(a - q).abs()))
                     .unwrap();
                 assert!((v - best).abs() < 1e-6, "{a} -> {v}, nearest {best}");
             }
+            // and the stored scale beats the plain mean-absolute-value rule on squared error
+            let err = |d: f32| -> f32 {
+                blk.iter()
+                    .map(|a| {
+                        let q = (a / d).round().clamp(-1.0, 1.0) * d;
+                        (a - q) * (a - q)
+                    })
+                    .sum()
+            };
+            let absmean = blk.iter().map(|v| v.abs()).sum::<f32>() / 256.0;
+            assert!(
+                err(d) <= err(absmean) * 1.0001,
+                "{} vs {}",
+                err(d),
+                err(absmean)
+            );
         }
     }
 
     #[test]
+    fn ternary_tensor_that_is_already_ternary_survives_exactly() {
+        // weights of a ternary-trained model: {-a, 0, +a} with a representable in f16
+        let a = 0.03125f32;
+        let x: Vec<f32> = (0..256).map(|i| ((i * 7 % 3) as f32 - 1.0) * a).collect();
+        let b = crate::quantize::quantize_row(DType::TQ2_0, &x, None).unwrap();
+        let mut y = Vec::new();
+        dequantize(DType::TQ2_0, &b, 256, &mut y).unwrap();
+        assert_eq!(x, y);
+    }
+
+    #[test]
+    fn ternary_hostile_inputs_and_bytes() {
+        use crate::quantize::{QuantizeError, quantize_row};
+        let mut x = vec![0.5f32; 256];
+        x[9] = f32::NAN;
+        assert_eq!(
+            quantize_row(DType::TQ2_0, &x, None),
+            Err(QuantizeError::NonFinite)
+        );
+        x[9] = f32::INFINITY;
+        assert_eq!(
+            quantize_row(DType::TQ2_0, &x, None),
+            Err(QuantizeError::NonFinite)
+        );
+        assert!(quantize_row(DType::TQ2_0, &x[..255], None).is_err());
+        // values beyond the f16 range: the scale saturates at the largest finite f16, no infinity is stored
+        let big = vec![1e30f32; 256];
+        let b = quantize_row(DType::TQ2_0, &big, None).unwrap();
+        let mut y = Vec::new();
+        dequantize(DType::TQ2_0, &b, 256, &mut y).unwrap();
+        assert!(y.iter().all(|v| v.is_finite() && *v > 0.0));
+        // truncated and arbitrary bytes never panic; code 3 decodes to twice the scale
+        assert!(dequantize(DType::TQ2_0, &b[..65], 256, &mut y).is_err());
+        assert!(dequantize(DType::TQ2_0, &b, 255, &mut y).is_err());
+        let mut junk = vec![0xffu8; 66];
+        junk[64..].copy_from_slice(&0x3c00u16.to_le_bytes());
+        dequantize(DType::TQ2_0, &junk, 256, &mut y).unwrap();
+        assert!(y.iter().all(|v| *v == 2.0));
+    }
+
+    #[test]
     fn ternary_zero_block_and_codes_are_stable() {
-        let b = enc_tq2_0(&[0.0; 256]);
+        let b = crate::quantize::quantize_row(DType::TQ2_0, &[0.0; 256], None).unwrap();
         let mut y = Vec::new();
         dequantize(DType::TQ2_0, &b, 256, &mut y).unwrap();
         assert!(y.iter().all(|v| *v == 0.0));
@@ -1247,7 +1273,7 @@ mod more_tests {
             let mut x = [0f32; 256];
             x[pos] = 1.0;
             x[(pos + 100) % 256] = -1.0;
-            let b = enc_tq2_0(&x);
+            let b = crate::quantize::quantize_row(DType::TQ2_0, &x, None).unwrap();
             let mut seen = [9i8; 256];
             tq2_0_unpack(&b, |i, q| seen[i] = q);
             assert_eq!(seen.iter().filter(|q| **q == 1).count(), 1);
