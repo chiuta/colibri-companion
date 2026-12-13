@@ -6,7 +6,7 @@ v `crates/app/src/ocr_ui.rs` (sekce „Skenované soubory (LegatorOCR)“). Vyzk
 
 ## Co dělá
 
-LegatorOCR (github.com/chiuta/LegatorOCR, **MIT**) mění skeny na prohledávatelné PDF nebo text.
+LegatorOCR (github.com/chiuta/LegatorOCR, **Apache-2.0**) mění skeny na prohledávatelné PDF nebo text.
 Colibri Companion (Apache-2.0) jeho kód nikdy nelinkuje ani nekopíruje; pouze spouští program jako
 externí příkaz, což obě licence dovolují.
 

@@ -4,7 +4,7 @@ Statusi: biblioteka në `crates/core/src/legatorocr.rs`, e lidhur me dritaren Do
 
 ## Çfarë bën
 
-LegatorOCR (github.com/chiuta/LegatorOCR, **MIT**) i kthen skanimet në PDF ose tekst të kërkueshëm. Colibri Companion (Apache-2.0) nuk e lidh kurrë dhe nuk e kopjon kodin e tij; vetëm e ekzekuton programin si komandë të jashtme, gjë që e lejojnë të dyja licencat.
+LegatorOCR (github.com/chiuta/LegatorOCR, **Apache-2.0**) i kthen skanimet në PDF ose tekst të kërkueshëm. Colibri Companion (Apache-2.0) nuk e lidh kurrë dhe nuk e kopjon kodin e tij; vetëm e ekzekuton programin si komandë të jashtme, gjë që e lejojnë të dyja licencat.
 
 1. `locate` / `locate_in`: kërkon një ekzekutues `legatorocr` (një dosje e dhënë nga përdoruesi, dosja e aplikacionit, pastaj `PATH`). Vetëm sistemi i skedarëve, pa rrjet.
 2. `version`: ekzekuton `legatorocr --version`; përgjigjja duhet të fillojë me `legatorocr`, ndaj një skedar i palidhur me të njëjtin emër nuk merret për të.

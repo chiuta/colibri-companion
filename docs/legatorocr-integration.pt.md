@@ -4,7 +4,7 @@ Estado: biblioteca em `crates/core/src/legatorocr.rs`, ligada à janela Document
 
 ## O que faz
 
-O LegatorOCR (github.com/chiuta/LegatorOCR, **MIT**) transforma digitalizações em PDF ou texto pesquisável. O Colibri Companion (Apache-2.0) nunca liga nem copia o seu código; só executa o programa como comando externo, o que ambas as licenças permitem.
+O LegatorOCR (github.com/chiuta/LegatorOCR, **Apache-2.0**) transforma digitalizações em PDF ou texto pesquisável. O Colibri Companion (Apache-2.0) nunca liga nem copia o seu código; só executa o programa como comando externo, o que ambas as licenças permitem.
 
 1. `locate` / `locate_in`: procura um executável `legatorocr` (uma pasta indicada pelo utilizador, a pasta da aplicação, depois `PATH`). Só o sistema de ficheiros, sem rede.
 2. `version`: executa `legatorocr --version`; a resposta tem de começar por `legatorocr`, para que um ficheiro alheio com o mesmo nome não seja tomado pelo programa.

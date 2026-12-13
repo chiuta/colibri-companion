@@ -4,7 +4,7 @@ Status: bibliotheca in `crates/core/src/legatorocr.rs`, in fenestram Documentoru
 
 ## Quid faciat
 
-LegatorOCR (github.com/chiuta/LegatorOCR, **MIT**) scansiones in PDF quaerabile vel textum vertit. Colibri Companion (Apache-2.0) codicem eius numquam nectit nec exscribit; solum programma ut mandatum externum currit, quod ambae licentiae permittunt.
+LegatorOCR (github.com/chiuta/LegatorOCR, **Apache-2.0**) scansiones in PDF quaerabile vel textum vertit. Colibri Companion (Apache-2.0) codicem eius numquam nectit nec exscribit; solum programma ut mandatum externum currit, quod ambae licentiae permittunt.
 
 1. `locate` / `locate_in`: executabile `legatorocr` quaerit (plica ab usore data, deinde plica programmatis, deinde `PATH`). Solum systema fasciculorum, nullum rete.
 2. `version`: `legatorocr --version` curret; responsum a `legatorocr` incipere debet, itaque fasciculus non cognatus eiusdem nominis pro eo non sumitur.

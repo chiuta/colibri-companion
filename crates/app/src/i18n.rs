@@ -13087,14 +13087,14 @@ static TABLE: &[(&str, [&str; 6])] = &[
         ],
     ),
     (
-        "To read scans and photos of pages you need the program LegatorOCR (free, MIT licence), which is not installed here. I never download or start anything by myself: you install it from the address below, then press “Look again”.",
+        "To read scans and photos of pages you need the program LegatorOCR (free, Apache-2.0 licence), which is not installed here. I never download or start anything by myself: you install it from the address below, then press “Look again”.",
         [
-            "Pour lire des numérisations et des photos de pages, il te faut le programme LegatorOCR (gratuit, licence MIT), qui n'est pas installé ici. Je ne télécharge ni ne lance rien toute seule : tu l'installes à l'adresse ci-dessous, puis tu appuies sur « Chercher à nouveau ».",
-            "Per leggere scansioni e foto di pagine ti serve il programma LegatorOCR (gratuito, licenza MIT), che qui non è installato. Non scarico e non avvio nulla da sola: lo installi tu dall'indirizzo qui sotto, poi premi «Cerca di nuovo».",
-            "Para leer escaneos y fotos de páginas necesitas el programa LegatorOCR (gratuito, licencia MIT), que no está instalado aquí. No descargo ni arranco nada por mi cuenta: lo instalas tú desde la dirección de abajo y luego pulsas «Buscar de nuevo».",
-            "Para ler digitalizações e fotos de páginas precisas do programa LegatorOCR (gratuito, licença MIT), que não está instalado aqui. Não descarrego nem inicio nada por conta própria: instalas tu a partir do endereço abaixo e depois carregas em «Procurar de novo».",
-            "Um Scans und Fotos von Seiten zu lesen, brauchst du das Programm LegatorOCR (kostenlos, MIT-Lizenz), das hier nicht installiert ist. Ich lade nichts von allein herunter und starte nichts von allein: Du installierst es von der Adresse unten und drückst dann auf „Erneut suchen“.",
-            "A lapok beolvasott képeinek és fényképeinek olvasásához szükséged van a LegatorOCR programra (ingyenes, MIT-licenc), amely itt nincs telepítve. Magamtól semmit nem töltök le és nem indítok el: te telepíted az alábbi címről, utána nyomd meg a „Keresés újra” gombot.",
+            "Pour lire des numérisations et des photos de pages, il te faut le programme LegatorOCR (gratuit, licence Apache-2.0), qui n'est pas installé ici. Je ne télécharge ni ne lance rien toute seule : tu l'installes à l'adresse ci-dessous, puis tu appuies sur « Chercher à nouveau ».",
+            "Per leggere scansioni e foto di pagine ti serve il programma LegatorOCR (gratuito, licenza Apache-2.0), che qui non è installato. Non scarico e non avvio nulla da sola: lo installi tu dall'indirizzo qui sotto, poi premi «Cerca di nuovo».",
+            "Para leer escaneos y fotos de páginas necesitas el programa LegatorOCR (gratuito, licencia Apache-2.0), que no está instalado aquí. No descargo ni arranco nada por mi cuenta: lo instalas tú desde la dirección de abajo y luego pulsas «Buscar de nuevo».",
+            "Para ler digitalizações e fotos de páginas precisas do programa LegatorOCR (gratuito, licença Apache-2.0), que não está instalado aqui. Não descarrego nem inicio nada por conta própria: instalas tu a partir do endereço abaixo e depois carregas em «Procurar de novo».",
+            "Um Scans und Fotos von Seiten zu lesen, brauchst du das Programm LegatorOCR (kostenlos, Apache-2.0-Lizenz), das hier nicht installiert ist. Ich lade nichts von allein herunter und starte nichts von allein: Du installierst es von der Adresse unten und drückst dann auf „Erneut suchen“.",
+            "A lapok beolvasott képeinek és fényképeinek olvasásához szükséged van a LegatorOCR programra (ingyenes, Apache-2.0-licenc), amely itt nincs telepítve. Magamtól semmit nem töltök le és nem indítok el: te telepíted az alábbi címről, utána nyomd meg a „Keresés újra” gombot.",
         ],
     ),
     (

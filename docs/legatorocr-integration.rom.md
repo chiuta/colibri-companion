@@ -4,7 +4,7 @@ Status: biblioteka ande `crates/core/src/legatorocr.rs`, phandli ando prozori Do
 
 ## So kerel
 
-LegatorOCR (github.com/chiuta/LegatorOCR, **MIT**) kerel le skanura PDF vaj teksto so šaj te ovel rodlo. Colibri Companion (Apache-2.0) khonikor ni phandel vaj kopirisarel lesko kodo; numa startil o program sar jekh avri komanda, so dujen licence mukhen.
+LegatorOCR (github.com/chiuta/LegatorOCR, **Apache-2.0**) kerel le skanura PDF vaj teksto so šaj te ovel rodlo. Colibri Companion (Apache-2.0) khonikor ni phandel vaj kopirisarel lesko kodo; numa startil o program sar jekh avri komanda, so dujen licence mukhen.
 
 1. `locate` / `locate_in`: rodel jekh `legatorocr` executabilo (jekh foldero so del o manuš, o foldero le aplikaciako, pale `PATH`). Numa fišierurja ande sistemi, bi reta.
 2. `version`: startil `legatorocr --version`; o javapi mešarel te začinel le `legatorocr`, vaš kodo jekh fišieri bi legatura le isto nav ni lelpe vaš les.

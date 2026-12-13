@@ -6,7 +6,7 @@
 
 ## Шта ради
 
-LegatorOCR (github.com/chiuta/LegatorOCR, **MIT**) претвара скенове у PDF или текст у коме се може претраживати.
+LegatorOCR (github.com/chiuta/LegatorOCR, **Apache-2.0**) претвара скенове у PDF или текст у коме се може претраживати.
 Colibri Companion (Apache-2.0) никада не повезује нити копира његов код; само покреће програм као
 спољну команду, што обе лиценце дозвољавају.
 

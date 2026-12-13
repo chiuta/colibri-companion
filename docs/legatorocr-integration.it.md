@@ -4,7 +4,7 @@ Stato: libreria in `crates/core/src/legatorocr.rs`, collegata alla finestra Docu
 
 ## Cosa fa
 
-LegatorOCR (github.com/chiuta/LegatorOCR, **MIT**) trasforma le scansioni in PDF o testo ricercabile. Colibri Companion (Apache-2.0) non collega né copia mai il suo codice; esegue soltanto il programma come comando esterno, cosa che entrambe le licenze consentono.
+LegatorOCR (github.com/chiuta/LegatorOCR, **Apache-2.0**) trasforma le scansioni in PDF o testo ricercabile. Colibri Companion (Apache-2.0) non collega né copia mai il suo codice; esegue soltanto il programma come comando esterno, cosa che entrambe le licenze consentono.
 
 1. `locate` / `locate_in`: cerca un eseguibile `legatorocr` (una cartella indicata dall'utente, la cartella dell'app, poi `PATH`). Solo file system, nessuna rete.
 2. `version`: esegue `legatorocr --version`; la risposta deve iniziare con `legatorocr`, così un file estraneo con lo stesso nome non viene scambiato per il programma.

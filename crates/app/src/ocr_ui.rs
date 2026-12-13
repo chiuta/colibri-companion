@@ -1,4 +1,4 @@
-//! Scanned files in the Documents window: if the independent program LegatorOCR (MIT) is
+//! Scanned files in the Documents window: if the independent program LegatorOCR (Apache-2.0) is
 //! installed, run it on a scan (a file or a folder of page images) in a background thread and put
 //! the recognised text into the selected collection. Nothing is downloaded or started
 //! automatically: the program is only looked for on disk when the window opens, and only run when
@@ -259,8 +259,8 @@ impl CompanionApp {
                         ui,
                         &p,
                         self.t(
-                            "Pentru scanări și poze de pagini îți trebuie programul LegatorOCR (gratuit, licență MIT), care nu e instalat aici. Nu descarc și nu pornesc nimic singură: îl instalezi tu de la adresa de mai jos, apoi apeși „Caută din nou”.",
-                            "To read scans and photos of pages you need the program LegatorOCR (free, MIT licence), which is not installed here. I never download or start anything by myself: you install it from the address below, then press “Look again”.",
+                            "Pentru scanări și poze de pagini îți trebuie programul LegatorOCR (gratuit, licență Apache-2.0), care nu e instalat aici. Nu descarc și nu pornesc nimic singură: îl instalezi tu de la adresa de mai jos, apoi apeși „Caută din nou”.",
+                            "To read scans and photos of pages you need the program LegatorOCR (free, Apache-2.0 licence), which is not installed here. I never download or start anything by myself: you install it from the address below, then press “Look again”.",
                         ),
                     );
                     ui.horizontal(|ui| {

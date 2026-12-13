@@ -4,7 +4,7 @@
 
 ## Mit tesz
 
-A LegatorOCR (github.com/chiuta/LegatorOCR, **MIT**) a beolvasásokat kereshető PDF-fé vagy szöveggé alakítja. A Colibri Companion (Apache-2.0) soha nem kapcsolja hozzá és nem másolja a kódját; csak külső parancsként futtatja a programot, amit mindkét licenc megenged.
+A LegatorOCR (github.com/chiuta/LegatorOCR, **Apache-2.0**) a beolvasásokat kereshető PDF-fé vagy szöveggé alakítja. A Colibri Companion (Apache-2.0) soha nem kapcsolja hozzá és nem másolja a kódját; csak külső parancsként futtatja a programot, amit mindkét licenc megenged.
 
 1. `locate` / `locate_in`: `legatorocr` futtatható fájlt keres (a felhasználó által megadott mappa, az alkalmazás mappája, majd a `PATH`). Csak fájlrendszer, hálózat nélkül.
 2. `version`: lefuttatja a `legatorocr --version` parancsot; a válasznak `legatorocr`-rel kell kezdődnie, hogy egy azonos nevű, idegen fájlt ne tévesszenek össze a programmal.

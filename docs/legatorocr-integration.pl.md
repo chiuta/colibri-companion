@@ -6,7 +6,7 @@ czystego tekstu syntetycznego; nigdy na prawdziwym skanie książki.
 
 ## Co robi
 
-LegatorOCR (github.com/chiuta/LegatorOCR, **MIT**) zamienia skany w przeszukiwalny PDF lub tekst.
+LegatorOCR (github.com/chiuta/LegatorOCR, **Apache-2.0**) zamienia skany w przeszukiwalny PDF lub tekst.
 Colibri Companion (Apache-2.0) nigdy nie linkuje ani nie kopiuje jego kodu; jedynie uruchamia program jako
 polecenie zewnętrzne, na co pozwalają obie licencje.
 

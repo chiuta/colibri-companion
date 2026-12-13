@@ -1,4 +1,4 @@
-//! Reading scanned pages with LegatorOCR, an independent program (MIT licence) that Colibri
+//! Reading scanned pages with LegatorOCR, an independent program (Apache-2.0 licence) that Colibri
 //! Companion only ever *calls* as an external command, never links or copies.
 //!
 //! The idea is small on purpose: if a `legatorocr` program is already installed, run it on a scan

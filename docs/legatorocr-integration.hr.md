@@ -6,7 +6,7 @@ Status: biblioteka u `crates/core/src/legatorocr.rs`, povezana s prozorom Dokume
 
 ## Što radi
 
-LegatorOCR (github.com/chiuta/LegatorOCR, **MIT**) pretvara skenove u PDF s mogućnošću pretraživanja ili u tekst.
+LegatorOCR (github.com/chiuta/LegatorOCR, **Apache-2.0**) pretvara skenove u PDF s mogućnošću pretraživanja ili u tekst.
 Colibri Companion (Apache-2.0) nikad ne povezuje niti kopira njegov kod; samo pokreće program kao
 vanjsku naredbu, što dopuštaju obje licencije.
 

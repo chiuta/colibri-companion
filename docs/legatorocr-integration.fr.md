@@ -4,7 +4,7 @@
 
 ## Ce qu'elle fait
 
-LegatorOCR (github.com/chiuta/LegatorOCR, **MIT**) transforme des numérisations en PDF ou en texte interrogeable. Colibri Companion (Apache-2.0) ne lie ni ne copie jamais son code ; il lance seulement le programme comme commande externe, ce que les deux licences permettent.
+LegatorOCR (github.com/chiuta/LegatorOCR, **Apache-2.0**) transforme des numérisations en PDF ou en texte interrogeable. Colibri Companion (Apache-2.0) ne lie ni ne copie jamais son code ; il lance seulement le programme comme commande externe, ce que les deux licences permettent.
 
 1. `locate` / `locate_in` : cherche un exécutable `legatorocr` (un dossier donné par l'utilisateur, le dossier de l'application, puis `PATH`). Système de fichiers seulement, aucun réseau.
 2. `version` : lance `legatorocr --version` ; la réponse doit commencer par `legatorocr`, pour qu'un fichier sans rapport portant le même nom ne soit pas pris pour le programme.

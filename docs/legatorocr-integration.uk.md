@@ -6,7 +6,7 @@
 
 ## Що він робить
 
-LegatorOCR (github.com/chiuta/LegatorOCR, **MIT**) перетворює скани на PDF або текст із можливістю пошуку.
+LegatorOCR (github.com/chiuta/LegatorOCR, **Apache-2.0**) перетворює скани на PDF або текст із можливістю пошуку.
 Colibri Companion (Apache-2.0) ніколи не пов’язує й не копіює його код; він лише запускає програму як
 зовнішню команду, що дозволяють обидві ліцензії.
 

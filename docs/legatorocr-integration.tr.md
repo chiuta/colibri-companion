@@ -4,7 +4,7 @@ Durum: kütüphane `crates/core/src/legatorocr.rs` içinde, `crates/app/src/ocr_
 
 ## Ne yapar
 
-LegatorOCR (github.com/chiuta/LegatorOCR, **MIT**) taramaları aranabilir PDF'ye veya metne dönüştürür. Colibri Companion (Apache-2.0) onun koduna asla bağlanmaz veya kopyalamaz; programı yalnızca harici bir komut olarak çalıştırır, buna iki lisans da izin verir.
+LegatorOCR (github.com/chiuta/LegatorOCR, **Apache-2.0**) taramaları aranabilir PDF'ye veya metne dönüştürür. Colibri Companion (Apache-2.0) onun koduna asla bağlanmaz veya kopyalamaz; programı yalnızca harici bir komut olarak çalıştırır, buna iki lisans da izin verir.
 
 1. `locate` / `locate_in`: bir `legatorocr` çalıştırılabilir dosyası arar (kullanıcının verdiği bir klasör, uygulamanın klasörü, sonra `PATH`). Yalnızca dosya sistemi, ağ yok.
 2. `version`: `legatorocr --version` çalıştırır; yanıt `legatorocr` ile başlamalıdır; böylece aynı adlı ilgisiz bir dosya onun yerine geçmez.

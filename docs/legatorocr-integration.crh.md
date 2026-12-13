@@ -4,7 +4,7 @@ Vaziyet: kitaphane `crates/core/src/legatorocr.rs` içinde, `crates/app/src/ocr_
 
 ## Ne yapa
 
-LegatorOCR (github.com/chiuta/LegatorOCR, **MIT**) skanlarnı izlenebilgen PDF’ke yaki metinge çevire. Colibri Companion (Apache-2.0) onıñ kodunı asla bağlamay ya da köçürmey; yalñız programmanı tış komanda olaraq çalıştıra, ki ekisi de lisenziyalarğa köre mümkün.
+LegatorOCR (github.com/chiuta/LegatorOCR, **Apache-2.0**) skanlarnı izlenebilgen PDF’ke yaki metinge çevire. Colibri Companion (Apache-2.0) onıñ kodunı asla bağlamay ya da köçürmey; yalñız programmanı tış komanda olaraq çalıştıra, ki ekisi de lisenziyalarğa köre mümkün.
 
 1. `locate` / `locate_in`: `legatorocr` icra etilebilgen faylını izley (qullanıcı bergen papka, programma papkası, soñra `PATH`). Yalñız fayl sistemı, tarmaq yoq.
 2. `version`: `legatorocr --version` çalıştıra; cevap `legatorocr` ile başlamaq kerek, şuña köre aynı adlı ilgisiz fayl ona alınmay.

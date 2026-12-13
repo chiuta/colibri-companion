@@ -4,7 +4,7 @@ Stand: Bibliothek in `crates/core/src/legatorocr.rs`, über `crates/app/src/ocr_
 
 ## Was sie tut
 
-LegatorOCR (github.com/chiuta/LegatorOCR, **MIT**) macht aus Scans durchsuchbare PDFs oder Text. Colibri Companion (Apache-2.0) bindet seinen Code nie ein und kopiert ihn nicht; es startet das Programm nur als externen Befehl, was beide Lizenzen erlauben.
+LegatorOCR (github.com/chiuta/LegatorOCR, **Apache-2.0**) macht aus Scans durchsuchbare PDFs oder Text. Colibri Companion (Apache-2.0) bindet seinen Code nie ein und kopiert ihn nicht; es startet das Programm nur als externen Befehl, was beide Lizenzen erlauben.
 
 1. `locate` / `locate_in`: sucht eine ausführbare Datei `legatorocr` (einen vom Benutzer angegebenen Ordner, den Ordner der App, dann `PATH`). Nur Dateisystem, kein Netzwerk.
 2. `version`: führt `legatorocr --version` aus; die Antwort muss mit `legatorocr` beginnen, damit eine fremde Datei gleichen Namens nicht für das Programm gehalten wird.

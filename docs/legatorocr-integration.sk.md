@@ -6,7 +6,7 @@ Stav: knižnica v `crates/core/src/legatorocr.rs`, zapojená do okna Dokumenty c
 
 ## Čo robí
 
-LegatorOCR (github.com/chiuta/LegatorOCR, **MIT**) mení skeny na PDF alebo text s možnosťou vyhľadávania.
+LegatorOCR (github.com/chiuta/LegatorOCR, **Apache-2.0**) mení skeny na PDF alebo text s možnosťou vyhľadávania.
 Colibri Companion (Apache-2.0) nikdy neprepája ani nekopíruje jeho kód; spúšťa program
 len ako externý príkaz, čo obe licencie dovoľujú.
 

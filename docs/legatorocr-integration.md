@@ -6,7 +6,7 @@ clean synthetic text; never on a real scan of a book.
 
 ## What it does
 
-LegatorOCR (github.com/chiuta/LegatorOCR, **MIT**) turns scans into searchable PDF or text.
+LegatorOCR (github.com/chiuta/LegatorOCR, **Apache-2.0**) turns scans into searchable PDF or text.
 Colibri Companion (Apache-2.0) never links or copies its code; it only runs the program as an
 external command, which both licences allow.
 

@@ -6,7 +6,7 @@ pura sinteza teksto; neniam sur reala skanaĵo de libro.
 
 ## Kion ĝi faras
 
-LegatorOCR (github.com/chiuta/LegatorOCR, **MIT**) igas skanaĵojn serĉeblaj PDF aŭ teksto.
+LegatorOCR (github.com/chiuta/LegatorOCR, **Apache-2.0**) igas skanaĵojn serĉeblaj PDF aŭ teksto.
 Colibri Companion (Apache-2.0) neniam ligas aŭ kopias ĝian kodon; ĝi nur rulas la programon kiel
 eksteran komandon, kion ambaŭ licencoj permesas.
 
