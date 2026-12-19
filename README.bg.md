@@ -62,6 +62,15 @@ corbul generate ./model --prompt "Hello"     # a folder with safetensors or a .g
 
 Документация (засега на английски, преводите се подготвят): [какво е и какво не прави](docs/engine/ENGINE.md) · [бърз старт и всеки флаг](docs/engine/QUICKSTART.md) · [функции, които са различни](docs/engine/INNOVATIONS.md) · [процес clean-room](docs/engine/CLEANROOM.md) · [промени в сигурността](docs/engine/CHANGES-SECURITY.md).
 
+<!-- fff:quality:start -->
+## Качество и сигурност
+
+- **Докладване на уязвимости:** вижте `SECURITY.md`.
+- **Актуализации на зависимостите:** Dependabot е включен (`.github/dependabot.yml`).
+
+Подробностите за последните проверки (форматиране, линтинг, тестове, одит на зависимостите) са в основния README.
+<!-- fff:quality:end -->
+
 ## Лицензи
 
 - Този проект: Apache-2.0 (`LICENSE`, `NOTICE`), като colibri.

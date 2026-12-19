@@ -54,6 +54,15 @@ corbul generate ./model --prompt "Hello"     # safetensors mappa vagy .gguf fáj
 
 Dokumentáció (magyarul is): [mi ez és mit nem tud](docs/engine/ENGINE.hu.md) · [gyorsindítás és minden kapcsoló](docs/engine/QUICKSTART.hu.md) · [a különleges képességek](docs/engine/INNOVATIONS.hu.md) · [clean-room folyamat](docs/engine/CLEANROOM.hu.md) · [biztonsági változtatások](docs/engine/CHANGES-SECURITY.hu.md).
 
+<!-- fff:quality:start -->
+## Minőség és biztonság
+
+- **Sebezhetőségek jelentése:** lásd a `SECURITY.md` fájlt.
+- **Függőségfrissítések:** a Dependabot be van kapcsolva (`.github/dependabot.yml`).
+
+A legutóbbi ellenőrzések (formázás, linting, tesztek, függőségi audit) részletei a fő README-ben találhatók.
+<!-- fff:quality:end -->
+
 ## Licencek
 
 - Ez a projekt: Apache-2.0 (`LICENSE`, `NOTICE`), mint a colibri.

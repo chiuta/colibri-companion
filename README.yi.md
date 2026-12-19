@@ -62,6 +62,15 @@ corbul generate ./model --prompt "Hello"     # a folder with safetensors or a .g
 
 דאָקומענטאַציע (נאָר ענגליש פֿאַרן מאָמענט, איבערזעצונגען ווערן צוגעגרייט): [וואָס עס איז און וואָס עס טוט נישט](docs/engine/ENGINE.md) · [שנעלער אָנהייב און יעדער פֿלאַג](docs/engine/QUICKSTART.md) · [זאַכן וואָס זענען אַנדערש](docs/engine/INNOVATIONS.md) · [clean-room־פּראָצעס](docs/engine/CLEANROOM.md) · [זיכערהייט־ענדערונגען](docs/engine/CHANGES-SECURITY.md).
 
+<!-- fff:quality:start -->
+## קוואַליטעט און זיכערקייט
+
+- **מעלדן זיכערקייט־חסרונות:** זעט `SECURITY.md`.
+- **דערהײַנטיקונגען פֿון אָפּהענגיקייטן:** Dependabot איז אָנגעשאַלטן (‎`.github/dependabot.yml`).
+
+די פּרטים פֿון די לעצטע קאָנטראָלן (פֿאָרמאַטירונג, לינטינג, טעסטן, רעוויזיע פֿון אָפּהענגיקייטן) געפֿינען זיך אין דער הויפּט־טעקע README.
+<!-- fff:quality:end -->
+
 ## ליצענצן
 
 - דער דאָזיקער פּראָיעקט: Apache-2.0 (`LICENSE`, `NOTICE`), ווי colibri.

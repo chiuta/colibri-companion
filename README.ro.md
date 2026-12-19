@@ -64,6 +64,15 @@ corbul generate ./model --prompt "Hello"     # a folder with safetensors or a .g
 
 Documentație: [ce este și ce nu face](docs/engine/ENGINE.ro.md) · [pornire rapidă și fiecare flag](docs/engine/QUICKSTART.ro.md) · [funcții diferite](docs/engine/INNOVATIONS.ro.md) · [procesul clean-room](docs/engine/CLEANROOM.ro.md) · [modificări de securitate](docs/engine/CHANGES-SECURITY.ro.md).
 
+<!-- fff:quality:start -->
+## Calitate și securitate
+
+- **Raportarea vulnerabilităților:** vezi `SECURITY.md`.
+- **Actualizări ale dependențelor:** Dependabot este activat (`.github/dependabot.yml`).
+
+Detaliile ultimelor verificări (formatare, linting, teste, audit al dependențelor) se găsesc în README-ul principal.
+<!-- fff:quality:end -->
+
 ## Licențe
 
 - Proiectul: Apache-2.0 (`LICENSE`, `NOTICE`), la fel ca colibri.

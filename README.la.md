@@ -62,6 +62,15 @@ corbul generate ./model --prompt "Hello"     # a folder with safetensors or a .g
 
 Documentatio (adhuc Anglice, translationes parantur): [quid sit et quid non faciat](docs/engine/ENGINE.md) · [initium celere et omnis vexillum](docs/engine/QUICKSTART.md) · [facultates quae diversae sunt](docs/engine/INNOVATIONS.md) · [processus clean-room](docs/engine/CLEANROOM.md) · [mutationes securitatis](docs/engine/CHANGES-SECURITY.md).
 
+<!-- fff:quality:start -->
+## Qualitas et securitas
+
+- **Nuntiatio vulnerabilitatum:** vide `SECURITY.md`.
+- **Renovationes dependentiarum:** Dependabot activum est (`.github/dependabot.yml`).
+
+Singula novissimarum verificationum (formatio, linting, probationes, recognitio dependentiarum) in README principali inveniuntur.
+<!-- fff:quality:end -->
+
 ## Licentiae
 
 - Hoc inceptum: Apache-2.0 (`LICENSE`, `NOTICE`), sicut colibri.

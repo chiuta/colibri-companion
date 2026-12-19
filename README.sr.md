@@ -84,3 +84,12 @@ English, Română, Français, Italiano, Español, Português, Deutsch, Magyar �
 cargo test --workspace   # includes an end-to-end test with a fake `coli` (tests/fixtures/fake_colibri)
 cargo clippy --workspace --all-targets
 ```
+
+<!-- fff:quality:start -->
+## Квалитет и безбедност
+
+- **Пријава рањивости:** погледајте `SECURITY.md`.
+- **Ажурирања зависности:** Dependabot је укључен (`.github/dependabot.yml`).
+
+Детаљи последњих провера (форматирање, линтинг, тестови, ревизија зависности) налазе се у главном README-у.
+<!-- fff:quality:end -->
