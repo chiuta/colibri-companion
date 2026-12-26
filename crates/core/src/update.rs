@@ -1,17 +1,22 @@
 //! Knowing when colibri (and this app) have something new, so a new model family or a speed-up
-//! upstream is not missed. The check is one small request to the GitHub API, made through
-//! Python (which colibri needs anyway), only when the person has left update checks on.
+//! upstream is not missed. The check is a few small requests to the GitHub API, made through
+//! Python (which colibri needs anyway), only when the person asks for it (or has switched the
+//! daily check on). It only reads: nothing is downloaded or installed by it.
 
 use crate::locate::PythonCmd;
 use crate::proc::{hide_window, run_capture};
 use serde::Deserialize;
+use std::cmp::Ordering;
 use std::fs;
 use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub const COLIBRI_COMMIT_API: &str = "https://api.github.com/repos/JustVugg/colibri/commits/main";
 pub const COMPANION_RELEASES_API: &str =
-    "https://api.github.com/repos/chiuta/colibri-companion/releases?per_page=10";
+    "https://api.github.com/repos/chiuta/colibri-companion/releases?per_page=20";
+/// Asked only when the repository has no published release of the app.
+pub const COMPANION_TAGS_API: &str =
+    "https://api.github.com/repos/chiuta/colibri-companion/tags?per_page=30";
 pub const COMPANION_RELEASES_PAGE: &str = "https://github.com/chiuta/colibri-companion/releases";
 const MARKER: &str = ".colibri-companion-fetched";
 
@@ -205,8 +210,107 @@ pub struct Release {
     pub prerelease: bool,
 }
 
-/// The newest published (not draft) release in the list the API returns.
-pub fn parse_latest_release(json: &str) -> Option<Release> {
+/// One part of a pre-release name. A number sorts below text (semantic versioning).
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Ident {
+    Num(u64),
+    Text(String),
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct Version {
+    core: (u64, u64, u64),
+    /// Empty for a final release.
+    pre: Vec<Ident>,
+}
+
+impl Ord for Version {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.core.cmp(&other.core).then_with(|| {
+            match (self.pre.is_empty(), other.pre.is_empty()) {
+                (true, true) => Ordering::Equal,
+                (true, false) => Ordering::Greater, // a final release is above its pre-releases
+                (false, true) => Ordering::Less,
+                (false, false) => self.pre.cmp(&other.pre),
+            }
+        })
+    }
+}
+
+impl PartialOrd for Version {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+/// `v1.2.3-alpha.4` or `1.2.3`. `None` for anything else: `1.2`, `v1.2.3-`, and the tags of the
+/// engine's own releases (`engine-v…`), which are not versions of this app.
+fn parse_version(s: &str) -> Option<Version> {
+    let s = s.trim();
+    let s = s.strip_prefix('v').unwrap_or(s);
+    let s = s.split('+').next().unwrap_or(s); // build metadata does not count
+    let (core, pre) = match s.split_once('-') {
+        Some((c, p)) => (c, Some(p)),
+        None => (s, None),
+    };
+    let mut it = core.split('.').map(|n| n.parse::<u64>());
+    let core = (it.next()?.ok()?, it.next()?.ok()?, it.next()?.ok()?);
+    if it.next().is_some() {
+        return None;
+    }
+    let pre = match pre {
+        None => Vec::new(),
+        Some(p) => {
+            if p.split('.').any(str::is_empty) {
+                return None;
+            }
+            legacy_pre(p).unwrap_or_else(|| {
+                p.split('.')
+                    .map(|x| {
+                        x.parse()
+                            .map_or_else(|_| Ident::Text(x.to_string()), Ident::Num)
+                    })
+                    .collect()
+            })
+        }
+    };
+    Some(Version { core, pre })
+}
+
+/// The first tags had no dot (`alpha3`, `alpha13`). Read them as `alpha.0.N`: older than every
+/// `alpha.1`, `alpha.2`… and still in order among themselves.
+fn legacy_pre(pre: &str) -> Option<Vec<Ident>> {
+    if pre.contains('.') {
+        return None;
+    }
+    let (name, number) = pre.split_at(pre.find(|c: char| c.is_ascii_digit())?);
+    if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphabetic()) {
+        return None;
+    }
+    Some(vec![
+        Ident::Text(name.to_string()),
+        Ident::Num(0),
+        Ident::Num(number.parse().ok()?),
+    ])
+}
+
+/// Is `latest` a newer version than `current`? Numbers compare as numbers (`alpha.10` is newer
+/// than `alpha.9`), and a final `0.1.0` is newer than every `0.1.0-alpha.N`. An old tag without a
+/// dot (`alpha3`) counts as older than `alpha.1`; anything unreadable is never newer.
+pub fn is_newer(latest: &str, current: &str) -> bool {
+    match (parse_version(latest), parse_version(current)) {
+        (Some(a), Some(b)) => a > b,
+        _ => false,
+    }
+}
+
+fn from_github<T: serde::de::DeserializeOwned>(json: &str) -> Result<T, String> {
+    serde_json::from_str(json).map_err(|e| format!("unexpected answer from GitHub: {e}"))
+}
+
+/// The newest published (not draft) release of the app in the list the API returns, pre-releases
+/// included; `None` when the list has none. Tags that are not versions are skipped.
+pub fn parse_latest_release(json: &str) -> Result<Option<Release>, String> {
     #[derive(Deserialize)]
     struct R {
         tag_name: String,
@@ -216,42 +320,48 @@ pub fn parse_latest_release(json: &str) -> Option<Release> {
         #[serde(default)]
         prerelease: bool,
     }
-    let list: Vec<R> = serde_json::from_str(json).ok()?;
-    list.into_iter().find(|r| !r.draft).map(|r| Release {
-        tag: r.tag_name,
-        url: r.html_url,
-        prerelease: r.prerelease,
-    })
+    let list: Vec<R> = from_github(json)?;
+    Ok(list
+        .into_iter()
+        .filter(|r| !r.draft)
+        .filter_map(|r| parse_version(&r.tag_name).map(|v| (v, r)))
+        .max_by(|a, b| a.0.cmp(&b.0))
+        .map(|(_, r)| Release {
+            tag: r.tag_name,
+            url: r.html_url,
+            prerelease: r.prerelease,
+        }))
 }
 
-/// `1.2.3-alpha.4` -> ((1,2,3), pre-release number or MAX for a final release).
-fn version_key(v: &str) -> Option<((u64, u64, u64), u64)> {
-    let v = v.trim().trim_start_matches('v');
-    let (core, pre) = match v.split_once('-') {
-        Some((c, p)) => (c, Some(p)),
-        None => (v, None),
-    };
-    let mut it = core.split('.').map(|n| n.parse::<u64>());
-    let key = (it.next()?.ok()?, it.next()?.ok()?, it.next()?.ok()?);
-    let pre = match pre {
-        None => u64::MAX,
-        Some(p) => p
-            .rsplit('.')
-            .next()
-            .and_then(|n| n.parse().ok())
-            .unwrap_or(0),
-    };
-    Some((key, pre))
-}
-
-/// Is `latest` a newer version than `current`? Numbers compare as numbers (`alpha.10` is newer
-/// than `alpha.9`), and a final `0.1.0` is newer than every `0.1.0-alpha.N`. An old tag without a
-/// dot (`alpha3`) counts as older than `alpha.1`; anything unreadable is never newer.
-pub fn is_newer(latest: &str, current: &str) -> bool {
-    match (version_key(latest), version_key(current)) {
-        (Some(a), Some(b)) => a > b,
-        _ => false,
+/// The newest version tag in the list the API returns (for a repository with no release).
+pub fn parse_latest_tag(json: &str) -> Result<Option<Release>, String> {
+    #[derive(Deserialize)]
+    struct T {
+        name: String,
     }
+    let list: Vec<T> = from_github(json)?;
+    Ok(list
+        .into_iter()
+        .filter_map(|t| parse_version(&t.name).map(|v| (v, t.name)))
+        .max_by(|a, b| a.0.cmp(&b.0))
+        .map(|(v, tag)| Release {
+            tag,
+            url: COMPANION_RELEASES_PAGE.to_string(),
+            prerelease: !v.pre.is_empty(),
+        }))
+}
+
+/// The release of this app that is newer than `current`, if there is one: from the published
+/// releases, or from the tags when there is no release at all. `get` reads one address.
+pub fn newer_companion(
+    get: impl Fn(&str) -> Result<String, String>,
+    current: &str,
+) -> Result<Option<Release>, String> {
+    let latest = match parse_latest_release(&get(COMPANION_RELEASES_API)?)? {
+        Some(r) => Some(r),
+        None => parse_latest_tag(&get(COMPANION_TAGS_API)?)?,
+    };
+    Ok(latest.filter(|r| is_newer(&r.tag, current)))
 }
 
 #[cfg(test)]
@@ -324,6 +434,11 @@ mod tests {
         assert!(is_newer("v0.1.0-alpha.12", "0.1.0-alpha.11"));
         assert!(is_newer("v0.1.0-alpha.1", "0.1.0-alpha3"));
         assert!(!is_newer("v0.1.0-alpha3", "0.1.0-alpha.1"));
+        assert!(is_newer("v0.1.0-alpha13", "0.1.0-alpha3"));
+        assert!(is_newer("v0.1.0-beta.1", "0.1.0-alpha.5"));
+        assert!(is_newer("v0.1.0-rc.1", "0.1.0-beta.2"));
+        assert!(is_newer("v0.1.0-rc2", "0.1.0-rc1"));
+        assert!(!is_newer("engine-v0.2.0", "0.1.0"));
         for junk in [
             "",
             "v",
@@ -342,9 +457,73 @@ mod tests {
     fn picks_the_newest_published_release() {
         let json = r#"[{"tag_name":"v0.2.0","html_url":"u2","draft":true,"prerelease":true},
                        {"tag_name":"v0.1.0-alpha.1","html_url":"u1","draft":false,"prerelease":true}]"#;
-        let r = parse_latest_release(json).unwrap();
+        let r = parse_latest_release(json).unwrap().unwrap();
         assert_eq!((r.tag.as_str(), r.prerelease), ("v0.1.0-alpha.1", true));
-        assert!(parse_latest_release("[]").is_none());
+        assert!(parse_latest_release("[]").unwrap().is_none());
+    }
+
+    #[test]
+    fn skips_engine_tags_and_takes_the_highest_version_whatever_the_order() {
+        // shaped like the real list: ordered by creation time, engine releases in between
+        let json = r#"[{"tag_name":"engine-v9.0.0","html_url":"e"},
+                       {"tag_name":"v0.1.0-alpha13","html_url":"old"},
+                       {"tag_name":"v0.1.0-alpha.14","html_url":"u14"},
+                       {"tag_name":"v0.1.0-alpha.9","html_url":"u9"},
+                       {"tag_name":"nightly","html_url":"n"}]"#;
+        let r = parse_latest_release(json).unwrap().unwrap();
+        assert_eq!((r.tag.as_str(), r.url.as_str()), ("v0.1.0-alpha.14", "u14"));
+        assert!(
+            parse_latest_release(r#"[{"tag_name":"engine-v1.0.0","html_url":"e"}]"#)
+                .unwrap()
+                .is_none()
+        );
+        // an error object (rate limit) or a web page is an error, not an empty list
+        assert!(parse_latest_release(r#"{"message":"API rate limit exceeded"}"#).is_err());
+        assert!(parse_latest_release("<html>").is_err());
+    }
+
+    #[test]
+    fn reads_the_tags_answer() {
+        let json = r#"[{"name":"engine-v9.0.0","commit":{}},{"name":"v0.1.0-alpha.2"},
+                       {"name":"v0.1.0-alpha.11"},{"name":"v0.1.0-alpha3"}]"#;
+        let r = parse_latest_tag(json).unwrap().unwrap();
+        assert_eq!(r.tag, "v0.1.0-alpha.11");
+        assert_eq!(r.url, COMPANION_RELEASES_PAGE);
+        assert!(r.prerelease);
+        assert!(parse_latest_tag("[]").unwrap().is_none());
+        assert!(parse_latest_tag("{}").is_err());
+    }
+
+    #[test]
+    fn asks_the_tags_only_when_there_is_no_release() {
+        let tags = |url: &str| -> Result<String, String> {
+            Ok(if url == COMPANION_RELEASES_API {
+                "[]".into()
+            } else {
+                assert_eq!(url, COMPANION_TAGS_API);
+                r#"[{"name":"v0.1.0-alpha.30"}]"#.into()
+            })
+        };
+        let r = newer_companion(tags, "0.1.0-alpha.29").unwrap().unwrap();
+        assert_eq!(r.tag, "v0.1.0-alpha.30");
+        assert!(newer_companion(tags, "0.1.0-alpha.30").unwrap().is_none());
+
+        let releases = |url: &str| -> Result<String, String> {
+            assert_eq!(url, COMPANION_RELEASES_API);
+            Ok(r#"[{"tag_name":"v0.1.0-alpha.27","html_url":"u27"}]"#.into())
+        };
+        assert!(
+            newer_companion(releases, "0.1.0-alpha.29")
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            newer_companion(releases, "0.1.0-alpha.26")
+                .unwrap()
+                .is_some()
+        );
+        // offline: an error, never "up to date"
+        assert!(newer_companion(|_| Err("no route to host".into()), "0.1.0").is_err());
     }
 
     #[test]

@@ -340,7 +340,8 @@ pub struct Settings {
     pub start_server_automatically: bool,
     pub accepted_licenses: Vec<String>,
     pub backend: Backend,
-    /// Ask GitHub (once a day) whether colibri or this app has a newer version.
+    /// Also ask GitHub once a day whether colibri or this app has a newer version. Off unless
+    /// switched on: by default the check happens only when the person presses the button.
     pub check_updates: bool,
     /// Apple Silicon: run on the Mac's GPU through colibri's Metal backend.
     pub apple_gpu: bool,
@@ -382,7 +383,7 @@ impl Default for Settings {
             start_server_automatically: true,
             accepted_licenses: Vec::new(),
             backend: Backend::Auto,
-            check_updates: true,
+            check_updates: false,
             apple_gpu: true,
             use_npu: false,
             adaptive_cache: false,

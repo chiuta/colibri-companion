@@ -278,8 +278,8 @@ impl CompanionApp {
                     changed = true;
                 }
                 muted(ui, &p, self.t(
-                    "Oprit implicit. Cât timp este oprit, programul comunică doar cu serverul colibri de pe acest calculator. Când este pornit, trimite cereri doar atunci când apeși un buton, la adresa aleasă; nu trimite conversațiile tale nicăieri.",
-                    "Off by default. While off, the program only talks to the colibri server on this computer. When on, it sends requests only when you press a button, to the address you chose; it never sends your conversations anywhere.",
+                    "Oprit implicit. Cât timp este oprit, nicio platformă nu este contactată. Descărcarea lui colibri sau a modelelor și căutarea unei versiuni noi nu depind de acest comutator. Când este pornit, trimite cereri doar atunci când apeși un buton, la adresa aleasă; nu trimite conversațiile tale nicăieri.",
+                    "Off by default. While off, no platform is contacted. Downloading colibri or models and looking for a new version do not depend on this switch. When on, it sends requests only when you press a button, to the address you chose; it never sends your conversations anywhere.",
                 ));
                 if !matches!(self.python, Probe::Found(_)) {
                     ui.colored_label(p.warn, self.t("Îmi trebuie Python pentru acces la internet.", "I need Python for internet access."));

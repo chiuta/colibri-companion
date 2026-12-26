@@ -66,11 +66,14 @@ fn network_and_server_replies() {
     hammer(
         "update parsers",
         &[
-            r#"{"tag_name":"v1.0.0","prerelease":true,"html_url":"u","assets":[]}"#,
+            r#"[{"tag_name":"v1.0.0-alpha.1","prerelease":true,"html_url":"u","assets":[]}]"#,
+            r#"[{"name":"v1.0.0"}]"#,
             r#"{"sha":"abc","commit":{"committer":{"date":"2026-01-01T00:00:00Z"}}}"#,
         ],
         |s| {
             let _ = update::parse_latest_release(s);
+            let _ = update::parse_latest_tag(s);
+            let _ = update::is_newer(s, "0.1.0-alpha.1");
             let _ = update::parse_commit(s);
         },
     );

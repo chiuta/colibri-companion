@@ -491,19 +491,27 @@ impl CompanionApp {
             });
             let auto = self.t("Pornește modelul automat la deschiderea aplicației", "Start the model automatically when the app opens");
             ui.checkbox(&mut self.s.start_server_automatically, auto);
-            let upd = self.t(
-                "Verifică o dată pe zi dacă există versiuni noi (o cerere mică către GitHub)",
-                "Check once a day for new versions (one small request to GitHub)",
-            );
-            ui.checkbox(&mut self.s.check_updates, upd);
+            ui.add_space(6.0);
             ui.horizontal(|ui| {
-                if secondary_button(ui, self.t("Verifică acum", "Check now")).clicked() {
-                    self.check_updates(true);
-                }
+                ui.add_enabled_ui(!self.demo && !self.upd.checking, |ui| {
+                    if secondary_button(ui, self.t("Caută versiune nouă", "Check for a new version")).clicked() {
+                        self.check_updates(true);
+                    }
+                });
                 if self.upd.checking {
                     crate::widgets::spinner(ui);
                 }
             });
+            ui.label(RichText::new(self.t(
+                "Se contactează api.github.com, care vede adresa ta IP. Nu se descarcă și nu se instalează nimic.",
+                "This contacts api.github.com, which sees your IP address. Nothing is downloaded or installed.",
+            )).color(p.muted));
+            self.update_outcome(ui);
+            let upd = self.t(
+                "Verifică și automat, o dată pe zi (implicit oprit)",
+                "Also check automatically, once a day (off by default)",
+            );
+            ui.checkbox(&mut self.s.check_updates, upd);
             ui.separator();
             self.engine_switch(ui);
             ui.label(RichText::new(self.t("Foldere", "Folders")).semibold());

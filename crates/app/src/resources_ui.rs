@@ -466,6 +466,60 @@ impl CompanionApp {
             });
     }
 
+    /// What the last check found, shown under the button in Settings.
+    pub fn update_outcome(&self, ui: &mut Ui) {
+        if !self.upd.checked {
+            return;
+        }
+        let p = self.p;
+        if let Some(e) = &self.upd.app_error {
+            let msg = self
+                .t(
+                    "Nu am putut verifica (fără internet sau GitHub nu răspunde): {}",
+                    "Could not check (no internet, or GitHub did not answer): {}",
+                )
+                .replacen("{}", e, 1);
+            ui.label(RichText::new(msg).color(p.bad));
+            return;
+        }
+        match &self.upd.app {
+            Some(r) => {
+                // the address has a line of its own: right-to-left texts reorder `{}` slots
+                let msg = self
+                    .t("Există versiunea {}:", "Version {} is available:")
+                    .replacen("{}", &r.tag, 1);
+                ui.label(RichText::new(msg).color(p.accent));
+                ui.label(RichText::new(&r.url).monospace());
+                if secondary_button(ui, self.t("Vezi descărcarea", "See the download")).clicked() {
+                    companion_core::proc::open_externally(&r.url);
+                }
+            }
+            None => {
+                let msg = self
+                    .t(
+                        "Ai cea mai nouă versiune ({}).",
+                        "You have the newest version ({}).",
+                    )
+                    .replacen("{}", env!("CARGO_PKG_VERSION"), 1);
+                ui.label(RichText::new(msg).color(p.ok));
+            }
+        }
+        if self.upd.colibri.is_some() {
+            ui.label(self.t(
+                "colibri are o versiune nouă: actualizarea se pornește din bara de sus.",
+                "colibri has a new version: start the update from the bar at the top.",
+            ));
+        } else if let Some(e) = &self.upd.error {
+            let msg = self
+                .t(
+                    "Nu am putut verifica colibri: {}",
+                    "Could not check colibri: {}",
+                )
+                .replacen("{}", e, 1);
+            ui.label(RichText::new(msg).color(p.muted));
+        }
+    }
+
     /// A slim bar under the top bar when colibri or this app has something new.
     pub fn update_banner(&mut self, ui: &mut Ui) {
         if self.upd.dismissed || self.demo || (self.upd.colibri.is_none() && self.upd.app.is_none())

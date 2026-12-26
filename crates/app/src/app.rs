@@ -158,7 +158,7 @@ pub enum Event {
     Npu(Option<String>),
     UpdateChecked {
         colibri: Option<Upstream>,
-        app: Option<Release>,
+        app: Result<Option<Release>, String>,
         error: Option<String>,
     },
     ColibriUpdated(Result<(), String>),
@@ -207,7 +207,12 @@ pub struct UpdateState {
     pub app: Option<Release>,
     pub dismissed: bool,
     pub updating: bool,
+    /// Why colibri's latest commit could not be read.
     pub error: Option<String>,
+    /// Why this app's releases could not be read.
+    pub app_error: Option<String>,
+    /// A check finished since the app started: its outcome is shown in Settings.
+    pub checked: bool,
 }
 
 /// A question put to the user inside the "My models" window.
@@ -1470,15 +1475,26 @@ impl CompanionApp {
         }
     }
 
-    /// One small request to GitHub, through Python, for colibri's latest commit and this app's
-    /// latest release. `manual` ignores the once-a-day limit.
+    /// Small requests to GitHub, through Python, for colibri's latest commit and this app's
+    /// latest release. `manual` is the button in Settings; otherwise it is the daily check, which
+    /// runs only if the person switched it on. Nothing is downloaded or installed here.
     pub fn check_updates(&mut self, manual: bool) {
-        let Probe::Found(py) = &self.python else {
-            return;
-        };
         if self.upd.checking || self.demo {
             return;
         }
+        let Probe::Found(py) = &self.python else {
+            if manual {
+                self.upd.checked = true;
+                self.upd.app_error = Some(
+                    self.t(
+                        "Python nu a fost găsit, iar verificarea are nevoie de el.",
+                        "Python was not found, and the check needs it.",
+                    )
+                    .to_string(),
+                );
+            }
+            return;
+        };
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
@@ -1489,7 +1505,9 @@ impl CompanionApp {
         self.s.last_update_check = now;
         let _ = self.s.save();
         self.upd.checking = true;
+        self.upd.checked = false;
         self.upd.error = None;
+        self.upd.app_error = None;
         let py = py.clone();
         let root = self.coli.as_ref().map(|c| c.root.clone());
         self.spawn(move |tx| {
@@ -1505,10 +1523,10 @@ impl CompanionApp {
                     None
                 }
             };
-            let app = update::http_get(&py, update::COMPANION_RELEASES_API)
-                .ok()
-                .and_then(|t| update::parse_latest_release(&t))
-                .filter(|r| update::is_newer(&r.tag, env!("CARGO_PKG_VERSION")));
+            let app = update::newer_companion(
+                |url| update::http_get(&py, url),
+                env!("CARGO_PKG_VERSION"),
+            );
             let _ = tx.send(Event::UpdateChecked {
                 colibri,
                 app,
@@ -2987,9 +3005,13 @@ impl CompanionApp {
                 error,
             } => {
                 self.upd.checking = false;
+                self.upd.checked = true;
                 self.upd.colibri = colibri;
-                self.upd.app = app;
                 self.upd.error = error;
+                match app {
+                    Ok(newer) => self.upd.app = newer,
+                    Err(e) => self.upd.app_error = Some(e),
+                }
                 self.upd.dismissed = false;
             }
             Event::ColibriUpdated(r) => {
@@ -3263,6 +3285,7 @@ impl CompanionApp {
             self.force_autostart = false;
             self.start_server();
         }
+        // The daily check is off unless the person switched it on in Settings.
         if self.s.check_updates
             && self.coli.is_some()
             && matches!(self.python, Probe::Found(_))

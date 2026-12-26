@@ -77,7 +77,7 @@ window.I18N=window.I18N||{};window.I18N["cs"]={
 "q1":"Co je colibri a co k němu tato aplikace přidává?",
 "a1":"colibri je program, který spouští jazykové modely AI na vašem vlastním počítači. Ovládá se z příkazové řádky. Colibri Companion mu dává okno: provede vás, stáhne model a nabídne běžný chat.",
 "q2":"Je to opravdu soukromé?",
-"a2":"Vaše konverzace váš počítač nikdy neopustí: model běží lokálně a chaty se ukládají do složky na něm. Aplikace používá internet jen pro to, o co požádáte: stažení programu colibri, pokud chybí, stažení modelů, které si vyberete, denní kontrolu nové verze aplikace na GitHubu (lze vypnout) a platformy, které připojíte. Okno Zdroje vypisuje každý takový požadavek, pouze s názvy hostitelů.",
+"a2":"Vaše konverzace váš počítač nikdy neopustí: model běží lokálně a chaty se ukládají do složky na něm. Aplikace používá internet jen pro to, o co požádáte: stažení programu colibri, pokud chybí, stažení modelů, které si vyberete, vyhledání nové verze na GitHubu, když o to požádáte (api.github.com při tom vidí vaši IP adresu; denní kontrola je vypnutá, dokud ji nezapnete) a platformy, které připojíte. Okno Zdroje vypisuje každý takový požadavek, pouze s názvy hostitelů.",
 "q3":"Jaký počítač potřebuji?",
 "a3":"Aplikace vám to řekne. Změří vaši paměť a volné místo na disku a označí, které modely se vejdou; model, který je pro vaši paměť příliš velký, může přesto běžet, ale pomalu, protože čte z disku. Více paměti znamená větší a chytřejší modely. colibri potřebuje Python 3; pokud chybí, aplikace vám ukáže, co dělat.",
 "q4":"Obsahuje colibri a modely?",
