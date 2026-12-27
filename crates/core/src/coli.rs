@@ -362,7 +362,7 @@ impl InstallState {
     /// Seconds left at the current rate, when it can be known.
     pub fn eta_seconds(&self) -> Option<f64> {
         let (d, t, r) = (self.done?, self.total?, self.rate?);
-        (r > 1.0 && t > d).then(|| (t - d) / r)
+        (r > 1.0 && t > d).then_some((t - d) / r)
     }
 }
 

@@ -135,7 +135,7 @@ impl AnswerStats {
     /// Share of the written text that was "thinking", 0..1.
     pub fn reasoning_share(&self) -> Option<f32> {
         let all = self.answer_chars.saturating_add(self.reasoning_chars);
-        (all > 0).then(|| self.reasoning_chars as f32 / all as f32)
+        (all > 0).then_some(self.reasoning_chars as f32 / all as f32)
     }
 }
 
@@ -295,7 +295,7 @@ impl Meter {
         // pieces after the first one in the window, over the time they took
         let dt = now_ms.max(t_last).saturating_sub(t0) as f64 / 1000.0;
         let dn = (n_last - n0) as f64;
-        (dn >= 1.0 && dt >= 0.05).then(|| dn / dt)
+        (dn >= 1.0 && dt >= 0.05).then_some(dn / dt)
     }
 
     fn tps_avg(&self, end_ms: u64) -> Option<f64> {
@@ -318,7 +318,7 @@ impl Meter {
             peak_tps: (self.peak_tps > 0.0).then_some(self.peak_tps),
             context_tokens: self.context_tokens,
             samples: self.samples,
-            cpu_avg: (self.samples > 0).then(|| (self.cpu_sum / n) as f32),
+            cpu_avg: (self.samples > 0).then_some((self.cpu_sum / n) as f32),
             cpu_peak: (self.samples > 0).then_some(self.peaks.cpu),
             engine_cores_peak: self.peaks.cores,
             engine_rss_peak_gb: self.peaks.rss,

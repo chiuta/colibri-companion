@@ -110,7 +110,7 @@ impl StreamSummary {
     pub fn tokens_per_second(&self) -> Option<f64> {
         let n = self.completion_tokens? as f64;
         let ms = self.total_ms.checked_sub(self.first_token_ms?)? as f64;
-        (n > 1.0 && ms > 50.0).then(|| (n - 1.0) / (ms / 1000.0))
+        (n > 1.0 && ms > 50.0).then_some((n - 1.0) / (ms / 1000.0))
     }
 }
 

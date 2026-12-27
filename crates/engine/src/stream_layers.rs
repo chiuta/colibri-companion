@@ -110,7 +110,7 @@ pub fn plan_layers(
     let window = (fit.min(layers as u64) as usize).clamp(1, max_window.max(1).min(layers.max(1)));
     let all = layers > 0 && (fit as usize) >= layers && window >= layers;
     let model = layer_bytes.saturating_mul(layers as u64) as f64;
-    let tps = (!all && disk_mbps > 0.0 && model > 0.0).then(|| disk_mbps * 1e6 / model);
+    let tps = (!all && disk_mbps > 0.0 && model > 0.0).then_some(disk_mbps * 1e6 / model);
     Ok(LayerPlan {
         window_layers: window,
         budget_bytes: window as u64 * layer_bytes,

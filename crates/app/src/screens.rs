@@ -184,7 +184,7 @@ impl CompanionApp {
                 if self.fetch_unpacking {
                     progress_bar(ui, &p, None, self.t("Dezarhivez…", "Unpacking…"));
                 } else if let Some((done, total)) = self.fetch_progress {
-                    let frac = (total > 0).then(|| (done as f64 / total as f64) as f32);
+                    let frac = (total > 0).then_some((done as f64 / total as f64) as f32);
                     let label = format!("{:.1} MB", done as f64 / 1e6);
                     progress_bar(ui, &p, frac, &label);
                 }

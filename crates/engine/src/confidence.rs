@@ -1280,8 +1280,8 @@ pub fn consistency(answers: &[&str]) -> Result<Consistency, ConfError> {
         support[0] = 1.0;
     }
     Ok(Consistency {
-        agreement: (pairs > 0).then(|| f1s / pairs as f32),
-        rouge_l: (pairs > 0).then(|| rls / pairs as f32),
+        agreement: (pairs > 0).then_some(f1s / pairs as f32),
+        rouge_l: (pairs > 0).then_some(rls / pairs as f32),
         majority: tally(&keys),
         per_sample_support: support,
         keys,
