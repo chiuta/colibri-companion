@@ -77,7 +77,7 @@ window.I18N=window.I18N||{};window.I18N["la"]={
 "q1":"Quid est colibri, et quid hoc programma addit?",
 "a1":"colibri est machina quae exemplaria linguae artificialis in computatro tuo ipsius curret. Per lineam imperativam regitur. Colibri Companion ei fenestram dat: te ducit, exemplar deponit et colloquium ordinarium praebet.",
 "q2":"Estne vere secretum?",
-"a2":"Colloquia tua computatrum numquam relinquunt: exemplar localiter currit et colloquia in plica eius servantur. Programma interrete utitur solum ad ea quae petis: machinam colibri afferre si deest, exemplaria quae eligis deponere, versionem recentiorem in GitHub quaerere cum petis (tunc api.github.com inscriptionem IP tuam videt; inspectio cotidiana exstincta est, donec eam accendas), et suggesta quae coniungis. Fenestra Resources omnes tales petitiones recenset, nomina hospitum tantum.",
+"a2":"Colloquia tua computatrum numquam relinquunt: exemplar localiter currit et colloquia in plica eius servantur. Programma interrete utitur solum ad ea quae petis: machinam colibri afferre si deest, exemplaria quae eligis deponere, versionem recentiorem in GitHub quaerere cum petis (tunc api.github.com inscriptionem IP tuam videt), et suggesta quae coniungis. Fenestra Resources omnes tales petitiones recenset, nomina hospitum tantum.",
 "q3":"Qualem computatrum mihi opus est?",
 "a3":"Programma ipsum tibi dicit. Memoriam tuam et spatium disci liberum metitur et notat quae exemplaria capiantur; exemplar quod memoriae tuae nimis magnum est tamen currere potest, sed lente, quia ex disco legit. Plus memoriae maiora et sapientiora exemplaria significat. Python 3 a colibri requiritur; si deest, programma tibi ostendit quid faciendum sit.",
 "q4":"Continetne colibri et exemplaria?",

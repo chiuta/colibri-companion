@@ -77,7 +77,7 @@ window.I18N=window.I18N||{};window.I18N["sq"]={
 "q1":"Çfarë është colibri dhe çfarë shton ky aplikacion?",
 "a1":"colibri është një motor që ekzekuton modele gjuhësore të IA-së në kompjuterin tënd. Kontrollohet nga linja e komandave. Colibri Companion i jep një dritare: të udhëheq, shkarkon modelin dhe ofron një bisedë të zakonshme.",
 "q2":"A është vërtet privat?",
-"a2":"Bisedat e tua nuk largohen kurrë nga kompjuteri yt: modeli punon lokalisht dhe bisedat ruhen në një dosje në të. Aplikacioni përdor internetin vetëm për atë që kërkon ti: marrjen e motorit colibri nëse mungon, shkarkimin e modeleve që zgjedh, kërkimin në GitHub të një versioni më të ri kur e kërkon ti (atëherë api.github.com sheh adresën tënde IP; kontrolli ditor është i fikur derisa ta ndezësh) dhe platformat që lidh. Dritarja Resources liston çdo kërkesë të tillë, vetëm emrat e hosteve.",
+"a2":"Bisedat e tua nuk largohen kurrë nga kompjuteri yt: modeli punon lokalisht dhe bisedat ruhen në një dosje në të. Aplikacioni përdor internetin vetëm për atë që kërkon ti: marrjen e motorit colibri nëse mungon, shkarkimin e modeleve që zgjedh, kërkimin në GitHub të një versioni më të ri kur e kërkon ti (atëherë api.github.com sheh adresën tënde IP) dhe platformat që lidh. Dritarja Resources liston çdo kërkesë të tillë, vetëm emrat e hosteve.",
 "q3":"Çfarë kompjuteri më duhet?",
 "a3":"Aplikacioni ta thotë. Mat memorien dhe hapësirën e lirë në disk dhe shënon cilët modele përshtaten; një model shumë i madh për memorien tënde mund të ekzekutohet prapë, por ngadalë, sepse lexon nga disku. Më shumë memorie do të thotë modele më të mëdha, më të zgjuara. colibri kërkon Python 3; nëse mungon, aplikacioni të tregon çfarë të bësh.",
 "q4":"A i përfshin colibri dhe modelet?",

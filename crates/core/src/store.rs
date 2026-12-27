@@ -340,9 +340,6 @@ pub struct Settings {
     pub start_server_automatically: bool,
     pub accepted_licenses: Vec<String>,
     pub backend: Backend,
-    /// Also ask GitHub once a day whether colibri or this app has a newer version. Off unless
-    /// switched on: by default the check happens only when the person presses the button.
-    pub check_updates: bool,
     /// Apple Silicon: run on the Mac's GPU through colibri's Metal backend.
     pub apple_gpu: bool,
     /// AMD Ryzen AI NPU through colibri's experimental XDNA path (Windows). Off unless asked for.
@@ -350,8 +347,6 @@ pub struct Settings {
     /// colibri's `balanced` policy: it moves the experts it keeps in memory toward the ones the
     /// conversation actually uses, without changing any answer. Off by default (colibri's default).
     pub adaptive_cache: bool,
-    /// Unix seconds of the last check.
-    pub last_update_check: u64,
     /// The document collection the chat answers from, when the person turned it on.
     pub docs_active: Option<String>,
 }
@@ -383,11 +378,9 @@ impl Default for Settings {
             start_server_automatically: true,
             accepted_licenses: Vec::new(),
             backend: Backend::Auto,
-            check_updates: false,
             apple_gpu: true,
             use_npu: false,
             adaptive_cache: false,
-            last_update_check: 0,
         }
     }
 }
@@ -940,6 +933,21 @@ pub fn date_label(secs: u64) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn settings_from_the_time_of_the_daily_check_still_load() {
+        let path = std::env::temp_dir().join(format!("cc-old-upd-{}.json", std::process::id()));
+        std::fs::write(
+            &path,
+            r#"{"check_updates":true,"last_update_check":1790000000,"font_scale":1.5}"#,
+        )
+        .unwrap();
+        let s = Settings::load_from(&path);
+        assert_eq!(s.font_scale, 1.5);
+        let saved = serde_json::to_string(&s).unwrap();
+        assert!(!saved.contains("check_updates") && !saved.contains("update_check"));
+        let _ = std::fs::remove_file(&path);
+    }
+
     use super::*;
 
     fn temp(name: &str) -> PathBuf {

@@ -77,7 +77,7 @@ window.I18N=window.I18N||{};window.I18N["tr"]={
 "q1":"colibri nedir ve bu uygulama ona ne ekler?",
 "a1":"colibri, yapay zekâ dil modellerini kendi bilgisayarınızda çalıştıran bir motordur. Komut satırından yönetilir. Colibri Companion ona bir pencere kazandırır: size yol gösterir, modeli indirir ve sıradan bir sohbet sunar.",
 "q2":"Gerçekten gizli mi?",
-"a2":"Sohbetleriniz bilgisayarınızdan asla çıkmaz: model yerel olarak çalışır ve sohbetler bilgisayarınızdaki bir klasöre kaydedilir. Uygulama interneti yalnızca sizin istediğiniz şeyler için kullanır: colibri motoru eksikse onu getirmek, seçtiğiniz modelleri indirmek, siz istediğinizde GitHub'da yeni bir sürüm aramak (o sırada api.github.com IP adresinizi görür; günlük denetim siz açmadıkça kapalıdır) ve bağladığınız platformlar. Kaynaklar penceresi bu tür her isteği listeler, yalnızca sunucu adlarıyla.",
+"a2":"Sohbetleriniz bilgisayarınızdan asla çıkmaz: model yerel olarak çalışır ve sohbetler bilgisayarınızdaki bir klasöre kaydedilir. Uygulama interneti yalnızca sizin istediğiniz şeyler için kullanır: colibri motoru eksikse onu getirmek, seçtiğiniz modelleri indirmek, siz istediğinizde GitHub'da yeni bir sürüm aramak (o sırada api.github.com IP adresinizi görür) ve bağladığınız platformlar. Kaynaklar penceresi bu tür her isteği listeler, yalnızca sunucu adlarıyla.",
 "q3":"Nasıl bir bilgisayara ihtiyacım var?",
 "a3":"Uygulama size söyler. Belleğinizi ve boş disk alanınızı ölçer, hangi modellerin sığdığını işaretler; belleğinize göre fazla büyük bir model yine de çalışabilir, ama yavaş olur, çünkü sürücüden okur. Daha fazla bellek, daha büyük ve daha akıllı modeller demektir. colibri için Python 3 gerekir; yoksa uygulama ne yapacağınızı gösterir.",
 "q4":"colibri ve modeller dahil mi?",

@@ -290,8 +290,8 @@ impl CompanionApp {
                 .show(ctx, |ui| {
                     for (head_ro, head_en, ro, en) in [
                         ("Confidențialitate / GDPR", "Privacy / GDPR",
-                         "Aplicația nu are conturi, nu trimite telemetrie și nu cheamă servere de AI din exterior. Conversațiile rămân în folderul de date al aplicației, pe calculatorul tău. Internetul este folosit doar pentru a descărca colibri (dacă lipsește) și modelele alese de tine, pentru platformele pe care le conectezi și pentru a căuta o versiune nouă pe GitHub atunci când ceri (verificarea zilnică e oprită dacă nu o pornești din Setări). Fereastra Resurse arată dovada conexiunilor.",
-                         "The app has no accounts, sends no telemetry and calls no outside AI servers. Conversations stay in the app's data folder on your computer. The internet is used only to download colibri (if it is missing) and the models you choose, for the platforms you connect, and to look for a new version on GitHub when you ask (the daily check is off unless you switch it on in Settings). The Resources window shows the evidence of connections."),
+                         "Aplicația nu are conturi, nu trimite telemetrie și nu cheamă servere de AI din exterior. Conversațiile rămân în folderul de date al aplicației, pe calculatorul tău. Internetul este folosit doar pentru a descărca colibri (dacă lipsește) și modelele alese de tine, pentru platformele pe care le conectezi și pentru a căuta o versiune nouă pe GitHub atunci când ceri. Fereastra Resurse arată dovada conexiunilor.",
+                         "The app has no accounts, sends no telemetry and calls no outside AI servers. Conversations stay in the app's data folder on your computer. The internet is used only to download colibri (if it is missing) and the models you choose, for the platforms you connect, and to look for a new version on GitHub when you ask. The Resources window shows the evidence of connections."),
                         ("Cookie-uri", "Cookies",
                          "Aplicația desktop nu folosește cookie-uri.",
                          "The desktop app uses no cookies."),

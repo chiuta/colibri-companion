@@ -3223,17 +3223,6 @@ static TABLE: &[(&str, [&str; 6])] = &[
         ],
     ),
     (
-        "Also check automatically, once a day (off by default)",
-        [
-            "Vérifier aussi automatiquement, une fois par jour (désactivé par défaut)",
-            "Controlla anche automaticamente, una volta al giorno (disattivato per impostazione predefinita)",
-            "Comprobar también automáticamente, una vez al día (desactivado por defecto)",
-            "Verificar também automaticamente, uma vez por dia (desativado por omissão)",
-            "Auch automatisch einmal täglich prüfen (standardmäßig aus)",
-            "Naponta egyszer automatikusan is ellenőrizzen (alapból kikapcsolva)",
-        ],
-    ),
-    (
         "Check for a new version",
         [
             "Chercher une nouvelle version",
@@ -4824,14 +4813,14 @@ static TABLE: &[(&str, [&str; 6])] = &[
         ],
     ),
     (
-        "The app has no accounts, sends no telemetry and calls no outside AI servers. Conversations stay in the app's data folder on your computer. The internet is used only to download colibri (if it is missing) and the models you choose, for the platforms you connect, and to look for a new version on GitHub when you ask (the daily check is off unless you switch it on in Settings). The Resources window shows the evidence of connections.",
+        "The app has no accounts, sends no telemetry and calls no outside AI servers. Conversations stay in the app's data folder on your computer. The internet is used only to download colibri (if it is missing) and the models you choose, for the platforms you connect, and to look for a new version on GitHub when you ask. The Resources window shows the evidence of connections.",
         [
-            "L'application n'a pas de comptes, n'envoie aucune télémétrie et n'appelle aucun serveur d'IA extérieur. Les conversations restent dans le dossier de données de l'application, sur ton ordinateur. Internet ne sert qu'à télécharger colibri (s'il manque) et les modèles que tu choisis, aux plateformes que tu connectes et à chercher une nouvelle version sur GitHub quand tu le demandes (la vérification quotidienne reste désactivée tant que tu ne l'actives pas dans les Réglages). La fenêtre Ressources montre la preuve des connexions.",
-            "L'app non ha account, non invia telemetria e non contatta server di IA esterni. Le conversazioni restano nella cartella dati dell'app, sul tuo computer. Internet serve solo per scaricare colibri (se manca) e i modelli che scegli, per le piattaforme che colleghi e per cercare una nuova versione su GitHub quando lo chiedi tu (il controllo giornaliero è disattivato finché non lo attivi nelle Impostazioni). La finestra Risorse mostra la prova delle connessioni.",
-            "La aplicación no tiene cuentas, no envía telemetría y no contacta con servidores de IA externos. Las conversaciones permanecen en la carpeta de datos de la aplicación, en tu ordenador. Internet solo se usa para descargar colibri (si falta) y los modelos que elijas, para las plataformas que conectes y para buscar una versión nueva en GitHub cuando tú lo pides (la comprobación diaria está desactivada mientras no la actives en Ajustes). La ventana Recursos muestra la prueba de las conexiones.",
-            "A aplicação não tem contas, não envia telemetria e não chama servidores de IA externos. As conversas ficam na pasta de dados da aplicação, no teu computador. A internet só é usada para descarregar o colibri (se faltar) e os modelos que escolheres, para as plataformas que ligares e para procurar uma versão nova no GitHub quando tu pedes (a verificação diária está desligada enquanto não a ligares nas Definições). A janela Recursos mostra a prova das ligações.",
-            "Die App hat keine Konten, sendet keine Telemetrie und ruft keine externen KI-Server auf. Unterhaltungen bleiben im Datenordner der App auf deinem Computer. Das Internet wird nur genutzt, um colibri (falls es fehlt) und die von dir gewählten Modelle herunterzuladen, für die Plattformen, die du verbindest, und um auf GitHub nach einer neuen Version zu suchen, wenn du das verlangst (die tägliche Prüfung ist aus, solange du sie nicht in den Einstellungen einschaltest). Das Fenster Ressourcen zeigt den Nachweis der Verbindungen.",
-            "Az alkalmazásnak nincsenek fiókjai, nem küld telemetriát, és nem hív külső MI-szervereket. A beszélgetések az alkalmazás adatmappájában maradnak, a te gépeden. Az internetet csak a colibri (ha hiányzik) és az általad választott modellek letöltésére, az általad csatlakoztatott platformokhoz, valamint a GitHubon egy új verzió keresésére használja, amikor kéred (a napi ellenőrzés ki van kapcsolva, amíg be nem kapcsolod a Beállításokban). Az Erőforrások ablak mutatja a kapcsolatok bizonyítékát.",
+            "L'application n'a pas de comptes, n'envoie aucune télémétrie et n'appelle aucun serveur d'IA extérieur. Les conversations restent dans le dossier de données de l'application, sur ton ordinateur. Internet ne sert qu'à télécharger colibri (s'il manque) et les modèles que tu choisis, aux plateformes que tu connectes et à chercher une nouvelle version sur GitHub quand tu le demandes. La fenêtre Ressources montre la preuve des connexions.",
+            "L'app non ha account, non invia telemetria e non contatta server di IA esterni. Le conversazioni restano nella cartella dati dell'app, sul tuo computer. Internet serve solo per scaricare colibri (se manca) e i modelli che scegli, per le piattaforme che colleghi e per cercare una nuova versione su GitHub quando lo chiedi tu. La finestra Risorse mostra la prova delle connessioni.",
+            "La aplicación no tiene cuentas, no envía telemetría y no contacta con servidores de IA externos. Las conversaciones permanecen en la carpeta de datos de la aplicación, en tu ordenador. Internet solo se usa para descargar colibri (si falta) y los modelos que elijas, para las plataformas que conectes y para buscar una versión nueva en GitHub cuando tú lo pides. La ventana Recursos muestra la prueba de las conexiones.",
+            "A aplicação não tem contas, não envia telemetria e não chama servidores de IA externos. As conversas ficam na pasta de dados da aplicação, no teu computador. A internet só é usada para descarregar o colibri (se faltar) e os modelos que escolheres, para as plataformas que ligares e para procurar uma versão nova no GitHub quando tu pedes. A janela Recursos mostra a prova das ligações.",
+            "Die App hat keine Konten, sendet keine Telemetrie und ruft keine externen KI-Server auf. Unterhaltungen bleiben im Datenordner der App auf deinem Computer. Das Internet wird nur genutzt, um colibri (falls es fehlt) und die von dir gewählten Modelle herunterzuladen, für die Plattformen, die du verbindest, und um auf GitHub nach einer neuen Version zu suchen, wenn du das verlangst. Das Fenster Ressourcen zeigt den Nachweis der Verbindungen.",
+            "Az alkalmazásnak nincsenek fiókjai, nem küld telemetriát, és nem hív külső MI-szervereket. A beszélgetések az alkalmazás adatmappájában maradnak, a te gépeden. Az internetet csak a colibri (ha hiányzik) és az általad választott modellek letöltésére, az általad csatlakoztatott platformokhoz, valamint a GitHubon egy új verzió keresésére használja, amikor kéred. Az Erőforrások ablak mutatja a kapcsolatok bizonyítékát.",
         ],
     ),
     (

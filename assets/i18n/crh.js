@@ -77,7 +77,7 @@ window.I18N=window.I18N||{};window.I18N["crh"]={
 "q1":"colibri nedir ve bu programma ne qoşa?",
 "a1":"colibri — yapay zekâ til modellerini öz kompüteriñizde çalıştırğan motor. Komanda satırından idare etile. Colibri Companion oña bir pencere bere: sizni yönelte, modelni endire ve adiy sohbet teklif eter.",
 "q2":"Hakiqatenmi mahrem?",
-"a2":"Sohbetleriñiz kompüteriñizden çıqmay: model yerli çalışa ve sohbetler onda bir papkada saqlana. Programma internetni yalñız sizniñ istegeniñiz içün qullana: colibri motorı yoq olsa onı almaq, sayladığıñız modelleriñizni endirmek, istegeniñizde GitHub’da yañı programma versiyasını qıdırmaq (o vaqıt api.github.com IP adresiñizni köre; kündelik teşkerüv açmayınca qapalı) ve bağlağan platformalar. Resources penceresi bütün bunday istekleri, yalñız host adları ile, kösterir.",
+"a2":"Sohbetleriñiz kompüteriñizden çıqmay: model yerli çalışa ve sohbetler onda bir papkada saqlana. Programma internetni yalñız sizniñ istegeniñiz içün qullana: colibri motorı yoq olsa onı almaq, sayladığıñız modelleriñizni endirmek, istegeniñizde GitHub’da yañı programma versiyasını qıdırmaq (o vaqıt api.github.com IP adresiñizni köre) ve bağlağan platformalar. Resources penceresi bütün bunday istekleri, yalñız host adları ile, kösterir.",
 "q3":"Nasıl kompüter kerek?",
 "a3":"Programma özü ayta. Belleginizni ve boş disk yerini ölçe ve qaysı modellerniñ sığğanını işaretley; belleginiz içün pek büyük model yine de çalışa bilir, amma yavaş, çünki diskten oqula. Çoq bellek — daa büyük, daa aqıllı modeller demek. colibri içün Python 3 kerek; yoq olsa, programma ne yapmaq kerekligini kösterir.",
 "q4":"colibri ve modeller programma ile birge kelemi?",

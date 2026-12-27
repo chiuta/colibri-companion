@@ -495,7 +495,7 @@ impl CompanionApp {
             ui.horizontal(|ui| {
                 ui.add_enabled_ui(!self.demo && !self.upd.checking, |ui| {
                     if secondary_button(ui, self.t("Caută versiune nouă", "Check for a new version")).clicked() {
-                        self.check_updates(true);
+                        self.check_updates();
                     }
                 });
                 if self.upd.checking {
@@ -507,11 +507,6 @@ impl CompanionApp {
                 "This contacts api.github.com, which sees your IP address. Nothing is downloaded or installed.",
             )).color(p.muted));
             self.update_outcome(ui);
-            let upd = self.t(
-                "Verifică și automat, o dată pe zi (implicit oprit)",
-                "Also check automatically, once a day (off by default)",
-            );
-            ui.checkbox(&mut self.s.check_updates, upd);
             ui.separator();
             self.engine_switch(ui);
             ui.label(RichText::new(self.t("Foldere", "Folders")).semibold());

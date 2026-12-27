@@ -1,7 +1,6 @@
 //! Knowing when colibri (and this app) have something new, so a new model family or a speed-up
 //! upstream is not missed. The check is a few small requests to the GitHub API, made through
-//! Python (which colibri needs anyway), only when the person asks for it (or has switched the
-//! daily check on). It only reads: nothing is downloaded or installed by it.
+//! Python (which colibri needs anyway), only when the person asks for it. It only reads: nothing is downloaded or installed by it.
 
 use crate::locate::PythonCmd;
 use crate::proc::{hide_window, run_capture};
@@ -13,7 +12,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub const COLIBRI_COMMIT_API: &str = "https://api.github.com/repos/JustVugg/colibri/commits/main";
 pub const COMPANION_RELEASES_API: &str =
-    "https://api.github.com/repos/chiuta/colibri-companion/releases?per_page=20";
+    "https://api.github.com/repos/chiuta/colibri-companion/releases?per_page=100";
 /// Asked only when the repository has no published release of the app.
 pub const COMPANION_TAGS_API: &str =
     "https://api.github.com/repos/chiuta/colibri-companion/tags?per_page=30";
@@ -73,7 +72,7 @@ pub struct Upstream {
     pub title: String,
 }
 
-pub fn parse_commit(json: &str) -> Option<Upstream> {
+pub fn parse_commit(json: &str) -> Result<Upstream, String> {
     #[derive(Deserialize)]
     struct Person {
         date: Option<String>,
@@ -88,8 +87,8 @@ pub fn parse_commit(json: &str) -> Option<Upstream> {
         sha: String,
         commit: Inner,
     }
-    let o: Outer = serde_json::from_str(json).ok()?;
-    Some(Upstream {
+    let o: Outer = from_github(json)?;
+    Ok(Upstream {
         sha: o.sha,
         date: o.commit.committer.and_then(|c| c.date).unwrap_or_default(),
         title: o
@@ -377,7 +376,8 @@ mod tests {
         assert_eq!(u.sha, "abc123");
         assert_eq!(u.title, "Add a model");
         assert_eq!(u.date, "2026-11-14T09:30:00Z");
-        assert!(parse_commit("{}").is_none());
+        assert!(parse_commit("{}").is_err());
+        assert!(parse_commit("<html>").is_err());
     }
 
     #[test]

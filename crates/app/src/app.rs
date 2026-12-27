@@ -1476,34 +1476,23 @@ impl CompanionApp {
     }
 
     /// Small requests to GitHub, through Python, for colibri's latest commit and this app's
-    /// latest release. `manual` is the button in Settings; otherwise it is the daily check, which
-    /// runs only if the person switched it on. Nothing is downloaded or installed here.
-    pub fn check_updates(&mut self, manual: bool) {
+    /// latest release. Only the button in Settings calls this: the app never checks on its own.
+    /// Nothing is downloaded or installed here.
+    pub fn check_updates(&mut self) {
         if self.upd.checking || self.demo {
             return;
         }
         let Probe::Found(py) = &self.python else {
-            if manual {
-                self.upd.checked = true;
-                self.upd.app_error = Some(
-                    self.t(
-                        "Python nu a fost găsit, iar verificarea are nevoie de el.",
-                        "Python was not found, and the check needs it.",
-                    )
-                    .to_string(),
-                );
-            }
+            self.upd.checked = true;
+            self.upd.app_error = Some(
+                self.t(
+                    "Python nu a fost găsit, iar verificarea are nevoie de el.",
+                    "Python was not found, and the check needs it.",
+                )
+                .to_string(),
+            );
             return;
         };
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
-        if !manual && now.saturating_sub(self.s.last_update_check) < 24 * 3600 {
-            return;
-        }
-        self.s.last_update_check = now;
-        let _ = self.s.save();
         self.upd.checking = true;
         self.upd.checked = false;
         self.upd.error = None;
@@ -1513,11 +1502,17 @@ impl CompanionApp {
         self.spawn(move |tx| {
             let mut error = None;
             let colibri = match update::http_get(&py, update::COLIBRI_COMMIT_API) {
-                Ok(text) => update::parse_commit(&text).filter(|u| {
-                    root.as_ref()
-                        .and_then(|r| update::colibri_is_outdated(r, u))
-                        .unwrap_or(false)
-                }),
+                Ok(text) => match update::parse_commit(&text) {
+                    Ok(u) => Some(u).filter(|u| {
+                        root.as_ref()
+                            .and_then(|r| update::colibri_is_outdated(r, u))
+                            .unwrap_or(false)
+                    }),
+                    Err(e) => {
+                        error = Some(e);
+                        None
+                    }
+                },
                 Err(e) => {
                     error = Some(e);
                     None
@@ -3284,17 +3279,6 @@ impl CompanionApp {
             self.auto_started = true;
             self.force_autostart = false;
             self.start_server();
-        }
-        // The daily check is off unless the person switched it on in Settings.
-        if self.s.check_updates
-            && self.coli.is_some()
-            && matches!(self.python, Probe::Found(_))
-            && matches!(
-                self.phase(),
-                Phase::Chat | Phase::StartServer | Phase::ChooseModel
-            )
-        {
-            self.check_updates(false);
         }
         // colibri was not found and Python is there: fetch it without asking, once.
         if self.phase() == Phase::NeedColibri
